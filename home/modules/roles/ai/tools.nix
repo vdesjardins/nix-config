@@ -143,6 +143,7 @@ in {
         default = with my-packages; [
           pi-fff
           pi-files-widget
+          pi-open-code-review
           pi-tokyo-night-storm
           pi-markdown-preview
         ];
@@ -233,6 +234,19 @@ in {
         type = types.bool;
         default = true;
         description = "Enable Parallel Agent Skills";
+      };
+    };
+
+    open-code-review = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enable Open Code Review CLI and agent skills";
+      };
+      skills.enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enable Open Code Review agent skills";
       };
     };
 
@@ -482,6 +496,10 @@ in {
           parallel = {
             enable = cfg.parallel.enable;
             skills.enable = cfg.parallel.skills.enable;
+          };
+          open-code-review = {
+            enable = cfg.open-code-review.enable;
+            skills.enable = cfg.open-code-review.skills.enable;
           };
         };
 

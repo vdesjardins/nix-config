@@ -205,7 +205,6 @@ in {
 
       zsh.shellAliases = {
         oc = "opencode2";
-        ocr = "opencode2 run";
         oce = "opencode2 export";
         oci = "opencode2 import";
         ocs = "opencode2 service status";
@@ -306,7 +305,6 @@ in {
 
     modules.shell.nushell.globalAliases = {
       oc = "opencode2";
-      ocr = "opencode2 run";
       oce = "opencode2 export";
       oci = "opencode2 import";
       ocs = "opencode2 service status";
