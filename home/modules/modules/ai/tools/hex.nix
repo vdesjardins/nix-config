@@ -23,6 +23,10 @@ in {
       package = inputs.hex.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
         doCheck = false;
       };
+      settings = {
+        paste_with_shift = true;
+        "meetings.enabled" = true;
+      };
     };
 
     # Niri's portal backend does not implement GlobalShortcuts. Invoke Hex's
