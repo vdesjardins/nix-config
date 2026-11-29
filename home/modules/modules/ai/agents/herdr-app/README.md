@@ -1,0 +1,32 @@
+# Herdr desktop configuration
+
+The desktop app is separate from the Herdr TUI. Its module owns its defaults;
+it does not read the TUI module or generated TOML.
+
+Migrated preferences:
+
+- Tokyo Night theme.
+- Ctrl-Space sequences for new spaces, picker, sidebar, tabs, pane navigation,
+  renaming, splits, and tab selection (1–9).
+- Ctrl-H/J/K/L pane navigation while a terminal is focused, as in the TUI.
+- Ctrl-Space D closes the window, leaving core terminals running.
+- Ctrl-Space Shift-S opens the command palette as the closest equivalent to Go To.
+
+The desktop app already starts new terminals in the focused terminal's folder.
+Configuration reloads on save, so no reload binding is needed.
+
+Not migrated: last-pane history, pane cycling, persistent resize mode, external
+scrollback editing, TUI shell mode, onboarding, pane-history experiments, update
+channel/check flags, toast suppression/delay, and per-agent Droid sound control.
+There are no direct equivalents in the pinned desktop app's documented commands
+and settings. Existing desktop alert settings are preserved rather than silencing
+all agents. The source-built desktop package does not self-update.
+
+`settings` and `keybindings` are merged into writable JSON files at activation.
+Nix-managed fields win; unrelated interactive settings and shortcuts survive.
+Original files are saved once as `settings.json.before-nix` and
+`keys.json.before-nix`. Removing a field from Nix does not remove its previously
+merged value: delete that field from the live JSON to return it to app defaults.
+Disabling the module stops managing it but preserves writable user settings.
+
+The TUI configuration and existing terminal sessions are left intact.

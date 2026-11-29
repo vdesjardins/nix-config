@@ -113,6 +113,12 @@ in {
       description = "Enable Herdr";
     };
 
+    herdr-app.enable = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Enable the Herdr desktop app";
+    };
+
     officecli.enable = mkOption {
       type = types.bool;
       default = true;
@@ -471,6 +477,7 @@ in {
           };
           github-copilot-cli.enable = cfg.github-copilot-cli.enable;
           herdr.enable = cfg.herdr.enable;
+          herdr-app.enable = cfg.herdr-app.enable;
           kiro.enable = cfg.kiro.enable;
           pi = {
             inherit (cfg.pi) enable packages keybindings settings;
