@@ -1,0 +1,151 @@
+# Curated engineering skills
+
+One module selects portable skills from three pinned repositories. It does not
+install plugin hooks, slash-command wrappers, personas, auto-updaters, or workflow
+routers. Original instructions are not rewritten. Repository instructions,
+permission boundaries, Nix validation, and Jujutsu conventions remain authoritative.
+
+## Defaults
+
+The reusable `modules.ai.skills.collections` module is disabled by default with
+empty selections. The AI tools role enables this selection when that role is on:
+
+| Collection | Selected skills | Required companions |
+| --- | --- | --- |
+| `mattpocock` | `diagnosing-bugs`, `codebase-design`, `grill-with-docs`, `retro` | `grilling`, `domain-modeling`, `writing-for-agents` |
+| `pstack` | `why`, `benchmark-checklist`, `how`, `unslop`, `bro` | None |
+| `addy` | `source-driven-development`, `security-and-hardening` | Security is required by source-driven development and deduplicated |
+
+That is eleven explicit selections and fourteen installed skills.
+
+Browse the audited catalog without fetching or installing anything:
+
+```sh
+catalog=home/modules/modules/ai/skills/collections/catalog.nix
+nix develop -c nix eval --json --file "$catalog"
+```
+
+## Select another skill
+
+For example, keep only the explanation and measurement skills from pstack:
+
+```nix
+roles.ai.tools.skills.collections.selections.pstack = [
+  "why"
+  "benchmark-checklist"
+  "how"
+];
+```
+
+Each collection has its own role option, so changing pstack does not replace the
+Matt or Addy defaults. Use an empty list to omit a collection. Set
+`roles.ai.tools.skills.collections.enable = false` to disable the whole feature.
+
+Without the role, enable the module and supply selections explicitly:
+
+```nix
+modules.ai.skills.collections = {
+  enable = true;
+  selections.mattpocock = ["diagnosing-bugs"];
+  selections.pstack = ["why"];
+};
+```
+
+Do not configure the role and module selections separately unless you intend
+Home Manager to merge their list definitions.
+
+For a skill not yet in `catalog.nix`:
+
+1. Check that it exists at the pinned package revision. Audit its instructions,
+   external actions, tool assumptions, and local resource paths.
+2. Add its collection entry with `path` relative to the upstream repository.
+3. Add same-collection `requires` names for mandatory skill invocations. Audit
+   those entries too. Optional conceptual cross-references need not be installed.
+4. Add the skill to the selection and rerun validation.
+
+Unknown names fail evaluation. Required companions are expanded transitively,
+cycles terminate, and duplicate discovery names from different collections fail
+rather than silently choosing a provider. Frontmatter names must match entries.
+Existing modules claiming the same Home Manager file path also cause a conflict;
+unmanaged/project-local skills still require checking the agent's diagnostics.
+
+## Discovery and resources
+
+The source packages preserve each complete repository and its license. The
+selected bundle copies only chosen skill directories and companions, including
+local scripts and references, and includes collection licenses and `manifest.json`.
+It validates local Markdown links at build time (excluding fenced examples), plus
+important prose-only resource paths. Links outside a skill directory require an
+explicit packaging solution before a new entry can be enabled; do not assume
+flattening a new skill will work.
+
+The module owns its contributions for enabled agents:
+
+| Agent | Discovery directory |
+| --- | --- |
+| Pi | `~/.pi/agent/skills/` |
+| Claude Code | `~/.claude/skills/` |
+| Codex | `~/.agents/skills/` |
+| OpenCode | `$XDG_CONFIG_HOME/opencode/skills/` |
+| Kiro | `~/.kiro/skills/`, with explicit resource entries |
+| GitHub Copilot CLI | `~/.copilot/skills/`, with explicit resource entries |
+| Antigravity | `~/.gemini/antigravity-cli/skills/` |
+
+Removing a selection removes its links on the next activation, unless another
+selection requires it. Disabling the feature removes its owned links and resource
+entries without disabling agents. Shared discovery conventions can expose Codex's
+`.agents/skills` links to other agents too. Pi deduplicates identical real paths.
+
+In Pi, invoke an explicit-only skill with `/skill:why`, `/skill:retro`, or
+`/skill:grill-with-docs`. Upstream `disable-model-invocation` flags are preserved.
+Where upstream says to call a `Skill` tool, use the host's skill-loading equivalent
+(read the named companion's `SKILL.md` in Pi). Subagent-based optional paths need
+an appropriate extension or sequential execution. Installing skills does not
+provide subagent tools or model credentials.
+
+## Updates and validation
+
+Sources are pinned in `packages/mattpocock-skills/package.nix`,
+`packages/pstack-skills/package.nix`, and `packages/addy-agent-skills/package.nix`.
+Update only the requested collection's revision and hash. Re-audit selected
+instructions and dependencies after updating; compute hashes through targeted
+`nix build` failures. No flake input update is needed.
+
+From the repository root:
+
+```sh
+nix develop -c nix build \
+  .#mattpocock-skills .#pstack-skills .#addy-agent-skills --no-link
+nix develop -c make hm/generate
+nix develop -c prek run -a
+```
+
+Run resolver and Home Manager contribution tests, replacing the home name:
+
+```sh
+nix develop -c nix eval --json --impure --expr '
+  let f = builtins.getFlake (toString ./.);
+  in import ./home/modules/modules/ai/skills/collections/tests/module.nix {
+    flake = f;
+    homeName = "vince@v";
+  }'
+```
+
+All booleans should be `true` and `resolver` should be `[]` (no failed tests).
+This exercises dependency expansion, invalid selections, collisions, selection
+removal, module/agent disable behavior, and preservation of an unrelated skill.
+
+For Pi's actual loader, obtain the bundle path and pass the installed Pi
+`dist/core/skills.js` module path as the first argument. This uses temporary
+symlinks, does not modify your active configuration, and makes no model calls:
+
+```sh
+bundle=$(nix develop -c nix eval --raw '.#homeConfigurations."vince@v".config.modules.ai.skills.collections.bundle.outPath')
+tests=home/modules/modules/ai/skills/collections/tests
+nix develop -c node "$tests/pi-discovery.mjs" "$PI_SKILLS_LOADER" "$bundle"
+```
+
+The Pi smoke test uses the default selection. It checks discovery, duplicate-path
+deduplication, explicit-only flags, and loading a local design reference. These
+checks do not prove that a model will follow each workflow. Exercise skills in a
+real agent session before relying on automated or high-impact work.

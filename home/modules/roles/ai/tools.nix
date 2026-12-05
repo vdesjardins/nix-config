@@ -385,6 +385,30 @@ in {
     # Skills
     skills = {
       enable = mkEnableOption "Skills (all)";
+      collections = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Enable curated portable engineering skills";
+        };
+        selections = {
+          mattpocock = mkOption {
+            type = types.listOf types.str;
+            default = ["diagnosing-bugs" "codebase-design" "grill-with-docs" "retro"];
+            description = "Selected Matt Pocock skills; required companions are included automatically";
+          };
+          pstack = mkOption {
+            type = types.listOf types.str;
+            default = ["why" "benchmark-checklist" "how" "unslop" "bro"];
+            description = "Selected pstack skills; required companions are included automatically";
+          };
+          addy = mkOption {
+            type = types.listOf types.str;
+            default = ["source-driven-development" "security-and-hardening"];
+            description = "Selected Addy Osmani skills; required companions are included automatically";
+          };
+        };
+      };
       conventional-commits.enable = mkOption {
         type = types.bool;
         default = true;
@@ -546,6 +570,9 @@ in {
         };
 
         skills = {
+          collections = {
+            inherit (cfg.skills.collections) enable selections;
+          };
           conventional-commits.enable = cfg.skills.conventional-commits.enable;
           skill-creator.enable = cfg.skills.skill-creator.enable;
           skill-reviewer.enable = cfg.skills.skill-reviewer.enable;
