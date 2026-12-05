@@ -130,8 +130,47 @@ loki.process "syslog" {
   }
 }
 
+loki.source.journal "dagu" {
+  matches    = "_SYSTEMD_UNIT=dagu.service"
+  forward_to = [loki.write.victoriametrics.receiver]
+  labels     = {
+    job  = "dagu",
+    unit = "dagu.service",
+  }
+}
+
 loki.write "victoriametrics" {
   endpoint {
     url = "http://localhost:9428/insert/loki/api/v1/push"
+  }
+}
+
+otelcol.receiver.otlp "local" {
+  http {
+    endpoint = "127.0.0.1:4318"
+  }
+
+  output {
+    metrics = [otelcol.processor.batch.local.input]
+    logs    = [otelcol.processor.batch.local.input]
+  }
+}
+
+otelcol.processor.batch "local" {
+  output {
+    metrics = [otelcol.exporter.otlphttp.victoriametrics.input]
+    logs    = [otelcol.exporter.otlphttp.victorialogs.input]
+  }
+}
+
+otelcol.exporter.otlphttp "victoriametrics" {
+  client {
+    endpoint = "http://127.0.0.1:8428/opentelemetry"
+  }
+}
+
+otelcol.exporter.otlphttp "victorialogs" {
+  client {
+    endpoint = "http://127.0.0.1:9428/insert/opentelemetry"
   }
 }

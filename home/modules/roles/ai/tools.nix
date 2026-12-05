@@ -152,6 +152,7 @@ in {
           pi-open-code-review
           pi-tokyo-night-storm
           pi-markdown-preview
+          pi-opentelemetry
         ];
         description = "Pi packages built by Nix, referenced as local store paths";
       };

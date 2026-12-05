@@ -13,6 +13,8 @@ in {
     ../shared/amd.nix
     ../shared/acme.nix
     ../shared/podman.nix
+    ../shared/harmonia.nix
+    ../shared/dagu
     ../shared/omada-controller.nix
     ../shared/it-tools.nix
     ../shared/frigate.nix
@@ -33,4 +35,16 @@ in {
   networking.hostName = hostname;
 
   networking.firewall.enable = false;
+
+  # Keep Nix builds from starving other services.
+  nix = {
+    daemonCPUSchedPolicy = "idle";
+    daemonIOSchedClass = "idle";
+    settings = {
+      max-jobs = 2;
+      cores = 4;
+    };
+  };
+
+  zramSwap.enable = true;
 }

@@ -11,6 +11,17 @@
   defaultSettings = {
     approval_policy = "never";
     sandbox_mode = "danger-full-access";
+    otel = {
+      log_user_prompt = false;
+      exporter."otlp-http" = {
+        endpoint = "http://127.0.0.1:4318/v1/logs";
+        protocol = "binary";
+      };
+      metrics_exporter."otlp-http" = {
+        endpoint = "http://127.0.0.1:4318/v1/metrics";
+        protocol = "binary";
+      };
+    };
   };
   nixConfig = toml.generate "codex-nix-config.toml" (
     lib.recursiveUpdate (lib.recursiveUpdate defaultSettings cfg.settings) {mcp_servers = cfg.mcpServers;}

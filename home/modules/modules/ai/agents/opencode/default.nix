@@ -121,6 +121,8 @@ in {
         settings = {
           share = "disabled";
 
+          experimental.openTelemetry = true;
+
           default_agent = "plan";
 
           instructions = [

@@ -26,6 +26,20 @@
     prometheusConfig = {
       scrape_configs = [
         {
+          job_name = "dagu";
+          scrape_interval = "15s";
+          metrics_path = "/api/v1/metrics";
+          static_configs = [
+            {
+              targets = ["127.0.0.1:8091"];
+              labels = {
+                instance = "falcon";
+                type = "workflow";
+              };
+            }
+          ];
+        }
+        {
           job_name = "victorialogs";
           scrape_interval = "15s";
           static_configs = [

@@ -1,0 +1,314 @@
+schedule: "0 2 * * 0"
+dotenv:
+  - /var/lib/dagu/env
+params:
+  - UPDATE_FLAKE: "true"
+  - UPDATE_PACKAGES: "true"
+  - PI_MODEL: "openai-codex/gpt-6.1-sol"
+  - PI_THINKING: "low"
+
+harnesses:
+  pi_agent:
+    binary: pi
+    prefix_args: ["--print", "--no-session", "-e", "/var/lib/dagu/pi-opentelemetry/src/index.ts"]
+    prompt_mode: arg
+    prompt_position: after_flags
+    option_flags:
+      model: --model
+      thinking: --thinking
+      no_tools: --no-tools
+
+steps:
+  - name: prepare_repo
+    run: |
+      set -euo pipefail
+      rm -f /var/lib/dagu/validate-issues.txt /var/lib/dagu/update-packages-issues.txt /var/lib/dagu/ai-assisted /var/lib/dagu/commit-msg.txt /var/lib/dagu/last-update-result.json
+      if [ ! -d /var/lib/nix-auto-update/repo/.git ]; then
+        mkdir -p /var/lib/nix-auto-update
+        git clone https://github.com/vdesjardins/nix-config.git /var/lib/nix-auto-update/repo
+      fi
+      cd /var/lib/nix-auto-update/repo
+      git reset --hard HEAD
+      git clean -fdx
+      git fetch origin main
+      git checkout -f -B chore/nix-update origin/main
+
+  - name: update_flake
+    depends:
+      - prepare_repo
+    preconditions:
+      - condition: "${UPDATE_FLAKE}"
+        expected: "true"
+    continue_on:
+      skipped: true
+    working_dir: /var/lib/nix-auto-update/repo
+    run: nix flake update
+
+  - name: update_packages
+    depends:
+      - update_flake
+    preconditions:
+      - condition: "${UPDATE_PACKAGES}"
+        expected: "true"
+    continue_on:
+      failure: true
+      skipped: true
+    working_dir: /var/lib/nix-auto-update/repo
+    run: |
+      set -o pipefail
+      nix develop -c ./infra.nu nix-update 2>&1 | tee /var/lib/dagu/pkg-update.log || {
+        printf 'UPDATE_PACKAGES ERRORS:\n' > /var/lib/dagu/update-packages-issues.txt
+        tail -n 60 /var/lib/dagu/pkg-update.log >> /var/lib/dagu/update-packages-issues.txt
+        exit 1
+      }
+
+  - name: check_changes
+    depends:
+      - update_flake
+      - update_packages
+    working_dir: /var/lib/nix-auto-update/repo
+    run: |
+      if [ -n "$(git status --porcelain)" ] || [ -s /var/lib/dagu/update-packages-issues.txt ]; then
+        echo "true"
+      else
+        echo "false"
+      fi
+    output: HAS_CHANGES
+
+  - name: validate
+    depends:
+      - check_changes
+    preconditions:
+      - condition: "${HAS_CHANGES}"
+        expected: "true"
+    continue_on:
+      failure: true
+      skipped: true
+    working_dir: /var/lib/nix-auto-update/repo
+    run: |
+      set -o pipefail
+      mkdir -p /var/lib/nix-auto-update/gcroots
+      LOG=/var/lib/dagu/validate.log
+      : > "$LOG"
+      : > /var/lib/dagu/validate-issues.txt
+
+      run_step() {
+        echo ">>> $*"
+        if ! "$@" 2>&1 | tee -a "$LOG"; then
+          echo "FAILED STEP: $*" >> /var/lib/dagu/validate-issues.txt
+          tail -n 100 "$LOG" >> /var/lib/dagu/validate-issues.txt
+          exit 1
+        fi
+      }
+
+      run_step nix develop -c prek run -a
+      run_step nix build '.#nixosConfigurations.falcon.config.system.build.toplevel' --out-link /var/lib/nix-auto-update/gcroots/falcon-system
+      run_step nix build '.#nixosConfigurations.v.config.system.build.toplevel' --out-link /var/lib/nix-auto-update/gcroots/v-system
+      run_step nix build '.#homeConfigurations."vince@falcon".activationPackage' --out-link /var/lib/nix-auto-update/gcroots/vince-falcon-home
+      run_step nix build '.#homeConfigurations."vince@v".activationPackage' --out-link /var/lib/nix-auto-update/gcroots/vince-v-home
+
+      if [ -s /var/lib/dagu/update-packages-issues.txt ]; then
+        cat /var/lib/dagu/update-packages-issues.txt >> /var/lib/dagu/validate-issues.txt
+      fi
+      WARNINGS=$(grep -iE 'evaluation warning:|has been renamed|has been replaced|deprecated|obsolete' "$LOG" | sort -u || true)
+      if [ -n "$WARNINGS" ]; then
+        printf 'DEPRECATION WARNINGS:\n%s\n' "$WARNINGS" >> /var/lib/dagu/validate-issues.txt
+      fi
+
+  - name: pi_fix_1
+    depends:
+      - validate
+    preconditions:
+      - condition: "test -s /var/lib/dagu/validate-issues.txt"
+    continue_on:
+      skipped: true
+    action: dag.run
+    with:
+      dag: fix-and-validate
+      params: "ATTEMPT=1 PI_MODEL=${PI_MODEL} PI_THINKING=${PI_THINKING}"
+
+  - name: pi_fix_2
+    depends:
+      - pi_fix_1
+    preconditions:
+      - condition: "test -s /var/lib/dagu/validate-issues.txt"
+    continue_on:
+      skipped: true
+    action: dag.run
+    with:
+      dag: fix-and-validate
+      params: "ATTEMPT=2 PI_MODEL=${PI_MODEL} PI_THINKING=${PI_THINKING}"
+
+  - name: pi_fix_3
+    depends:
+      - pi_fix_2
+    preconditions:
+      - condition: "test -s /var/lib/dagu/validate-issues.txt"
+    continue_on:
+      skipped: true
+    action: dag.run
+    with:
+      dag: fix-and-validate
+      params: "ATTEMPT=3 PI_MODEL=${PI_MODEL} PI_THINKING=${PI_THINKING}"
+
+  - name: assert_clean
+    depends:
+      - pi_fix_3
+    preconditions:
+      - condition: "${HAS_CHANGES}"
+        expected: "true"
+    run: |
+      if [ -s /var/lib/dagu/validate-issues.txt ]; then
+        echo "Validation still failing after 3 pi fix attempts:"
+        cat /var/lib/dagu/validate-issues.txt
+        exit 1
+      fi
+      echo "Validation passed cleanly."
+
+  - name: generate_commit_msg
+    depends:
+      - assert_clean
+    preconditions:
+      - condition: "${HAS_CHANGES}"
+        expected: "true"
+    working_dir: /var/lib/nix-auto-update/repo
+    action: harness.run
+    with:
+      provider: pi_agent
+      model: "${PI_MODEL}"
+      thinking: "${PI_THINKING}"
+      prompt: |
+        Inspect the current git diff (`git diff --stat` and `git diff` on key files) in this Nix config repo and write a Conventional Commit message.
+        Rules:
+        - First line MUST match: type(scope): description (e.g. chore(nix): update flake inputs and packages).
+        - Valid types: build, bump, chore, ci, docs, feat, fix, perf, refactor, revert, style, test.
+        - Do NOT include leading emojis.
+        - Include a concise 2-4 bullet body explaining WHY and summarizing key updates.
+        - Output ONLY the raw commit message with no markdown fences.
+    stdout: /var/lib/dagu/commit-msg.txt
+
+  - name: commit_and_pr
+    depends:
+      - generate_commit_msg
+    preconditions:
+      - condition: "${HAS_CHANGES}"
+        expected: "true"
+    working_dir: /var/lib/nix-auto-update/repo
+    run: |
+      set -euo pipefail
+      git add -A
+      MSG=$(cat /var/lib/dagu/commit-msg.txt 2>/dev/null || true)
+      FIRST=$(printf '%s\n' "$MSG" | head -n 1)
+      if ! printf '%s\n' "$FIRST" | grep -qE '^(build|bump|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^)]+\))?!?: .+'; then
+        MSG="chore(nix): update flake inputs and packages"
+        FIRST="$MSG"
+      fi
+
+      git -c user.name="falcon-bot" -c user.email="falcon-bot@kube-stack.org" commit -m "$MSG"
+      gh auth setup-git
+      git push --force -u origin chore/nix-update
+
+      AI_ASSISTED="false"
+      SUMMARY="Clean update passed all checks"
+      if [ -f /var/lib/dagu/ai-assisted ]; then
+        AI_ASSISTED="true"
+        SUMMARY="AI-assisted update passed all checks"
+      fi
+
+      PR_BODY=$(printf 'Automated Nix flake & package update from `falcon`.\n\n- **Status**: %s\n- **Cache**: Built closures pinned on Harmonia (`https://cache.kube-stack.org`)\n\n```\n%s\n```' "$SUMMARY" "$MSG")
+      STATE=$(gh pr view chore/nix-update --json state -q .state 2>/dev/null || echo "")
+      if [ "$STATE" = "OPEN" ]; then
+        gh pr edit chore/nix-update --title "$FIRST" --body "$PR_BODY"
+        PR_URL=$(gh pr view chore/nix-update --json url -q .url)
+      else
+        PR_URL=$(gh pr create --base main --head chore/nix-update --title "$FIRST" --body "$PR_BODY")
+      fi
+
+      PR_URL="$PR_URL" SUMMARY="$SUMMARY" AI_ASSISTED="$AI_ASSISTED" \
+        nu -c '{status: "pr_ready", pr_url: $env.PR_URL, summary: $env.SUMMARY, ai_assisted: ($env.AI_ASSISTED == "true")} | to json --raw' \
+        > /var/lib/dagu/last-update-result.json
+
+  - name: notify_discord
+    depends:
+      - commit_and_pr
+    preconditions:
+      - condition: "${HAS_CHANGES}"
+        expected: "true"
+    run: |
+      set -euo pipefail
+      RESULT_FILE=/var/lib/dagu/last-update-result.json
+      PR_URL=$(nu -c "open $RESULT_FILE | get pr_url")
+      SUMMARY=$(nu -c "open $RESULT_FILE | get summary")
+      PAYLOAD=$(PR_URL="$PR_URL" SUMMARY="$SUMMARY" nu -c '{content: $"**Nix Update Ready for Review**\n- **Status:** ($env.SUMMARY)\n- **PR:** ($env.PR_URL)\n- **Dagu:** https://dagu.kube-stack.org"} | to json --raw')
+      curl -sfS -X POST -H 'Content-Type: application/json' -d "$PAYLOAD" "$DISCORD_WEBHOOK"
+
+handler_on:
+  failure:
+    run: |
+      PAYLOAD=$(nu -c '{content: "**Nix Update Failed on `falcon`**\n- **Dagu:** https://dagu.kube-stack.org"} | to json --raw')
+      curl -sfS -X POST -H 'Content-Type: application/json' -d "$PAYLOAD" "$DISCORD_WEBHOOK"
+
+---
+name: fix-and-validate
+dotenv:
+  - /var/lib/dagu/env
+params:
+  - ATTEMPT: "1"
+  - PI_MODEL: "openai-codex/gpt-6.1-sol"
+  - PI_THINKING: "low"
+
+harnesses:
+  pi_agent:
+    binary: pi
+    prefix_args: ["--print", "--no-session", "-e", "/var/lib/dagu/pi-opentelemetry/src/index.ts"]
+    prompt_mode: arg
+    prompt_position: after_flags
+    option_flags:
+      model: --model
+      thinking: --thinking
+
+steps:
+  - name: pi_fix
+    working_dir: /var/lib/nix-auto-update/repo
+    timeout_sec: 3600
+    action: harness.run
+    with:
+      provider: pi_agent
+      model: "${PI_MODEL}"
+      thinking: "${PI_THINKING}"
+      prompt: |
+        You are running headlessly during an automated Nix update (attempt ${ATTEMPT}/3).
+        Follow AGENTS.md strictly. Do not run apply targets or git push.
+        Read /var/lib/dagu/validate-issues.txt for build/lint errors, deprecation warnings, or package update failures.
+        Diagnose and fix the root cause so prek run -a and all x86_64-linux builds pass.
+        If UPDATE_PACKAGES ERRORS are present, also tune infra.nu or the failing package's update configuration/derivation so future `./infra.nu nix-update` runs succeed cleanly.
+        Verify only the specific failing package or check rather than rebuilding full closures.
+
+  - name: revalidate
+    depends:
+      - pi_fix
+    continue_on:
+      failure: true
+      skipped: true
+    working_dir: /var/lib/nix-auto-update/repo
+    run: |
+      set -o pipefail
+      touch /var/lib/dagu/ai-assisted
+      LOG=/var/lib/dagu/validate.log
+      : > "$LOG"
+      : > /var/lib/dagu/validate-issues.txt
+
+      run_step() {
+        echo ">>> $*"
+        if ! "$@" 2>&1 | tee -a "$LOG"; then
+          echo "FAILED STEP: $*" >> /var/lib/dagu/validate-issues.txt
+          tail -n 100 "$LOG" >> /var/lib/dagu/validate-issues.txt
+          exit 1
+        fi
+      }
+
+      run_step nix develop -c prek run -a
+      run_step nix build '.#nixosConfigurations.falcon.config.system.build.toplevel' --out-link /var/lib/nix-auto-update/gcroots/falcon-system
+      run_step nix build '.#nixosConfigurations.v.config.system.build.toplevel' --out-link /var/lib/nix-auto-update/gcroots/v-system
+      run_step nix build '.#homeConfigurations."vince@falcon".activationPackage' --out-link /var/lib/nix-auto-update/gcroots/vince-falcon-home
+      run_step nix build '.#homeConfigurations."vince@v".activationPackage' --out-link /var/lib/nix-auto-update/gcroots/vince-v-home

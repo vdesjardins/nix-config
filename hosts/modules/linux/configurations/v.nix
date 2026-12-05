@@ -20,6 +20,7 @@ in {
     ../shared/printing.nix
     ../shared/gaming.nix
     ../shared/wifi.nix
+    ../shared/otel-relay.nix
     ./services.nix
     (../users + "/${username}.nix")
   ];

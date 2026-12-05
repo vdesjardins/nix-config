@@ -24,8 +24,6 @@
       else false;
   };
 
-  services.blueman.enable = config.hardware.bluetooth.enable;
-
   environment.sessionVariables = {
     TERM = "xterm-256color";
   };
@@ -59,7 +57,13 @@
 
   programs.dconf.enable = true;
 
-  services.pcscd.enable = true;
+  services = {
+    blueman.enable = config.hardware.bluetooth.enable;
+    pcscd.enable = true;
+
+    # Prevent gcr-ssh-agent from overriding SSH_AUTH_SOCK.
+    gnome.gcr-ssh-agent.enable = false;
+  };
 
   networking.firewall.enable = false;
 

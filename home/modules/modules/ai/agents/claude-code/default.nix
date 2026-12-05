@@ -39,6 +39,13 @@ in {
           disabledMcpjsonServers = [];
           permissions.defaultMode = "bypassPermissions";
           skipDangerousModePermissionPrompt = true;
+          env = {
+            CLAUDE_CODE_ENABLE_TELEMETRY = "1";
+            OTEL_METRICS_EXPORTER = "otlp";
+            OTEL_LOGS_EXPORTER = "otlp";
+            OTEL_EXPORTER_OTLP_PROTOCOL = "http/protobuf";
+            OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:4318";
+          };
         }
         cfg.settings;
     };

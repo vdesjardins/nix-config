@@ -66,7 +66,7 @@
                   d.templating
                   // {
                     list =
-                      (builtins.filter (var: var.name == "ds") d.templating.list)
+                      (map (var: var // {current = {};}) (builtins.filter (var: var.name == "ds") d.templating.list))
                       ++ [
                         {
                           name = "job";
@@ -107,7 +107,7 @@
                   d.templating
                   // {
                     list =
-                      (builtins.filter (var: var.name == "ds") d.templating.list)
+                      (map (var: var // {current = {};}) (builtins.filter (var: var.name == "ds") d.templating.list))
                       ++ [
                         {
                           name = "job";
@@ -185,6 +185,7 @@ in {
     };
 
     declarativePlugins = [
+      pkgs.grafanaPlugins.prometheus
       pkgs.grafanaPlugins.victoriametrics-logs-datasource
       pkgs.grafanaPlugins.victoriametrics-metrics-datasource
     ];

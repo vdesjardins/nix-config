@@ -9,4 +9,6 @@
       "--disable-reporting"
     ];
   };
+
+  systemd.services.alloy.serviceConfig.SupplementaryGroups = ["systemd-journal"];
 }

@@ -18,6 +18,20 @@
         --add-flags "--add-dir ."
     '';
   };
+  otelHook = pkgs.writeShellScript "antigravity-otel-hook" ''
+    exec ${lib.getExe pkgs.python3} ${./otel-hook.py}
+  '';
+  hookEntry = [
+    {
+      hooks = [
+        {
+          type = "command";
+          command = toString otelHook;
+          timeout = 5;
+        }
+      ];
+    }
+  ];
 in {
   options.modules.ai.agents.antigravity = {
     enable = lib.mkEnableOption "Antigravity CLI AI agent";
@@ -49,7 +63,16 @@ in {
   config = lib.mkIf cfg.enable {
     home = {
       packages = [wrappedPackage];
-      file.".gemini/config/mcp_config.json".text = builtins.toJSON {inherit (cfg) mcpServers;};
+      file = {
+        ".gemini/config/mcp_config.json".text = builtins.toJSON {inherit (cfg) mcpServers;};
+        ".gemini/antigravity-cli/hooks.json".text = builtins.toJSON {
+          otel-telemetry = {
+            PostToolUse = hookEntry;
+            PostInvocation = hookEntry;
+            Stop = hookEntry;
+          };
+        };
+      };
 
       activation.antigravitySettings = lib.hm.dag.entryAfter ["writeBoundary"] ''
         if [ -z "''${DRY_RUN_CMD:-}" ]; then
