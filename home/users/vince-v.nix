@@ -12,9 +12,12 @@
       claude-code.enable = true;
     };
     desktop.tools.thunar.enable = true;
-    desktop.extensions.waybar.printer = {
-      enable = true;
-      name = "Brother-HL-3170CDW";
+    desktop.extensions.waybar = {
+      music.enable = true;
+      printer = {
+        enable = true;
+        name = "Brother-HL-3170CDW";
+      };
     };
     services.sqlite-backups = {
       enable = true;

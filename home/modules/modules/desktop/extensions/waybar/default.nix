@@ -42,12 +42,34 @@ in {
       };
     };
 
+    music = {
+      enable = mkEnableOption "current media and playback controls through MPRIS";
+      player = mkOption {
+        type = lib.types.str;
+        default = "playerctld";
+        description = "MPRIS player to follow; playerctld follows the active player across apps, while spotifyd restricts it to Spotifyd";
+      };
+      ignoredPlayers = mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [];
+        description = "Players to ignore when following playerctld, for example firefox";
+      };
+      maxLength = mkOption {
+        type = lib.types.ints.positive;
+        default = 45;
+        description = "Maximum displayed width of the media label in characters";
+      };
+    };
+
     font = mkOption {
       type = str;
     };
   };
 
   config = mkIf cfg.enable {
+    # Provides playerctld's D-Bus activation file for active-player selection.
+    home.packages = lib.optional cfg.music.enable pkgs.playerctl;
+
     programs.waybar = {
       inherit (cfg) enable;
 
@@ -66,9 +88,36 @@ in {
           modules-left = ["sway/workspaces" "sway/mode" "hyprland/workspaces" "hyprland/mode" "niri/workspaces"];
           modules-center = ["cpu" "memory" "disk" "temperature" "idle_inhibitor" "tray" "gamemode"];
           modules-right =
-            ["backlight" "network"]
+            lib.optional cfg.music.enable "mpris"
+            ++ ["wireplumber" "wireplumber#source" "backlight" "network"]
             ++ lib.optional cfg.printer.enable "custom/printer"
-            ++ ["wireplumber" "wireplumber#source" "battery" "custom/date" "clock" "custom/utc"];
+            ++ ["battery" "custom/date" "clock" "custom/utc"];
+
+          mpris = mkIf cfg.music.enable {
+            inherit (cfg.music) player;
+            ignored-players = cfg.music.ignoredPlayers;
+            max-length = cfg.music.maxLength;
+            dynamic-len = cfg.music.maxLength;
+            dynamic-order = ["artist" "title"];
+            dynamic-importance-order = ["title" "artist"];
+            format = "{player_icon} {status_icon} {dynamic}";
+            tooltip-format = "{player}: {status}\n{artist} - {title}\nLeft: play/pause | Middle: previous | Right: next";
+            player-icons = {
+              default = "";
+              spotifyd = "";
+              spotify = "";
+              firefox = "";
+              vlc = "󰕼";
+              mpv = "";
+            };
+            status-icons = {
+              playing = "";
+              paused = "";
+              stopped = "";
+            };
+            # Native controls target the displayed player: left toggles playback,
+            # middle goes to the previous track, and right goes to the next.
+          };
 
           "custom/printer" = mkIf cfg.printer.enable {
             exec = toString printerStatus;

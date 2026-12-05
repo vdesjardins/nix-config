@@ -44,6 +44,7 @@ window#waybar {
   border-radius: 5px;
 }
 
+#mpris,
 #custom-date,
 #clock,
 #custom-utc,
@@ -104,6 +105,10 @@ window#waybar {
 #network {
   color: #f7768e;
   border-radius: 5px 0px 0px 5px;
+}
+
+#mpris {
+  color: #e0af68;
 }
 
 #custom-printer.printing {
