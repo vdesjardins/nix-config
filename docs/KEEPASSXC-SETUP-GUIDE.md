@@ -145,7 +145,9 @@ In Syncthing web interface (default: <http://localhost:8384>):
 #### 3.2 Configure Ignore Patterns
 
 1. Go to: Folder → **Edit**
+
 2. Tab: **Advanced**
+
 3. **Ignore Patterns** section, add:
 
    ```text

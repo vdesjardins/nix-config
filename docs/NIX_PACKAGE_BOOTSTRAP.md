@@ -2,8 +2,8 @@
 
 ## Integration
 
-- Check existing flake inputs and upstream flakes before creating a local
-  derivation. Add or update inputs only when requested.
+- Complete the source-selection checks below before creating a local derivation.
+  Add or update inputs only when requested.
 - Local packages live at `packages/<name>/package.nix` and are discovered by
   `lib.packagesFromDirectoryRecursive` in `flake.nix`; no registry edit is needed.
 - Follow a similar package and use a builder suited to upstream's build system.
@@ -11,6 +11,27 @@
   executable, with description, homepage, license, and supported platforms.
 - Make new files visible to the flake: stage them in Git, or verify that Jj tracks
   them in the working change. Package discovery does not require a flake update.
+
+## Source Selection Before Packaging
+
+Check these sources in order and record the result before writing a derivation:
+
+1. Check the pinned nixpkgs and existing flake inputs for the package and required
+   features, not just whether a package name exists.
+2. Check the project's upstream repository for `flake.nix`, `default.nix`, and
+   supported Nix installation instructions. Inspect both the intended release
+   and current upstream when they differ.
+3. If an existing input's pinned package is too old, inspect that input's current
+   upstream revision. Compare its package version, required features, platforms,
+   wrappers, and runtime dependencies against the requested behavior.
+4. Prefer a targeted input update that supplies a suitable package over adding
+   or maintaining a custom package here. The user is willing to update inputs
+   for this purpose; an old lockfile is not a reason to skip checking upstream.
+   Confirm authorization for the update, limit it to the necessary input and its
+   required dependency changes, and report other packages affected by that input.
+5. Create a local derivation only when those sources do not meet the requirement
+   or there is a concrete reason not to use them. Explain that reason. If a local
+   package becomes unnecessary after an input update, remove it and use the input.
 
 ## Hashes and Validation
 

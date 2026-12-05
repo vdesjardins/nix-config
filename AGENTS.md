@@ -55,7 +55,8 @@ not prove runtime integration works; report what was actually tested.
 Consult the applicable guide and a similar existing implementation when adding
 a package, module, or MCP server:
 
-- [Nix packages](docs/NIX_PACKAGE_BOOTSTRAP.md)
+- [Nix packages](docs/NIX_PACKAGE_BOOTSTRAP.md), including required upstream-flake
+  and newer-input checks before adding a custom derivation
 - [Home Manager modules](docs/HM_MODULE_BOOTSTRAP.md)
 - [MCP integration](docs/MCP_BOOTSTRAP_GUIDE.md)
 

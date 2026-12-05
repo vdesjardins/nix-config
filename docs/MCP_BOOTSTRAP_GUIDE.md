@@ -22,7 +22,7 @@ Choose the intended agents explicitly and follow a matching current module:
 | Neovim | `modules.desktop.editors.nixvim.ai.mcpServers.<name>` |
 | GitHub Copilot CLI | `modules.ai.agents.github-copilot-cli.settings.mcpServers.<name>` |
 | Kiro | `modules.ai.agents.kiro.settings.mcpServers.<name>` |
-| OpenCode | `programs.opencode.settings.mcp.<name>` |
+| OpenCode v2 | `programs.opencode.settings.mcp.servers.<name>` |
 | Pi | `modules.ai.agents.pi.mcpServers.<name>` |
 | Antigravity CLI | `modules.ai.agents.antigravity.mcpServers.<name>` |
 | Codex CLI | `modules.ai.agents.codex.mcpServers.<name>` |
@@ -56,7 +56,9 @@ entries from OpenCode or another agent's configuration.
 
 - For stdio, reference installed binaries with `lib.getExe cfg.package`, passing
   arguments separately where the consumer requires it. OpenCode local commands
-  are lists containing executable plus arguments.
+  are lists containing executable plus arguments. Current OpenCode v2 entries use
+  `disabled`, not v1's `enabled`; verify the pinned CLI schema before copying a
+  legacy module.
 - Remote transports and authentication differ by consumer. Verify the pinned
   version's API rather than copying one agent's configuration verbatim.
 - Decide role and per-agent enable states separately. Existing OpenCode, Codex,
