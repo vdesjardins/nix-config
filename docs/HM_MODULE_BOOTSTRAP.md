@@ -44,6 +44,13 @@ nix develop -c prek run -a
 nix develop -c make hm/generate
 ```
 
+Put module regression suites in `<module>/tests/default.nix`. The flake discovers
+these automatically and exposes their boolean assertions and script derivations
+as checks. Run all discovered suites with
+`nix develop -c nix build .#checks.x86_64-linux.module-tests --no-link`.
+See [the test guide](../checks/README.md) for the suite contract and platform
+selection. Helpers inside `tests/` are not independently discovered.
+
 Inspect auto-fixes and rerun checks. Build affected host configurations when host
 settings change. A service unit building successfully does not establish that
 its commands, credentials, permissions, or network listeners work. Test relevant

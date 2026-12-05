@@ -111,12 +111,19 @@ Update only the requested collection's revision and hash. Re-audit selected
 instructions and dependencies after updating; compute hashes through targeted
 `nix build` failures. No flake input update is needed.
 
+`tests/default.nix` registers this suite with automatic flake-check discovery.
+The `module-tests` aggregate runs contribution/resolver assertions, builds the
+resource-validated bundle, and runs Pi's loader smoke test. CI runs the x86-64
+Linux aggregate; Apple Silicon macOS checks are also exposed by the flake.
+See [the test guide](../../../../../../checks/README.md) to add another suite.
+
 From the repository root:
 
 ```sh
 nix develop -c nix build \
   .#mattpocock-skills .#pstack-skills .#addy-agent-skills --no-link
 nix develop -c make hm/generate
+nix develop -c nix build .#checks.x86_64-linux.module-tests --no-link
 nix develop -c prek run -a
 ```
 

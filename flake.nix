@@ -258,6 +258,12 @@
             package = pkgs.${system}.prek;
           };
         }
+        // (import ./checks/module-tests.nix {inherit lib;}).mkChecks {
+          root = ./.;
+          flake = self;
+          pkgs = pkgs.${system};
+          inherit system;
+        }
         // testsAttrs
     );
   };

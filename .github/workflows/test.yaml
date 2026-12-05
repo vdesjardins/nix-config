@@ -20,3 +20,7 @@ jobs:
         shell: bash
         run: |
           nix develop --command prek run -a
+      - name: Run discovered module regression tests
+        shell: bash
+        run: |
+          nix develop -c nix build .#checks.x86_64-linux.module-tests --no-link

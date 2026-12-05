@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }: let
   inherit (lib) mkIf;
@@ -13,7 +14,11 @@ in {
   };
 
   config = mkIf cfg.enable {
-    services.spotifyd.enable = true;
+    modules.shell.tools.spotifyd = {
+      enable = true;
+      # Linux hosts in this repository use systemd-networkd.
+      waitForNetwork = pkgs.stdenv.hostPlatform.isLinux;
+    };
     programs.ncspot.enable = true;
   };
 }
