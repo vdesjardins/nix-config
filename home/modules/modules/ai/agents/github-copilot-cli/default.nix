@@ -53,7 +53,7 @@ in {
       pkgs.bashInteractive
     ];
 
-    xdg.configFile = {
+    home.file = {
       ".copilot/mcp-config.json" = mkIf hasMcpServers {
         text = builtins.toJSON mcpConfig;
       };

@@ -61,7 +61,6 @@
       inputs = {
         nixpkgs.follows = "nixpkgs";
         systems.follows = "supported-systems";
-        treefmt-nix.inputs.nixpkgs.follows = "nixpkgs-2605";
       };
     };
 
@@ -209,19 +208,7 @@
     devShells = forAllSupportedSystems (system: {
       default = pkgs.${system}.mkShell {
         inherit (self.checks.${system}.pre-commit-check) shellHook;
-        packages = [
-          (pkgs.${system}.nix-update.overrideAttrs (old: {
-            # metadata may return a lazy source path that legacy evaluators
-            # cannot open. Archive the tree before nix-update reimports it.
-            postPatch =
-              (old.postPatch or "")
-              + ''
-                substituteInPlace nix_update/options.py \
-                  --replace-fail '["nix", "flake", "metadata", "--json"]' \
-                    '["nix", "flake", "archive", "--json"]'
-              '';
-          }))
-        ];
+        packages = [pkgs.${system}.nix-update];
       };
     });
 

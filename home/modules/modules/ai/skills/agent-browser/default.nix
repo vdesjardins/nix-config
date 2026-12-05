@@ -9,6 +9,24 @@
   inherit (lib) mkEnableOption mkIf mkPackageOption;
 
   cfg = config.modules.ai.skills.agent-browser;
+  upstream = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.agent-browser;
+  firefoxDefault = pkgs.symlinkJoin {
+    name = "agent-browser-${upstream.version}-firefox";
+    paths = [upstream];
+    nativeBuildInputs = [pkgs.makeWrapper];
+    postBuild = ''
+      # Bypass upstream Linux's wrapper, which forces the Chromium executable
+      # even when selecting Firefox. Keep both defaults overridable.
+      rm "$out/bin/agent-browser"
+      makeWrapper ${upstream}/bin/${
+        if pkgs.stdenv.hostPlatform.isLinux
+        then ".agent-browser-wrapped"
+        else "agent-browser"
+      } "$out/bin/agent-browser" \
+        --set-default AGENT_BROWSER_ENGINE firefox \
+        ${lib.optionalString pkgs.stdenv.hostPlatform.isLinux "--set-default AGENT_BROWSER_EXECUTABLE_PATH ${lib.getExe pkgs.firefox}"}
+    '';
+  };
 in {
   options.modules.ai.skills.agent-browser = {
     enable = mkEnableOption "agent-browser skill";
@@ -26,7 +44,7 @@ in {
       ];
     };
 
-    home.packages = [inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.agent-browser];
+    home.packages = [firefoxDefault];
 
     home.file = {
       ".kiro/skills/agent-browser".source = "${cfg.package}/skills/agent-browser";

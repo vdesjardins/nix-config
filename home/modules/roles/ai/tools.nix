@@ -262,6 +262,11 @@ in {
     # MCP Servers
     mcp = {
       enable = mkEnableOption "MCP servers (all)";
+      browse.enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enable Browse MCP for browser control; connecting a browser is a separate manual step";
+      };
       context7.enable = mkOption {
         type = types.bool;
         default = true;
@@ -504,6 +509,7 @@ in {
         };
 
         mcp = {
+          browse.enable = cfg.mcp.browse.enable;
           context7.enable = cfg.mcp.context7.enable;
           fff.enable = cfg.mcp.fff.enable;
           fluxcd.enable = cfg.mcp.fluxcd.enable;
