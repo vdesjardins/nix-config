@@ -20,7 +20,6 @@
     # Others
     nur.url = "github:nix-community/NUR";
     nur.inputs.nixpkgs.follows = "nixpkgs";
-    utils.url = "github:numtide/flake-utils";
     nix-index-database.url = "github:Mic92/nix-index-database";
     nix-index-database.inputs.nixpkgs.follows = "nixpkgs";
     neovim-nightly.url = "github:nix-community/neovim-nightly-overlay";
@@ -33,11 +32,21 @@
     tmux-tokyo-night.url = "github:/fabioluciano/tmux-tokyo-night";
     tmux-tokyo-night.flake = false;
 
-    ghostty.url = "github:ghostty-org/ghostty";
-    ghostty.inputs.nixpkgs.follows = "nixpkgs";
+    ghostty = {
+      url = "github:ghostty-org/ghostty";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        systems.follows = "supported-systems";
+      };
+    };
 
-    nixvim.url = "github:nix-community/nixvim";
-    nixvim.inputs.nixpkgs.follows = "nixpkgs";
+    nixvim = {
+      url = "github:nix-community/nixvim";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        systems.follows = "supported-systems";
+      };
+    };
 
     try.url = "github:tobi/try";
     try.inputs.nixpkgs.follows = "nixpkgs";
@@ -48,6 +57,7 @@
       url = "github:modem-dev/hunk";
       inputs = {
         nixpkgs.follows = "nixpkgs";
+        systems.follows = "supported-systems";
         bun2nix.inputs.systems.follows = "supported-systems";
         bun2nix.inputs.treefmt-nix.inputs.nixpkgs.follows = "nixpkgs-2605";
       };
@@ -79,8 +89,9 @@
       url = "github:dmtrKovalenko/fff";
       inputs = {
         nixpkgs.follows = "nixpkgs";
-        flake-utils.follows = "utils";
+        flake-utils.inputs.systems.follows = "supported-systems";
         rust-overlay.follows = "rust-overlay";
+        zig-overlay.inputs.systems.follows = "supported-systems";
       };
     };
 
@@ -100,18 +111,15 @@
     nixpkgs,
     pre-commit-hooks,
     self,
-    utils,
+    supported-systems,
     ...
   } @ inputs: let
     inherit (lib.attrsets) genAttrs;
-    inherit (utils.lib.system) aarch64-darwin x86_64-linux aarch64-linux;
 
-    linux64BitSystems = [
-      x86_64-linux
-      aarch64-linux
-    ];
+    allSystems = import supported-systems;
+    linux64BitSystems = lib.filter (lib.hasSuffix "-linux") allSystems;
 
-    forAllSupportedSystems = genAttrs supportedSystems.allSystems;
+    forAllSupportedSystems = genAttrs allSystems;
 
     pkgsConfig = {
       allowUnfree = true;
@@ -149,12 +157,6 @@
       }
       // (mkOverlays ./overlays/nixpkgs);
 
-    supportedSystems = rec {
-      darwin = [aarch64-darwin];
-      linux = [x86_64-linux aarch64-linux];
-      allSystems = darwin ++ linux;
-    };
-
     mkPkgs = pkgs: system:
       import pkgs {
         inherit system;
@@ -162,7 +164,7 @@
         config = pkgsConfig;
       };
 
-    pkgs = genAttrs supportedSystems.allSystems (mkPkgs nixpkgs);
+    pkgs = genAttrs allSystems (mkPkgs nixpkgs);
 
     lib = inputs.nixpkgs.lib.extend (final: prev: {
       my = import ./lib {
