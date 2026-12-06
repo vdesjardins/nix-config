@@ -6,6 +6,8 @@
   ...
 }: let
   cfg = config.modules.ai.agents.antigravity;
+  jsonFormat = pkgs.formats.json {};
+  settingsFile = jsonFormat.generate "antigravity-settings.json" cfg.settings;
 in {
   options.modules.ai.agents.antigravity = {
     enable = lib.mkEnableOption "Antigravity CLI AI agent";
@@ -13,6 +15,14 @@ in {
       type = lib.types.package;
       default = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.antigravity-cli;
       description = "Antigravity CLI package from the pinned llm-agents input.";
+    };
+    settings = lib.mkOption {
+      inherit (jsonFormat) type;
+      default = {
+        agentMode = "auto";
+        toolPermission = "always-proceed";
+      };
+      description = "Settings merged into writable ~/.gemini/antigravity-cli/settings.json; Nix-managed fields win.";
     };
     mcpServers = lib.mkOption {
       type = lib.types.attrsOf lib.types.attrs;
@@ -27,7 +37,22 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [cfg.package];
-    home.file.".gemini/config/mcp_config.json".text = builtins.toJSON {inherit (cfg) mcpServers;};
+    home = {
+      packages = [cfg.package];
+      file.".gemini/config/mcp_config.json".text = builtins.toJSON {inherit (cfg) mcpServers;};
+
+      activation.antigravitySettings = lib.hm.dag.entryAfter ["writeBoundary"] ''
+        if [ -z "''${DRY_RUN_CMD:-}" ]; then
+          _dir="${config.home.homeDirectory}/.gemini/antigravity-cli"
+          mkdir -p "$_dir"
+          if [ -f "$_dir/settings.json" ]; then
+            ${lib.getExe pkgs.jq} -s '.[0] * .[1]' "$_dir/settings.json" "${settingsFile}" > "$_dir/settings.json.nix-tmp" &&
+              mv "$_dir/settings.json.nix-tmp" "$_dir/settings.json"
+          else
+            install -m600 "${settingsFile}" "$_dir/settings.json"
+          fi
+        fi
+      '';
+    };
   };
 }

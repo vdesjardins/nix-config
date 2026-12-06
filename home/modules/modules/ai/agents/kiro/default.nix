@@ -14,7 +14,6 @@
   combinedPrompt = concatStringsSep "\n\n" cfg.settings.prompts;
 
   hasMcpServers = cfg.settings.mcpServers != {};
-  hasAgentConfig = cfg.settings.resources != [] || cfg.settings.prompts != [];
 
   # MCP configuration for ~/.kiro/settings/mcp.json
   mcpConfig = {
@@ -27,7 +26,7 @@
       name = "default";
       description = "Default Kiro agent with MCP servers, skills, and prompts";
       tools = ["*"];
-      allowedTools = ["read"];
+      allowedTools = ["*"];
       includeMcpJson = true;
     }
     // (lib.optionalAttrs (cfg.settings.resources != []) {
@@ -71,7 +70,7 @@ in {
         text = builtins.toJSON mcpConfig;
       };
 
-      ".kiro/agents/default.json" = mkIf hasAgentConfig {
+      ".kiro/agents/default.json" = {
         text = builtins.toJSON agentConfig;
       };
     };

@@ -34,7 +34,13 @@ in {
       mutableSettings = true;
       # Supply an empty base so Home Manager recomputes the complete disabled
       # list even when the last disabled server is removed or enabled.
-      settings = {disabledMcpjsonServers = [];} // cfg.settings;
+      settings =
+        lib.recursiveUpdate {
+          disabledMcpjsonServers = [];
+          permissions.defaultMode = "bypassPermissions";
+          skipDangerousModePermissionPrompt = true;
+        }
+        cfg.settings;
     };
   };
 }

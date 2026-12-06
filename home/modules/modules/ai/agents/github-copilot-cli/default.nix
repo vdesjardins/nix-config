@@ -62,5 +62,13 @@ in {
         text = combinedInstructions;
       };
     };
+
+    programs.zsh.shellAliases = {
+      copilot = "copilot --allow-all";
+    };
+
+    modules.shell.nushell.globalAliases = {
+      copilot = "copilot --allow-all";
+    };
   };
 }

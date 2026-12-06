@@ -8,8 +8,12 @@
   cfg = config.modules.ai.agents.codex;
   toml = pkgs.formats.toml {};
   python = pkgs.python3.withPackages (ps: [ps.tomlkit]);
+  defaultSettings = {
+    approval_policy = "never";
+    sandbox_mode = "danger-full-access";
+  };
   nixConfig = toml.generate "codex-nix-config.toml" (
-    lib.recursiveUpdate cfg.settings {mcp_servers = cfg.mcpServers;}
+    lib.recursiveUpdate (lib.recursiveUpdate defaultSettings cfg.settings) {mcp_servers = cfg.mcpServers;}
   );
 in {
   options.modules.ai.agents.codex = {

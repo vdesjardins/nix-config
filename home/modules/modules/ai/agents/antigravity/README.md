@@ -23,7 +23,8 @@ The global MCP file is shared with the Antigravity App/IDE. Make persistent
 changes through Nix rather than `agy mcp add` or the interactive `/mcp` editor.
 Credentials are inherited from the launching environment, never embedded in
 MCP JSON. Authentication and application state remain writable and unmanaged.
-Permissions are not bypassed.
+Nix-managed settings (such as `agentMode` and `toolPermission`) are merged into
+`~/.gemini/antigravity-cli/settings.json` on activation.
 
 Run `agy` to authenticate. Use `agy mcp list` and the interactive `/mcp` and
 `/skills` views to inspect runtime integration. Config parsing can be tested in

@@ -9,37 +9,6 @@
   inherit (lib.options) mkEnableOption;
 
   cfg = config.modules.ai.agents.opencode;
-
-  bashPermissions = {
-    "*" = "ask";
-    "ls *" = "allow";
-    "rg *" = "allow";
-    "fd *" = "allow";
-    "grep *" = "allow";
-    "find *" = "allow";
-    "xargs *" = "allow";
-    "date *" = "allow";
-    "cat *" = "allow";
-    "echo *" = "allow";
-    "tail *" = "allow";
-    "head *" = "allow";
-    "sleep *" = "allow";
-    "pwd" = "allow";
-    "timeout *" = "allow";
-    "tee *" = "allow";
-    "wc *" = "allow";
-    "true" = "allow";
-    "curl *" = "allow";
-    "sort *" = "allow";
-    "jq *" = "allow";
-    "which *" = "allow";
-    "file *" = "allow";
-    "readlink *" = "allow";
-    "gh pr check *" = "allow";
-    "gh pr view *" = "allow";
-    "nix build *" = "allow";
-    "ccusage *" = "allow";
-  };
 in {
   options.modules.ai.agents.opencode = {
     enable = mkEnableOption "opencode";
@@ -163,7 +132,7 @@ in {
           plugin = ["@tarquinen/opencode-dcp@latest"];
 
           permission = {
-            bash = bashPermissions;
+            "*" = "allow";
           };
 
           provider = {
