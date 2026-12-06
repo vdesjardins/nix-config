@@ -7,7 +7,7 @@
 }: let
   inherit (lib) mkIf;
   inherit (lib.options) mkEnableOption mkOption;
-  inherit (lib.types) anything attrsOf package;
+  inherit (lib.types) anything attrsOf bool package;
 
   defaultSettings = {
     onboarding = false;
@@ -82,6 +82,40 @@
   tomlFormat = pkgs.formats.toml {};
 
   cfg = config.modules.ai.agents.herdr;
+  agents = config.modules.ai.agents;
+
+  herdrSkill = pkgs.runCommand "herdr-skill" {} ''
+    mkdir -p "$out"
+    ${lib.getExe cfg.package} --skill > "$out/SKILL.md"
+    test -s "$out/SKILL.md"
+  '';
+
+  skillTargets = lib.filter (target: target.enable) [
+    {
+      enable = agents.pi.enable;
+      path = ".pi/agent/skills/herdr";
+    }
+    {
+      enable = agents.kiro.enable;
+      path = ".kiro/skills/herdr";
+    }
+    {
+      enable = agents.github-copilot-cli.enable;
+      path = ".copilot/skills/herdr";
+    }
+    {
+      enable = agents.claude-code.enable;
+      path = ".claude/skills/herdr";
+    }
+    {
+      enable = agents.codex.enable;
+      path = ".agents/skills/herdr";
+    }
+    {
+      enable = agents.antigravity.enable;
+      path = ".gemini/antigravity-cli/skills/herdr";
+    }
+  ];
 in {
   options.modules.ai.agents.herdr = {
     enable = mkEnableOption "herdr";
@@ -90,6 +124,12 @@ in {
       type = package;
       default = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.herdr;
       description = "herdr terminal workspace manager package";
+    };
+
+    installSkill = mkOption {
+      type = bool;
+      default = true;
+      description = "Install the built-in Herdr skill generated from `herdr --skill` for enabled coding agents";
     };
 
     settings = mkOption {
@@ -102,6 +142,29 @@ in {
   config = mkIf cfg.enable {
     home.packages = [cfg.package];
 
-    xdg.configFile."herdr/config.toml".source = tomlFormat.generate "herdr-config.toml" cfg.settings;
+    home.file = mkIf cfg.installSkill (
+      lib.listToAttrs (map (target:
+        lib.nameValuePair target.path {
+          source = herdrSkill;
+        })
+      skillTargets)
+    );
+
+    xdg.configFile =
+      {
+        "herdr/config.toml".source = tomlFormat.generate "herdr-config.toml" cfg.settings;
+      }
+      // lib.optionalAttrs (cfg.installSkill && agents.opencode.enable) {
+        "opencode/skills/herdr".source = herdrSkill;
+      };
+
+    modules.ai.agents = mkIf cfg.installSkill {
+      kiro.settings.resources = mkIf agents.kiro.enable [
+        "skill://${config.home.homeDirectory}/.kiro/skills/herdr"
+      ];
+      github-copilot-cli.settings.resources = mkIf agents.github-copilot-cli.enable [
+        "skill://${config.home.homeDirectory}/.copilot/skills/herdr"
+      ];
+    };
   };
 }
