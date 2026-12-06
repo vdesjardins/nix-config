@@ -28,7 +28,7 @@ in {
   piDisabled = !(present noPi "diagnosing-bugs");
   codexDisabled = !(builtins.hasAttr ".agents/skills/diagnosing-bugs" noCodex.home.file);
   removedSelection = !(present reduced "diagnosing-bugs") && present reduced "why" && !(present reduced "grilling");
-  unrelatedSkillSurvives = present disabled "jj";
+  unrelatedSkillSurvives = present disabled "tmux";
   optionalSelection = present optionalSkill "how" && present optionalSkill "diagnosing-bugs" && present optionalSkill "security-and-hardening";
   routersNotInstalled = !(present cfg "poteto-mode") && !(present cfg "using-agent-skills");
   allAgentsDisabled = !(present noAgents "diagnosing-bugs") && !(builtins.hasAttr "opencode/skills/diagnosing-bugs" noAgents.xdg.configFile);

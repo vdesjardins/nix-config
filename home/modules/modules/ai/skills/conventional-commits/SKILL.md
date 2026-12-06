@@ -3,8 +3,8 @@ name: conventional-commits
 description: |
   Format commit messages following Conventional Commits 1.0.0 specification.
   Ensures consistent, semantic commit messages that support automated
-  changelog generation and semantic versioning. Includes jujutsu and git
-  examples with jujutsu-first approach for best practices.
+  changelog generation and semantic versioning. Works with whichever VCS
+  (Git or Jujutsu) the current repository is configured to use.
 license: MIT
 ---
 
@@ -101,100 +101,20 @@ BREAKING CHANGE: validation now rejects empty strings
 
 ## Command Execution
 
-### Using Jujutsu (Recommended)
+Use whichever VCS the current repository is configured with (`jj` if `.jj/` is
+present, otherwise `git`):
 
-```zsh
-jj describe -m 'feat(auth): add OAuth2 support'
-```
-
-For multi-line messages:
-
-```zsh
-jj describe << 'EOF'
-feat(auth): add OAuth2 support
-
-Implement OAuth2 authentication flow with support for
-Google and GitHub providers.
-
-BREAKING CHANGE: removes legacy session-based auth
-EOF
-```
-
-### Using Git (Alternative)
-
-Use single quotes to avoid shell escaping with `!`:
-
-```bash
-# Correct - single quotes
-git commit -m 'feat!: add new authentication flow'
-
-# Incorrect - DO NOT USE
-git commit -m "feat\!: add new authentication flow"
-```
-
-For multi-line messages, use HEREDOC:
-
-```bash
-git commit -m "$(cat <<'EOF'
-feat(auth): add OAuth2 support
-
-Implement OAuth2 authentication flow with support for
-Google and GitHub providers.
-
-BREAKING CHANGE: removes legacy session-based auth
-EOF
-)"
-```
+- **Git**: `git commit -m '<message>'` (use single quotes when the header
+  contains `!` to avoid shell history expansion)
+- **Jujutsu**: `jj describe -m '<message>'` (or `jj describe --stdin` for
+  multi-line messages)
 
 ## Workflow
 
-### Using Jujutsu (Recommended)
-
-1. Make your code changes
-2. Run `jj status` to see what changed
-3. Determine type using decision framework
-4. Use `jj describe` to set commit message
-5. Run `jj show @ --no-patch` to verify
-
-```zsh
-# Check changes
-jj diff
-
-# Set message
-jj describe -m 'feat(api): add rate limiting to endpoints'
-
-# Verify
-jj show @ --no-patch
-```
-
-### Using Git (Alternative)
-
-1. Stage changes: `git add` first if nothing staged
-2. Review changes: `git diff --cached`
-3. Check recent style: `git log --oneline -5`
-4. Determine type using decision framework
-5. Execute commit with single quotes
-6. Verify: `git log -1`
-
-```bash
-# Check for staged changes
-git diff --cached --stat
-
-# If nothing staged, stage first
-git add .
-
-# Review changes
-git diff --cached
-
-# Check recent style
-git log --oneline -5
-
-# Commit
-git commit -m 'feat(api): add rate limiting to endpoints'
-
-# Verify
-git log -1
-```
+1. Inspect pending changes (`git diff --cached` or `jj diff`)
+2. Determine type using the decision framework
+3. Write the commit message using the repository's VCS
+4. Verify the resulting commit message (`git log -1` or `jj show @ --no-patch`)
 
 ## Quality Checks
 

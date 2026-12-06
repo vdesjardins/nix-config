@@ -434,11 +434,6 @@ in {
         default = true;
         description = "Enable agent-browser skill";
       };
-      jj.enable = mkOption {
-        type = types.bool;
-        default = true;
-        description = "Enable jujutsu skill";
-      };
       timewarrior.enable = mkOption {
         type = types.bool;
         default = true;
@@ -578,7 +573,6 @@ in {
           skill-reviewer.enable = cfg.skills.skill-reviewer.enable;
           writing-skills.enable = cfg.skills.writing-skills.enable;
           agent-browser.enable = cfg.skills.agent-browser.enable;
-          jj.enable = cfg.skills.jj.enable;
           timewarrior.enable = cfg.skills.timewarrior.enable;
           tmux.enable = cfg.skills.tmux.enable;
           flux.enable = cfg.skills.flux.enable;

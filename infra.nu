@@ -32,7 +32,7 @@ def "main nix-update" [
 		"pi-tokyo-night-storm", "skill-creator",
 		"tinted-jjui", "tmux-mcp", "vimPlugins-markdown-toc-nvim",
 		"officecli-skills", "parallel-agent-skills", "pi-telegram", "pi-files-widget",
-		"pi-markdown-preview", "skill-jj", "skill-tmux", "skill-reviewer",
+		"pi-markdown-preview", "skill-tmux", "skill-reviewer",
 		"mcp-server-git", "ketall", "writing-skills",
 		"git-mcp",
 		"vimPlugins-kcl", "vimPlugins-codecompanion-history",
