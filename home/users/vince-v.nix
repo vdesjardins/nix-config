@@ -11,12 +11,15 @@
       codex.enable = true;
       claude-code.enable = true;
     };
-    desktop.tools.thunar.enable = true;
-    desktop.extensions.waybar = {
-      music.enable = true;
-      printer = {
-        enable = true;
-        name = "Brother-HL-3170CDW";
+    desktop = {
+      messaging.vesktop.enable = true;
+      tools.thunar.enable = true;
+      extensions.waybar = {
+        music.enable = true;
+        printer = {
+          enable = true;
+          name = "Brother-HL-3170CDW";
+        };
       };
     };
     services.sqlite-backups = {
