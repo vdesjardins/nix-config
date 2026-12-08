@@ -16,6 +16,9 @@ in {
   };
 
   config = mkIf cfg.enable {
+    # Let nixos-rebuild honor ~/.ssh/config ControlMaster settings instead of overriding them.
+    home.sessionVariables.NIXOS_REBUILD_SSH_DEFAULT_OPTS = "";
+
     programs.ssh = {
       inherit (cfg) enable;
 
