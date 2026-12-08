@@ -4,13 +4,13 @@
 }:
 vimUtils.buildVimPlugin {
   pname = "blink-emoji";
-  version = "0-unstable-2026-04-11";
+  version = "0-unstable-2026-11-27";
 
   src = fetchFromGitHub {
     owner = "moyiz";
     repo = "blink-emoji.nvim";
-    rev = "dff709139ad5389fb55ebab026e75278a12b325a";
-    hash = "sha256-qBJ0zwkKlxZ6S6VzMusm9CCKx+EN1YOaBfdMb7xKQ5A=";
+    rev = "1ea4ef2e4699ef1a517a56a4e05ceba68c31be68";
+    hash = "sha256-8nbGHJwgUd7XM6nem4TgB5agJM7HH5+CXP+50zBAHx0=";
   };
 
   doCheck = false;

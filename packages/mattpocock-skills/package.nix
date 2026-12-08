@@ -5,7 +5,7 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "mattpocock-skills";
-  version = "0-unstable-2026-12-05";
+  version = "1.3.2";
 
   src = fetchFromGitHub {
     owner = "mattpocock";

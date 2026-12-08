@@ -16,17 +16,17 @@
 in
   buildNpmPackage {
     pname = "pi-markdown-preview";
-    version = "0.28.0-unstable-2026-11-25";
+    version = "0.29.2-unstable-2026-12-02";
 
     src = fetchFromGitHub {
       owner = "omaclaren";
       repo = "pi-markdown-preview";
-      rev = "3433d6d965d525c39ba9a5730aedde481bd7de76";
-      hash = "sha256-kuarBFRIvgMI06KGUE1WSZtN53WplaVTttpBEI0EINs=";
+      rev = "bc2d7d81e33bb79b37faad836c935650e2681275";
+      hash = "sha256-BeUXSRrDZ8/n1GXdlwEEuXWulEMjIUQjg7WswxzKbFY=";
     };
 
     npmDepsFetcherVersion = 2;
-    npmDepsHash = "sha256-mQnmuWLwG0Ca/wgRwkudIk+UDozOgyQw1B9DpnYjx5s=";
+    npmDepsHash = "sha256-dG3UfZbWT99hx7JHAe+R64vX89UdQCokvZxHWEneUVk=";
     packageLock = ./package-lock.json;
     postPatch = ''
       cp ${./package-lock.json} package-lock.json
