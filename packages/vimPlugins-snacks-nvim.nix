@@ -4,13 +4,13 @@
 }:
 vimUtils.buildVimPlugin rec {
   pname = "snacks.nvim";
-  version = "2.31.0";
+  version = "2.32.0";
 
   src = fetchFromGitHub {
     owner = "folke";
     repo = "snacks.nvim";
     rev = "v${version}";
-    hash = "sha256-NSoZQajyYFGIUCLD1m6FRPgKRsyJSM0IWygg1ofZZBs=";
+    hash = "sha256-N51wrhRFnQRDo7f99I8kY/8E6yOdNIq1Q0HRPjnc2gU=";
   };
 
   doCheck = false;
