@@ -7,13 +7,13 @@
 }:
 rustPlatform.buildRustPackage rec {
   pname = "kcl-language-server";
-  version = "0.13.3";
+  version = "0.13.4";
 
   src = fetchFromGitHub {
     owner = "kcl-lang";
     repo = "kcl";
     rev = "main";
-    hash = "sha256-xVL8MVPdYSoq3sasMqcGGrG5PJ8K4gyW5AzjHqaQ3xA=";
+    hash = "sha256-3OKIFiGmApt3pwBQddIQzz7KWRS6RapEeQ4QI0cxIUg=";
   };
 
   # Set the sourceRoot to the repository root so Cargo.lock is found
