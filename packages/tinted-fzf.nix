@@ -5,13 +5,13 @@
 }:
 stdenv.mkDerivation {
   pname = "tinted-fzf";
-  version = "0-unstable-2026-11-22";
+  version = "0-unstable-2026-11-29";
 
   src = fetchFromGitHub {
     owner = "tinted-theming";
     repo = "tinted-fzf";
-    rev = "e2583e17f2f7c0cc3a9f8a33bbc177b6ff8a5318";
-    hash = "sha256-2J509k9P7yKqxLEYjq4QYs10tKJqlmU5af5NTcaujOQ=";
+    rev = "e19a5e74bca9c1da8cf6f85f9e3225891d6fda98";
+    hash = "sha256-EXWqdq1QRgdA8Ta0oBifgW/y/J/clE3MK3Dm0mckyqM=";
   };
 
   phases = ["unpackPhase" "installPhase"];

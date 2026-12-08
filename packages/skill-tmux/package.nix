@@ -8,13 +8,13 @@
 }:
 stdenv.mkDerivation {
   pname = "skill-tmux";
-  version = "0.61.0-unstable-2026-11-24";
+  version = "0.63.0-unstable-2026-12-07";
 
   src = fetchFromGitHub {
     owner = "dashed";
     repo = "claude-marketplace";
-    rev = "9697a122369ef8fb4eee8822765b9d96bf770831";
-    sha256 = "sha256-sH6qGztZD2azM9/YLp1yy8+aVZVK6e0XkhFuDUEgGQs=";
+    rev = "4a67a383dc922ff80a465407bcd3ed4f38cd2245";
+    sha256 = "sha256-qN9uQCP7azbPfw9Oi0hDvJKEY+eU3J8+ebN31IsEp64=";
   };
 
   sourceRoot = "source/plugins/tmux";

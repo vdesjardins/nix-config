@@ -15,16 +15,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "openshell";
-  version = "0.1.10";
+  version = "0.1.11";
 
   src = fetchFromGitHub {
     owner = "NVIDIA";
     repo = "OpenShell";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-BgrOjmHlsUjO4m22OMfq1c4Y6MTm+V4E6bNL3lo7m+g=";
+    hash = "sha256-t9iFSyZDBXYf5H+D39+Rcd1+Xfwfp/y09rm3FU7nU+Q=";
   };
 
-  cargoHash = "sha256-HGM/ap24xukZWfbvf8V3mvYu0V4heLt8W/dXiMnGgYs=";
+  cargoHash = "sha256-jy4O/8ErOaMvm0YEILEy8g5faU8iRbJ0aiJDFxb28tI=";
 
   nativeBuildInputs = [
     pkg-config
@@ -66,6 +66,9 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # Timing-sensitive under the Nix build sandbox; all other e2fsprogs
     # preflight tests remain enabled.
     "--skip=e2fsprogs::tests::filesystem_preflight_bounds_each_output_stream"
+    # The deferred OTLP collector times out in the build sandbox. Keep the
+    # remaining telemetry tests enabled, including the TLS export tests.
+    "--skip=export_starts_after_install_once_and_keeps_the_parent_trace"
   ];
 
   nativeInstallCheckInputs = [versionCheckHook];

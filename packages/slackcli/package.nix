@@ -6,16 +6,16 @@
 }:
 buildNpmPackage rec {
   pname = "slackcli";
-  version = "0.19.3";
+  version = "0.20.0";
 
   src = fetchFromGitHub {
     owner = "shaharia-lab";
     repo = "slackcli";
     rev = "v${version}";
-    sha256 = "sha256-vHrkiKKrNh7dw6Cayub8hJ7ejwBdkRh/bKg+iY2Ycmo=";
+    sha256 = "sha256-/rDhc64RI1b82TZhl+PqC2qWbpy8IKjiYUQUKGCnb8s=";
   };
 
-  npmDepsHash = "sha256-Cr8K+sOjtB+QjSMuBthiD77YT6XxPjU+b1O5qBlWXig=";
+  npmDepsHash = "sha256-QzvVIKJmcZSDcNoIowJ+Y9IjLolWJPGqGK7JTTUzCf8=";
 
   packageLock = ./package-lock.json;
 

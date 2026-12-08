@@ -4,13 +4,13 @@
 }:
 stdenv.mkDerivation {
   pname = "skill-creator";
-  version = "0-unstable-2026-11-16";
+  version = "0-unstable-2026-12-04";
 
   src = fetchFromGitHub {
     owner = "anthropics";
     repo = "skills";
-    rev = "e4bb5d960d87126ff3b3a8af1a104b7db67560ba";
-    sha256 = "sha256-Gr9LatjawHHK9uKpoclWoiDHZ0NTpP3/4Pmeatl8p/Q=";
+    rev = "c82f95bc9d46711013adb11f692bcd915f559ce0";
+    sha256 = "sha256-nRGOpLtU+chTbXIm5j9nKTLWFhGz4I16NF3f0GAZibU=";
   };
 
   sourceRoot = "source/skills/skill-creator";

@@ -5,16 +5,16 @@
 }:
 buildNpmPackage rec {
   pname = "mcp-server-kubernetes";
-  version = "4.2.3";
+  version = "4.2.5";
 
   src = fetchFromGitHub {
     owner = "Flux159";
     repo = "mcp-server-kubernetes";
     rev = "v${version}";
-    hash = "sha256-Z4apWOUcV9EEV3k2+VyxBIemWVMyJm1WhAfsc2csHbk=";
+    hash = "sha256-xlm7FAqCHdPkGe18B3lYclgaT1dsADlLb2b7LVgvbrU=";
   };
 
-  npmDepsHash = "sha256-Hw4kEQRUBUAoMbNBoxxmiqdoE6FFoVyw5+C2lLbmu48=";
+  npmDepsHash = "sha256-G4dhAJVkUkZcnxP80eQvAC7lbDqxmwr/l00NAACguIw=";
 
   packageLock = ./package-lock.json;
 

@@ -16,13 +16,13 @@
   src = fetchFromGitHub {
     owner = "modelcontextprotocol";
     repo = "servers";
-    rev = "c799c8552b0f27b7a33a7b9233773da144dddcf5";
-    hash = "sha256-yYfNwuNwzgguvErZRzc+M7cDt/05pU7iZuiF1L3c4hE=";
+    rev = "e849e7cd19678b358ec1cd0465a74e122b6443c1";
+    hash = "sha256-cqwLeXPUvDR/4HMYhJYJG0Ny4kpKKz8G7nJqIGUkPr4=";
   };
 in
   python3Packages.buildPythonApplication {
     pname = "mcp-server-git";
-    version = "2026.8.31-unstable-2026-11-18";
+    version = "2026.8.31-unstable-2026-12-05";
 
     inherit src;
 

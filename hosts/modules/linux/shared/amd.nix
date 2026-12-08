@@ -7,7 +7,7 @@
 
   environment.systemPackages = with pkgs; [
     amdgpu_top
-    nvtopPackages.amd
+    nvtop
     rocmPackages.amdsmi
   ];
 }
