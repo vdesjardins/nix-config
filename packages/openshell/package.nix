@@ -15,16 +15,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "openshell";
-  version = "0.1.11";
+  version = "0.1.12";
 
   src = fetchFromGitHub {
     owner = "NVIDIA";
     repo = "OpenShell";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-t9iFSyZDBXYf5H+D39+Rcd1+Xfwfp/y09rm3FU7nU+Q=";
+    hash = "sha256-60jQVGYOa7CeOIbO9hTiN9cx4wB09ANyk9GFYdu+LRQ=";
   };
 
-  cargoHash = "sha256-jy4O/8ErOaMvm0YEILEy8g5faU8iRbJ0aiJDFxb28tI=";
+  cargoHash = "sha256-01vY67xrLbjYOLI6dyQftWo9Lk5Ve7gXqrvJhF+aLw8=";
 
   nativeBuildInputs = [
     pkg-config
