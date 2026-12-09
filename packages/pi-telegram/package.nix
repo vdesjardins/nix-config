@@ -5,7 +5,7 @@
 }:
 stdenv.mkDerivation {
   pname = "pi-telegram";
-  version = "0.62.1-unstable-2026-12-08";
+  version = "0.63.0-unstable-2026-12-08";
 
   src = fetchFromGitHub {
     owner = "llblab";
