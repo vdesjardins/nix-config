@@ -8,6 +8,16 @@
   cfg = config.modules.ai.agents.antigravity;
   jsonFormat = pkgs.formats.json {};
   settingsFile = jsonFormat.generate "antigravity-settings.json" cfg.settings;
+  wrappedPackage = pkgs.symlinkJoin {
+    name = "${cfg.package.name}-wrapped";
+    paths = [cfg.package];
+    nativeBuildInputs = [pkgs.makeWrapper];
+    postBuild = ''
+      rm "$out/bin/agy"
+      makeWrapper "${cfg.package}/bin/agy" "$out/bin/agy" \
+        --add-flags "--add-dir ."
+    '';
+  };
 in {
   options.modules.ai.agents.antigravity = {
     enable = lib.mkEnableOption "Antigravity CLI AI agent";
@@ -38,7 +48,7 @@ in {
 
   config = lib.mkIf cfg.enable {
     home = {
-      packages = [cfg.package];
+      packages = [wrappedPackage];
       file.".gemini/config/mcp_config.json".text = builtins.toJSON {inherit (cfg) mcpServers;};
 
       activation.antigravitySettings = lib.hm.dag.entryAfter ["writeBoundary"] ''

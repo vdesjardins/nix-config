@@ -1,7 +1,8 @@
 # Antigravity CLI
 
 Enabled only for `vince@v` in `home/users/vince-v.nix`. Uses `antigravity-cli`
-from the pinned `llm-agents` flake input; the executable is `agy`.
+from the pinned `llm-agents` flake input; the executable is `agy`, wrapped to
+pass `--add-dir .` so the launch directory is always trusted.
 
 ## Module ownership
 
