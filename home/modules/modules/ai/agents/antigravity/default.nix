@@ -8,14 +8,15 @@
   cfg = config.modules.ai.agents.antigravity;
   jsonFormat = pkgs.formats.json {};
   settingsFile = jsonFormat.generate "antigravity-settings.json" cfg.settings;
+  agyWrapper = pkgs.writeShellScript "agy" ''
+    exec "${cfg.package}/bin/agy" --add-dir "$(pwd -P)" "$@"
+  '';
   wrappedPackage = pkgs.symlinkJoin {
     name = "${cfg.package.name}-wrapped";
     paths = [cfg.package];
-    nativeBuildInputs = [pkgs.makeWrapper];
     postBuild = ''
       rm "$out/bin/agy"
-      makeWrapper "${cfg.package}/bin/agy" "$out/bin/agy" \
-        --add-flags "--add-dir ."
+      ln -s "${agyWrapper}" "$out/bin/agy"
     '';
   };
   otelHook = pkgs.writeShellScript "antigravity-otel-hook" ''
