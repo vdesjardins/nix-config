@@ -65,10 +65,5 @@ a package, module, or MCP server:
 ## Commit Policy
 
 Use the conventional-commits skill when available. Explain WHY, not just WHAT.
-Repository-specific emoji prefixes:
-
-- `feat` ✨, `fix` 🐛, `docs` 📝, `refactor` ♻️, `style` 🎨
-- `perf` ⚡️, `test` ✅, `chore` 🧑‍💻, `wip` 🚧, `remove` 🔥
-- `hotfix` 🚑, `security` 🔒
-
-Format: `<emoji> <type>(<scope>): <description>`, with an optional body and footer.
+Commit messages are validated by `commitizen` (`<type>(<scope>): <description>`,
+with an optional body and footer; do not prefix with emojis).
