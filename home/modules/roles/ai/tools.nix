@@ -450,6 +450,11 @@ in {
         default = true;
         description = "Enable FluxCD skill";
       };
+      land-it.enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enable land-it skill";
+      };
       officecli.enable = mkOption {
         type = types.bool;
         default = true;
@@ -577,6 +582,7 @@ in {
           timewarrior.enable = cfg.skills.timewarrior.enable;
           tmux.enable = cfg.skills.tmux.enable;
           flux.enable = cfg.skills.flux.enable;
+          land-it.enable = cfg.skills.land-it.enable;
           coding-agent-search.enable = cfg.skills.coding-agent-search.enable;
         };
       };
