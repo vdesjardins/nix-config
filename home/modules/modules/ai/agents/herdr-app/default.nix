@@ -126,6 +126,7 @@ in {
             "ctrl-space n" = "tab.next";
             "ctrl-space &" = "tab.close";
             "ctrl-space shift-p" = "pane.rename";
+            "ctrl-space z" = "pane.zoom";
             "ctrl-space h" = "pane.go:left";
             "ctrl-space j" = "pane.go:down";
             "ctrl-space k" = "pane.go:up";
