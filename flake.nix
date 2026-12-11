@@ -249,6 +249,37 @@
               stylua.enable = true;
               shellcheck.enable = true;
               shfmt.enable = true;
+              ripsecrets.enable = true;
+              check-hidden-unicode = {
+                enable = true;
+                name = "check-hidden-unicode";
+                description = "Detect Unicode bidi controls (Trojan Source) and invisible smuggling characters";
+                types = ["text"];
+                entry = builtins.toString (pkgs.${system}.writers.writePython3 "check-hidden-unicode" {} ''
+                  import sys
+
+                  BIDI = set(range(0x202A, 0x202F)) | set(range(0x2066, 0x206A))
+                  TAGS = set(range(0xE0000, 0xE0080))
+                  INVISIBLE = {0x200B, 0x200C, 0x2060, 0xFEFF}
+                  FORBIDDEN = BIDI | TAGS | INVISIBLE
+
+                  failed = False
+                  for path in sys.argv[1:]:
+                      try:
+                          text = open(path, encoding="utf-8", errors="replace").read()
+                      except OSError as exc:
+                          print(f"{path}: failed to read file: {exc}")
+                          failed = True
+                          continue
+                      for lineno, line in enumerate(text.splitlines(), 1):
+                          for ch in line:
+                              if ord(ch) in FORBIDDEN:
+                                  print(f"{path}:{lineno}: forbidden Unicode U+{ord(ch):04X}")
+                                  failed = True
+                                  break
+                  sys.exit(1 if failed else 0)
+                '');
+              };
               commitizen = {
                 enable = true;
                 package = pkgs.${system}.commitizen.overrideAttrs (old: {
