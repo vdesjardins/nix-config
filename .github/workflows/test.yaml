@@ -41,10 +41,12 @@ jobs:
           {
             echo "extra-conf<<EOF"
             if [ "${{ steps.tailscale.outcome }}" = "success" ]; then
-              echo "extra-substituters = https://cache.kube-stack.org"
+              echo "substituters = https://cache.nixos.org https://cache.kube-stack.org"
               echo "extra-trusted-public-keys = cache.kube-stack.org:j4qjLg2MEE8Jn4RnmshQnMIjW+XWGMS9FJjkHM4DGSA="
               echo "connect-timeout = 5"
               echo "fallback = true"
+            else
+              echo "substituters = https://cache.nixos.org"
             fi
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
