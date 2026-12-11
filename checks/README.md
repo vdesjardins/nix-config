@@ -26,6 +26,11 @@ Place this in a feature's `tests/default.nix`:
 }
 ```
 
+For Home Manager suites, place `tests/` inside a module directory that already
+has a `default.nix`. Home Manager module discovery stops at that file; a
+`tests/default.nix` under a grouping directory without its own `default.nix`
+would otherwise be imported as a Home Manager module.
+
 Suites receive `flake`, `pkgs`, `lib`, and `system`. Accept unused arguments with
 `...`. The result may contain only `systems`, `assertions`, and `checks`, and must
 contain at least one assertion or check on supported systems. Assertions must be
@@ -64,6 +69,9 @@ run by that Linux CI job. Existing package `passthru.tests` discovery is unchang
 
 ## Current suites
 
+- Agent telemetry: exporter configuration for Codex and OpenCode, Claude's
+  tracing/privacy defaults, and module disable/independence assertions against
+  the `vince@v` integration fixture (x86-64 Linux).
 - Spotifyd: Linux configuration assertions against the `vince@v` integration
   fixture, including pre-start readiness, retries, and enable/disable behavior.
 - Skill collections: resolver and Home Manager contribution assertions,
