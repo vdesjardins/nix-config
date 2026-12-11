@@ -153,6 +153,7 @@ otelcol.receiver.otlp "local" {
   output {
     metrics = [otelcol.processor.batch.local.input]
     logs    = [otelcol.processor.batch.local.input]
+    traces  = [otelcol.processor.batch.local.input]
   }
 }
 
@@ -160,12 +161,19 @@ otelcol.processor.batch "local" {
   output {
     metrics = [otelcol.exporter.otlphttp.victoriametrics.input]
     logs    = [otelcol.exporter.otlphttp.victorialogs.input]
+    traces  = [otelcol.exporter.otlphttp.victoriatraces.input]
   }
 }
 
 otelcol.exporter.otlphttp "victoriametrics" {
   client {
     endpoint = "http://127.0.0.1:8428/opentelemetry"
+  }
+}
+
+otelcol.exporter.otlphttp "victoriatraces" {
+  client {
+    endpoint = "http://127.0.0.1:10428/insert/opentelemetry"
   }
 }
 

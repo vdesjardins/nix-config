@@ -63,7 +63,9 @@ in {
       DAGU_TZ = "America/Toronto";
       PYTHONUNBUFFERED = "1";
       PI_OTEL_ENABLE = "1";
-      OTEL_TRACES_EXPORTER = "none";
+      OTEL_TRACES_EXPORTER = "otlp";
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT = "http://127.0.0.1:4318/v1/traces";
+      OTEL_PRIVACY_PROFILE = "strict";
       OTEL_METRICS_EXPORTER = "otlp";
       OTEL_EXPORTER_OTLP_METRICS_ENDPOINT = "http://127.0.0.1:4318/v1/metrics";
       PI_OTEL_EXTENSION = "${piOtelPkg}/src/index.ts";
