@@ -23,6 +23,7 @@ in {
     ../shared/victoriametrics.nix
     ../shared/grafana
     ../shared/victorialogs.nix
+    ../shared/victoriatraces.nix
     ../shared/alloy
     ../shared/snmp-exporter.nix
     ../shared/cadvisor.nix
