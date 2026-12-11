@@ -9,12 +9,50 @@ on:
     branches:
       - main
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   pre-commit-hook:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      HAS_TAILSCALE_OIDC: ${{ secrets.TS_OAUTH_CLIENT_ID != '' && secrets.TS_AUDIENCE != '' }}
     steps:
       - uses: actions/checkout@v7.0.1
+
+      - name: Connect to Tailscale
+        id: tailscale
+        if: ${{ env.HAS_TAILSCALE_OIDC == 'true' }}
+        continue-on-error: true
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:github-ci
+
+      - name: Prepare Nix cache configuration
+        id: nix-cache
+        shell: bash
+        run: |
+          {
+            echo "extra-conf<<EOF"
+            if [ "${{ steps.tailscale.outcome }}" = "success" ]; then
+              echo "extra-substituters = https://cache.kube-stack.org"
+              echo "extra-trusted-public-keys = cache.kube-stack.org:j4qjLg2MEE8Jn4RnmshQnMIjW+XWGMS9FJjkHM4DGSA="
+              echo "connect-timeout = 5"
+              echo "fallback = true"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - uses: DeterminateSystems/determinate-nix-action@v3.24.3
+        with:
+          extra-conf: ${{ steps.nix-cache.outputs.extra-conf }}
+
       - uses: DeterminateSystems/magic-nix-cache-action@v15
       - name: Run pre-commit hooks
         shell: bash
