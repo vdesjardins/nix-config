@@ -11,6 +11,12 @@
 
   cfg = config.roles.ai.tools;
 in {
+  imports = [
+    (lib.mkRenamedOptionModule
+      ["roles" "ai" "tools" "sec-skills-audit" "enable"]
+      ["roles" "ai" "tools" "skillspector" "enable"])
+  ];
+
   options.roles.ai.tools = {
     enable = mkEnableOption "AI tools bundle (ollama, llamacpp, claude, opencode, github-copilot-cli, herdr, parallel, mcp servers, skills)";
 
@@ -183,10 +189,10 @@ in {
       description = "Enable coding-agent-search - code search tool for LLM agents (disabled: package removed from upstream)";
     };
 
-    sec-skills-audit.enable = mkOption {
+    skillspector.enable = mkOption {
       type = types.bool;
       default = true;
-      description = "Enable sec-skills-audit - security auditor for OpenCode skill files";
+      description = "Enable NVIDIA SkillSpector - security scanner for AI agent skills";
     };
 
     ccusage.enable = mkOption {
@@ -521,7 +527,7 @@ in {
 
         tools = {
           coding-agent-search.enable = cfg.coding-agent-search.enable;
-          sec-skills-audit.enable = cfg.sec-skills-audit.enable;
+          skillspector.enable = cfg.skillspector.enable;
           hex = {
             enable = cfg.hex.enable;
             autostart = true;
