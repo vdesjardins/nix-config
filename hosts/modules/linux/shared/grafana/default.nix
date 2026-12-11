@@ -7,6 +7,10 @@
   dashLib = import ./lib {inherit pkgs lib;};
 
   dashboardConfigs = {
+    pi-agent-overview = {
+      path = ./dashboards/pi-agent-overview.json;
+      transform = dashLib.setUid "pi-agent-overview";
+    };
     omada-gateway = {
       path = ./dashboards/omada-gateway.json;
       transform = dashboard:
@@ -185,6 +189,7 @@ in {
     };
 
     declarativePlugins = [
+      pkgs.grafanaPlugins.jaeger
       pkgs.grafanaPlugins.prometheus
       pkgs.grafanaPlugins.victoriametrics-logs-datasource
       pkgs.grafanaPlugins.victoriametrics-metrics-datasource
@@ -212,6 +217,13 @@ in {
             type = "victoriametrics-metrics-datasource";
             access = "proxy";
             url = "http://metrics.kube-stack.org";
+          }
+          {
+            name = "VictoriaTraces";
+            uid = "VictoriaTraces";
+            type = "jaeger";
+            access = "proxy";
+            url = "http://127.0.0.1:10428/select/jaeger";
           }
         ];
       };
