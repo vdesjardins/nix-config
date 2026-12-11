@@ -41,6 +41,11 @@ in {
           skipDangerousModePermissionPrompt = true;
           env = {
             CLAUDE_CODE_ENABLE_TELEMETRY = "1";
+            CLAUDE_CODE_ENHANCED_TELEMETRY_BETA = "1";
+            OTEL_TRACES_EXPORTER = "otlp";
+            OTEL_LOG_USER_PROMPTS = "0";
+            OTEL_LOG_TOOL_DETAILS = "0";
+            OTEL_LOG_TOOL_CONTENT = "0";
             OTEL_METRICS_EXPORTER = "otlp";
             OTEL_LOGS_EXPORTER = "otlp";
             OTEL_EXPORTER_OTLP_PROTOCOL = "http/protobuf";

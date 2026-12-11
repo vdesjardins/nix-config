@@ -9,6 +9,20 @@
   inherit (lib.options) mkEnableOption;
 
   cfg = config.modules.ai.agents.opencode;
+  opencodePackage = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2;
+  # OpenCode 2.4.5 initializes its trace/log exporters from this endpoint,
+  # independently of the legacy experimental.openTelemetry setting.
+  # Keep this scoped to OpenCode, including its background server.
+  telemetryPackage = pkgs.symlinkJoin {
+    name = "${opencodePackage.name}-otel";
+    paths = [opencodePackage];
+    nativeBuildInputs = [pkgs.makeWrapper];
+    postBuild = ''
+      wrapProgram "$out/bin/opencode2" \
+        --set-default OTEL_EXPORTER_OTLP_ENDPOINT http://127.0.0.1:4318
+    '';
+    inherit (opencodePackage) meta;
+  };
 in {
   options.modules.ai.agents.opencode = {
     enable = mkEnableOption "opencode";
@@ -116,7 +130,7 @@ in {
       opencode = {
         enable = true;
 
-        package = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2;
+        package = telemetryPackage;
 
         settings = {
           share = "disabled";
