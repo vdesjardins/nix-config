@@ -54,7 +54,7 @@ def "main nix-update" [
 	}
 
 	# Local-source packages do not have upstream releases.
-	let skipped = ["kubectl-helpers", "vmBuilderImage", "sec-skills-audit", "skill-flux", "skill-land-it", "skill-timewarrior-efficient-entry"]
+	let skipped = ["kubectl-helpers", "vmBuilderImage", "skill-flux", "skill-land-it", "skill-timewarrior-efficient-entry"]
 	let results = $pkgs_to_update | where { |package| $package not-in $skipped } | each { |package|
 		print $"Updating package: ($package)"
         try {
