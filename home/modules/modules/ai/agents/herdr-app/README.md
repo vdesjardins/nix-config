@@ -8,6 +8,8 @@ Migrated preferences:
 - Tokyo Night theme.
 - Ctrl-Space sequences for new spaces, picker, sidebar, tabs, pane navigation,
   renaming, splits, and tab selection (1–9).
+- Ctrl-Space Z toggles zoom for the focused pane: fill the available pane area,
+  then restore the previous layout while keeping focus on that pane.
 - Ctrl-H/J/K/L pane navigation while a terminal is focused, as in the TUI.
 - Ctrl-Space D closes the window, leaving core terminals running.
 - Ctrl-Space Shift-S opens the command palette as the closest equivalent to Go To.
