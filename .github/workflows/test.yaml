@@ -109,9 +109,24 @@ jobs:
       - name: Scan local AI skills with NVIDIA SkillSpector
         shell: bash
         run: |
-          nix run .#skillspector -- scan home/modules/modules/ai/skills --recursive --no-llm --fail-on-findings
+          scan_dir() {
+            local dir="$1"
+            local report
+            report="$(mktemp)"
+            nix run .#skillspector -- scan "$dir" --recursive --no-llm --format json --output "$report"
+            local rec
+            rec="$(jq -r '.risk_recommendation // .risk_assessment.recommendation // "UNKNOWN"' "$report")"
+            rm -f "$report"
+            echo "SkillSpector recommendation for $dir: $rec"
+            if [ "$rec" != "SAFE" ]; then
+              echo "::error::SkillSpector failed for $dir (recommendation: $rec)"
+              return 1
+            fi
+          }
+
+          scan_dir home/modules/modules/ai/skills
           for dir in packages/skill-*; do
             if [ -d "$dir" ]; then
-              nix run .#skillspector -- scan "$dir" --recursive --no-llm --fail-on-findings
+              scan_dir "$dir"
             fi
           done

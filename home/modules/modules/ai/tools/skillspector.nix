@@ -2,6 +2,7 @@
   config,
   lib,
   my-packages,
+  pkgs,
   ...
 }: let
   inherit (lib) mkIf mkOption types;
@@ -43,10 +44,16 @@ in {
       description = "Scan generated Home Manager skill directories before linking them into $HOME";
     };
 
+    failOnUnsafe = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Abort Home Manager activation if SkillSpector recommendation is not SAFE";
+    };
+
     failOnFindings = mkOption {
       type = types.bool;
       default = false;
-      description = "Abort Home Manager activation if SkillSpector reports active findings";
+      description = "Abort Home Manager activation if SkillSpector reports any active findings";
     };
 
     extraArgs = mkOption {
@@ -70,7 +77,17 @@ in {
               if [[ -z "''${_skillspector_seen[$_real]:-}" ]]; then
                 _skillspector_seen[$_real]=1
                 noteEcho "Scanning skills in $_rel with SkillSpector..."
-                ${lib.getExe cfg.package} scan "$_real" ${lib.escapeShellArgs scanFlags}
+                _report="$(mktemp)"
+                ${lib.getExe cfg.package} scan "$_real" ${lib.escapeShellArgs scanFlags} --format json --output "$_report"
+                _rec="$(${lib.getExe pkgs.jq} -r '.risk_recommendation // .risk_assessment.recommendation // "UNKNOWN"' "$_report")"
+                rm -f "$_report"
+                noteEcho "SkillSpector recommendation for $_rel: $_rec"
+                ${lib.optionalString cfg.failOnUnsafe ''
+          if [[ "$_rec" != "SAFE" ]]; then
+            errorEcho "SkillSpector blocked activation for $_rel (recommendation: $_rec)"
+            exit 1
+          fi
+        ''}
               fi
             fi
           done
