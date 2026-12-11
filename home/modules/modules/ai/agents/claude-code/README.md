@@ -24,11 +24,18 @@ on the next activation.
 `programs.claude-code.mutableSettings` is enabled, allowing Home Manager to
 merge static settings into writable `~/.claude/settings.json` while preserving
 undeclared runtime preferences. Authentication and `~/.claude.json` remain
-writable and unmanaged. No sandbox relaxation or approval bypass is configured.
+writable and unmanaged. The module currently enables bypass permissions and
+suppresses the dangerous-mode permission prompt; review those defaults before
+using it outside a trusted environment.
 
 After activation, run `claude` to authenticate and use `/mcp` and `/skills` to
 inspect integration. A successful build or CLI version check does not establish
 live MCP connectivity or authenticated model access.
+
+Telemetry exports metrics, logs, and beta traces through the local OTLP/HTTP
+collector. Prompt text, tool details, and tool content are disabled by default.
+See [agent telemetry](../../../../../../docs/AGENT_TELEMETRY.md) for routing,
+privacy caveats, dashboard coverage, and runtime verification.
 
 References:
 

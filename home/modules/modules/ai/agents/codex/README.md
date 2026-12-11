@@ -32,12 +32,19 @@ the owning modules rather than interactive commands.
 Migration atomically replaces the old store symlink without modifying its
 target. Invalid existing TOML aborts activation without replacing the file.
 Authentication remains writable and unmanaged; run `codex login` after applying
-Home Manager. No approval bypass or sandbox relaxation is configured.
+Home Manager. The current defaults use `approval_policy = "never"` and
+`sandbox_mode = "danger-full-access"`; review them before using the module
+outside a trusted environment.
 
 Use `codex mcp list` and the interactive `/skills` view to inspect integration.
 Authenticated model requests and live MCP handshakes require separate runtime
 testing. The `.agents/skills` location is a shared discovery convention, so other
 agents supporting that convention may also discover these skills.
+
+Telemetry exports logs, traces, and metrics through explicit local OTLP/HTTP
+endpoints with binary encoding. User-prompt logging is disabled. See
+[agent telemetry](../../../../../../docs/AGENT_TELEMETRY.md) for routing,
+privacy caveats, and dashboard coverage.
 
 References:
 
