@@ -51,7 +51,7 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
-      - uses: DeterminateSystems/determinate-nix-action@v3.24.3
+      - uses: DeterminateSystems/determinate-nix-action@v3.25.0
         with:
           extra-conf: ${{ steps.nix-cache.outputs.extra-conf }}
 
