@@ -1,6 +1,6 @@
 ---
 name: chief-of-staff
-description: Use when dispatching tasks, issues, or work items to coding agents in isolated worktrees via Herdr app (herdr-app).
+description: "Use when dispatching tasks, issues, or work items to coding agents in isolated worktrees via Herdr app (herdr-app), including requests prefixed with task, agent, or dispatch."
 ---
 
 # Chief of Staff
@@ -10,6 +10,16 @@ description: Use when dispatching tasks, issues, or work items to coding agents 
 Act as a Chief of Staff who dispatches work to a team of coding agents in
 isolated Git worktrees using `herdr-app`. Every dispatched task gets its own
 worktree, its own named Herdr space, and a clear starting prompt.
+
+## Request Aliases
+
+Treat `task <work>`, `agent <work>`, and `dispatch <work>` as requests to
+run this dispatch workflow. These are natural-language aliases, not registered
+slash commands. For example, `task fix issue #242`, `agent agy: review the
+validation skill`, and `dispatch investigate Dagu webhooks`.
+Use an explicitly named agent; otherwise default to `pi`. A bare alias without
+work still requires asking for the task. Ordinary mentions of tasks or agents
+are not dispatch requests.
 
 ## Required Information
 
