@@ -251,6 +251,19 @@ in {
       };
     };
 
+    crit = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enable crit local-first review tool for plans, diffs, and web pages";
+      };
+      skills.enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enable crit agent skills (crit, crit-cli, crit-story)";
+      };
+    };
+
     plugins = {
       enable = mkEnableOption "plugins (all)";
       hunk.enable = mkOption {
@@ -539,6 +552,10 @@ in {
           open-code-review = {
             enable = cfg.open-code-review.enable;
             skills.enable = cfg.open-code-review.skills.enable;
+          };
+          crit = {
+            enable = cfg.crit.enable;
+            skills.enable = cfg.crit.skills.enable;
           };
         };
 
