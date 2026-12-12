@@ -148,6 +148,10 @@ in {
             "ctrl-space l" = "pane.go:right";
             "ctrl-space v" = "pane.split:right";
             "ctrl-space s" = "pane.split:down";
+            "ctrl-alt-h" = "pane.swap:left";
+            "ctrl-alt-j" = "pane.swap:down";
+            "ctrl-alt-k" = "pane.swap:up";
+            "ctrl-alt-l" = "pane.swap:right";
           }
           // builtins.listToAttrs (map (n: lib.nameValuePair "ctrl-space ${toString n}" "tab.select:${toString n}") (lib.range 1 9));
         terminal = {
