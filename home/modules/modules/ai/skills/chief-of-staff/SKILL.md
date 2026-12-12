@@ -70,7 +70,25 @@ Herdr's convention).
    git worktree add <worktree_path> <name>
    ```
 
-3. **Launch the agent in Herdr**
+3. **Prepare the launch environment**
+   Check for `.envrc` in the target repository's current directory and, after
+   creation, in the new worktree. Use the worktree's `.envrc` for the launch;
+   approvals in the original checkout do not approve the new path.
+
+   If `<worktree_path>/.envrc` exists, review it and any scripts it sources.
+   For a trusted configuration, run `direnv allow <worktree_path>` and prefix
+   the agent argv with `direnv exec <worktree_path>`, for example:
+   `["direnv", "exec", "<worktree_path>", "pi"]`.
+   If trust is uncertain, ask before approving. If approval or environment
+   loading fails, report the blocker instead of launching without it.
+   If the worktree has no `.envrc`, use the normal agent argv.
+
+4. **Launch the agent in Herdr**
+   Use the argv selected above, preserving the requested agent and its arguments.
+   When wrapping an agent, pass its initial prompt using its native interactive
+   prompt argument (for Antigravity, `agy -i "<task>"`) inside `--argv`, and omit
+   `--task`; do not assume Herdr recognizes the agent behind `direnv exec`.
+   The unwrapped default launch is:
 
    ```sh
    herdr-app do space.new \
@@ -81,7 +99,7 @@ Herdr's convention).
      --focus false
    ```
 
-4. **Verify and report back**
+5. **Verify and report back**
    Check the JSON output from `herdr-app do space.new` (it returns the created
    `space`, `pane`, and `terminal` IDs, or exits 1 with an `error`). Report
    back concisely with:
@@ -108,11 +126,24 @@ WT_PATH="$WT_ROOT/$REPO_NAME/$NAME"
 mkdir -p "$(dirname "$WT_PATH")"
 git -C "$REPO_ROOT" worktree add -b "$NAME" "$WT_PATH"
 
+# Review .envrc and its sourced scripts before approving this worktree.
+TASK="Work on https://github.com/acme/api/issues/42 - fix rate limiter."
+if test -f "$WT_PATH/.envrc"; then
+  direnv allow "$WT_PATH" || exit 1
+  direnv exec "$WT_PATH" true || exit 1
+  ARGV="$(jq -cn --arg path "$WT_PATH" --arg task "$TASK" \
+    '["direnv", "exec", $path, "pi", $task]')"
+  TASK_ARGS=()
+else
+  ARGV='["pi"]'
+  TASK_ARGS=(--task "$TASK")
+fi
+
 herdr-app do space.new \
   --name "$NAME" \
   --folder "$WT_PATH" \
-  --argv '["pi"]' \
-  --task "Work on https://github.com/acme/api/issues/42 - fix rate limiter." \
+  --argv "$ARGV" \
+  "${TASK_ARGS[@]}" \
   --focus false
 ```
 
