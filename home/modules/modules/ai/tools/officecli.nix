@@ -60,9 +60,7 @@ in {
     home.packages = [cfg.package] ++ lib.optionals cfg.skills.enable [cfg.skills.package];
 
     home.file = mkIf cfg.skills.enable (
-      (mkSkillFiles ".kiro/skills")
-      // (mkSkillFiles ".copilot/skills")
-      // (mkSkillFiles ".pi/agent/skills")
+      (mkSkillFiles ".pi/agent/skills")
       // lib.optionalAttrs config.modules.ai.agents.antigravity.enable (mkSkillFiles ".gemini/antigravity-cli/skills")
       // lib.optionalAttrs config.modules.ai.agents.codex.enable (mkSkillFiles ".agents/skills")
       // lib.optionalAttrs config.modules.ai.agents.claude-code.enable (mkSkillFiles ".claude/skills")

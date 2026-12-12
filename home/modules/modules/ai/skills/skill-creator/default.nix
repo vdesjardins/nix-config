@@ -18,19 +18,7 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.ai.agents = {
-      kiro.settings.resources = [
-        "skill://${config.home.homeDirectory}/.kiro/skills/skill-creator"
-      ];
-
-      github-copilot-cli.settings.resources = [
-        "skill://${config.home.homeDirectory}/.copilot/skills/skill-creator"
-      ];
-    };
-
     home.file = {
-      ".kiro/skills/skill-creator".source = "${cfg.package}/skills/skill-creator";
-      ".copilot/skills/skill-creator".source = "${cfg.package}/skills/skill-creator";
       ".pi/agent/skills/skill-creator".source = "${cfg.package}/skills/skill-creator";
       ".gemini/antigravity-cli/skills/skill-creator" = lib.mkIf config.modules.ai.agents.antigravity.enable {
         source = "${cfg.package}/skills/skill-creator";
@@ -45,7 +33,6 @@ in {
 
     xdg.configFile = {
       "opencode/skill/skill-creator".source = "${cfg.package}/skills/skill-creator";
-      ".copilot/skills/skill-creator".source = "${cfg.package}/skills/skill-creator";
     };
   };
 }

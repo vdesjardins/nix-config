@@ -40,19 +40,6 @@ in {
           enabled = false;
         };
 
-        github-copilot-cli.settings.mcpServers.nixos = {
-          type = "local";
-          command = getExe cfg.package;
-          tools = ["*"];
-          args = [];
-        };
-
-        kiro.settings.mcpServers.nixos = {
-          command = getExe cfg.package;
-          args = [];
-          disabled = true;
-        };
-
         pi.mcpServers.nixos = {
           command = getExe cfg.package;
           args = [];

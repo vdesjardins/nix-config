@@ -18,7 +18,7 @@ in {
   ];
 
   options.roles.ai.tools = {
-    enable = mkEnableOption "AI tools bundle (ollama, llamacpp, claude, opencode, github-copilot-cli, herdr, parallel, mcp servers, skills)";
+    enable = mkEnableOption "AI tools bundle (ollama, llamacpp, claude, opencode, herdr, parallel, mcp servers, skills)";
 
     # CLI Tools
     ollama = {
@@ -107,12 +107,6 @@ in {
       };
     };
 
-    github-copilot-cli.enable = mkOption {
-      type = types.bool;
-      default = true;
-      description = "Enable GitHub Copilot CLI";
-    };
-
     herdr.enable = mkOption {
       type = types.bool;
       default = true;
@@ -129,12 +123,6 @@ in {
       type = types.bool;
       default = true;
       description = "Enable OfficeCLI";
-    };
-
-    kiro.enable = mkOption {
-      type = types.bool;
-      default = true;
-      description = "Enable Kiro CLI";
     };
 
     pi = {
@@ -516,10 +504,8 @@ in {
               tailscale.enable = cfg.openclaw.gateway.tailscale.enable;
             };
           };
-          github-copilot-cli.enable = cfg.github-copilot-cli.enable;
           herdr.enable = cfg.herdr.enable;
           herdr-app.enable = cfg.herdr-app.enable;
-          kiro.enable = cfg.kiro.enable;
           pi = {
             inherit (cfg.pi) enable packages keybindings settings;
             radius.enable = cfg.pi.radius.enable;

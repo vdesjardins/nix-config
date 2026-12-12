@@ -31,17 +31,6 @@ in {
           url = "https://mcp.grep.app";
         };
 
-        github-copilot-cli.settings.mcpServers.grep-app = {
-          type = "http";
-          url = "https://mcp.grep.app";
-          tools = ["*"];
-          args = [];
-        };
-
-        kiro.settings.mcpServers.grep-app = {
-          url = "https://mcp.grep.app";
-        };
-
         pi.mcpServers.grep-app = {
           url = "https://mcp.grep.app";
           enabled = true;

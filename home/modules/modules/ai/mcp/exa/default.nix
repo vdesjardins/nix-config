@@ -52,25 +52,6 @@ in {
           enabled = false;
         };
 
-        github-copilot-cli.settings.mcpServers.exa = {
-          type = "local";
-          command = getExe cfg.package;
-          tools = ["*"];
-          args = [];
-          environment = {
-            EXA_API_KEY = "";
-          };
-        };
-
-        kiro.settings.mcpServers.exa = {
-          command = getExe cfg.package;
-          args = [];
-          env = {
-            EXA_API_KEY = "";
-          };
-          disabled = true;
-        };
-
         pi.mcpServers.exa = {
           command = getExe cfg.package;
           args = [];

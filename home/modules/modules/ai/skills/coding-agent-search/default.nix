@@ -18,30 +18,11 @@ in {
   };
 
   config = mkIf cfg.enable {
-    # Register with AI agents
-    modules.ai.agents = {
-      kiro.settings.resources = [
-        "skill://${config.home.homeDirectory}/.kiro/skills/coding-agent-search"
-      ];
-
-      github-copilot-cli.settings.resources = [
-        "skill://${config.home.homeDirectory}/.copilot/skills/coding-agent-search"
-      ];
-    };
-
     # Install the package
     home.packages = [cassPackage];
 
     # Link SKILL.md to all agent skill directories
     home.file = {
-      ".kiro/skills/coding-agent-search/SKILL.md" = {
-        source = "${cassSource}/SKILL.md";
-      };
-
-      ".copilot/skills/coding-agent-search/SKILL.md" = {
-        source = "${cassSource}/SKILL.md";
-      };
-
       ".gemini/antigravity-cli/skills/coding-agent-search/SKILL.md" = lib.mkIf config.modules.ai.agents.antigravity.enable {
         source = "${cassSource}/SKILL.md";
       };

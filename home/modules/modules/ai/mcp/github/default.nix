@@ -58,14 +58,6 @@ in {
           enabled = false;
         };
 
-        kiro.settings.mcpServers.github = {
-          command = getExe cfg.package;
-          args = ["stdio"];
-          env = {
-            GITHUB_PERSONAL_ACCESS_TOKEN = "";
-          };
-        };
-
         pi.mcpServers.github = {
           command = getExe cfg.package;
           args = ["stdio"];

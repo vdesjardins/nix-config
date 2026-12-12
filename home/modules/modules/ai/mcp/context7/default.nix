@@ -40,19 +40,6 @@ in {
           enabled = false;
         };
 
-        github-copilot-cli.settings.mcpServers.context7 = {
-          type = "local";
-          command = getExe cfg.package;
-          tools = ["*"];
-          args = [];
-        };
-
-        kiro.settings.mcpServers.context7 = {
-          command = getExe cfg.package;
-          args = [];
-          disabled = true;
-        };
-
         pi.mcpServers.context7 = {
           command = getExe cfg.package;
           args = [];

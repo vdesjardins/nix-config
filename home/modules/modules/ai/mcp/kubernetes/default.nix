@@ -40,19 +40,6 @@ in {
           enabled = false;
         };
 
-        github-copilot-cli.settings.mcpServers.kubernetes = {
-          type = "local";
-          command = getExe cfg.package;
-          tools = ["*"];
-          args = [];
-        };
-
-        kiro.settings.mcpServers.kubernetes = {
-          command = getExe cfg.package;
-          args = [];
-          disabled = true;
-        };
-
         pi.mcpServers.kubernetes = {
           command = getExe cfg.package;
           args = [];

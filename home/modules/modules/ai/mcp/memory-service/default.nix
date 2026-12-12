@@ -38,18 +38,6 @@ in {
           args = ["server"];
         };
 
-        github-copilot-cli.settings.mcpServers.memory_service = {
-          type = "local";
-          command = getExe cfg.package;
-          tools = ["*"];
-          args = ["server"];
-        };
-
-        kiro.settings.mcpServers.memory_service = {
-          command = getExe cfg.package;
-          args = ["server"];
-        };
-
         pi.mcpServers.memory_service = {
           command = getExe cfg.package;
           args = ["server"];

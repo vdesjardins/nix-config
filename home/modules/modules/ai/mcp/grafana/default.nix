@@ -69,31 +69,6 @@ in {
           enabled = false;
         };
 
-        github-copilot-cli.settings.mcpServers.grafana = {
-          type = "local";
-          command = getExe cfg.package;
-          tools = ["*"];
-          args = [];
-          environment = {
-            GRAFANA_URL = "";
-            GRAFANA_SERVICE_ACCOUNT_TOKEN = "";
-            GRAFANA_USERNAME = "";
-            GRAFANA_PASSWORD = "";
-          };
-        };
-
-        kiro.settings.mcpServers.grafana = {
-          command = getExe cfg.package;
-          args = [];
-          env = {
-            GRAFANA_URL = "";
-            GRAFANA_SERVICE_ACCOUNT_TOKEN = "";
-            GRAFANA_USERNAME = "";
-            GRAFANA_PASSWORD = "";
-          };
-          disabled = true;
-        };
-
         pi.mcpServers.grafana = {
           command = getExe cfg.package;
           args = [];

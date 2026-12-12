@@ -37,18 +37,6 @@ in {
           args = [];
         };
 
-        github-copilot-cli.settings.mcpServers.sequential-thinking = {
-          type = "local";
-          command = getExe cfg.package;
-          tools = ["*"];
-          args = [];
-        };
-
-        kiro.settings.mcpServers.sequential-thinking = {
-          command = getExe cfg.package;
-          args = [];
-        };
-
         pi.mcpServers.sequential-thinking = {
           command = getExe cfg.package;
           args = [];

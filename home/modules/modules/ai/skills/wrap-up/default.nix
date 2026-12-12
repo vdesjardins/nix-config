@@ -18,27 +18,7 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.ai.agents = {
-      kiro.settings.resources = [
-        "skill://${config.home.homeDirectory}/.kiro/skills/wrap-up"
-      ];
-
-      github-copilot-cli.settings.resources = [
-        "skill://${config.home.homeDirectory}/.copilot/skills/wrap-up"
-      ];
-    };
-
     home.file = {
-      ".kiro/skills/wrap-up" = {
-        source = skillSource;
-        recursive = true;
-      };
-
-      ".copilot/skills/wrap-up" = {
-        source = skillSource;
-        recursive = true;
-      };
-
       ".gemini/antigravity-cli/skills/wrap-up" = lib.mkIf config.modules.ai.agents.antigravity.enable {
         source = skillSource;
         recursive = true;
@@ -62,11 +42,6 @@ in {
 
     xdg.configFile = {
       "opencode/skill/wrap-up" = {
-        source = skillSource;
-        recursive = true;
-      };
-
-      ".copilot/skills/wrap-up" = {
         source = skillSource;
         recursive = true;
       };

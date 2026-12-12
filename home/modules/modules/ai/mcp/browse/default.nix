@@ -43,17 +43,6 @@ in {
         args = ["mcp"];
         disabled = false;
       };
-      kiro.settings.mcpServers.browse = lib.mkIf agents.kiro.enable {
-        inherit command;
-        args = ["mcp"];
-        disabled = false;
-      };
-      github-copilot-cli.settings.mcpServers.browse = lib.mkIf agents.github-copilot-cli.enable {
-        type = "local";
-        inherit command;
-        args = ["mcp"];
-        tools = ["*"];
-      };
     };
 
     # OpenCode v2 uses mcp.servers and disabled, unlike its legacy v1 schema.

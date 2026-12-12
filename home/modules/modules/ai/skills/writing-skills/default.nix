@@ -18,19 +18,7 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.ai.agents = {
-      kiro.settings.resources = [
-        "skill://${config.home.homeDirectory}/.kiro/skills/writing-skills"
-      ];
-
-      github-copilot-cli.settings.resources = [
-        "skill://${config.home.homeDirectory}/.copilot/skills/writing-skills"
-      ];
-    };
-
     home.file = {
-      ".kiro/skills/writing-skills".source = "${cfg.package}/skills/writing-skills";
-      ".copilot/skills/writing-skills".source = "${cfg.package}/skills/writing-skills";
       ".pi/agent/skills/writing-skills".source = "${cfg.package}/skills/writing-skills";
       ".gemini/antigravity-cli/skills/writing-skills" = lib.mkIf config.modules.ai.agents.antigravity.enable {
         source = "${cfg.package}/skills/writing-skills";
@@ -45,7 +33,6 @@ in {
 
     xdg.configFile = {
       "opencode/skill/writing-skills".source = "${cfg.package}/skills/writing-skills";
-      ".copilot/skills/writing-skills".source = "${cfg.package}/skills/writing-skills";
     };
   };
 }

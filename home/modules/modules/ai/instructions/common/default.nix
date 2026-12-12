@@ -22,9 +22,6 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.ai.agents.kiro.settings.prompts = [instructionsText];
-    modules.ai.agents.github-copilot-cli.settings.prompts = [instructionsText];
-
     programs.opencode.context = instructionsText;
   };
 }

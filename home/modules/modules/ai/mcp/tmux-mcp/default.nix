@@ -50,25 +50,6 @@ in {
           enabled = false;
         };
 
-        github-copilot-cli.settings.mcpServers.tmux-mcp = {
-          type = "local";
-          command = getExe cfg.package;
-          tools = ["*"];
-          args = [
-            "--shell-type"
-            cfg.shellType
-          ];
-        };
-
-        kiro.settings.mcpServers.tmux-mcp = {
-          command = getExe cfg.package;
-          args = [
-            "--shell-type"
-            cfg.shellType
-          ];
-          disabled = true;
-        };
-
         pi.mcpServers.tmux-mcp = {
           command = getExe cfg.package;
           args = ["--shell-type" cfg.shellType];

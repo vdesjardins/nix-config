@@ -47,19 +47,6 @@ in {
           enabled = true;
         };
 
-        github-copilot-cli.settings.mcpServers.fff = {
-          type = "local";
-          command = fffMcpBin;
-          tools = ["*"];
-          args = [];
-        };
-
-        kiro.settings.mcpServers.fff = {
-          command = fffMcpBin;
-          args = [];
-          disabled = false;
-        };
-
         pi.mcpServers.fff = {
           command = fffMcpBin;
           args = [];
