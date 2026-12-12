@@ -1,0 +1,8 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "server",
+  "dolt_server_host": "falcon.cerberus-pollux.ts.net",
+  "dolt_database": "nix",
+  "project_id": "507de32c-5eea-4950-97b2-211765bb250c"
+}
