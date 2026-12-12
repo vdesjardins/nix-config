@@ -87,8 +87,6 @@ The module owns its contributions for enabled agents:
 | Claude Code | `~/.claude/skills/` |
 | Codex | `~/.agents/skills/` |
 | OpenCode | `$XDG_CONFIG_HOME/opencode/skills/` |
-| Kiro | `~/.kiro/skills/`, with explicit resource entries |
-| GitHub Copilot CLI | `~/.copilot/skills/`, with explicit resource entries |
 | Antigravity | `~/.gemini/antigravity-cli/skills/` |
 
 Removing a selection removes its links on the next activation, unless another

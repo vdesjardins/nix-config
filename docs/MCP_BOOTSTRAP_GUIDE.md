@@ -20,8 +20,6 @@ Choose the intended agents explicitly and follow a matching current module:
 | Consumer | Configuration path |
 | --- | --- |
 | Neovim | `modules.desktop.editors.nixvim.ai.mcpServers.<name>` |
-| GitHub Copilot CLI | `modules.ai.agents.github-copilot-cli.settings.mcpServers.<name>` |
-| Kiro | `modules.ai.agents.kiro.settings.mcpServers.<name>` |
 | OpenCode v2 | `programs.opencode.settings.mcp.servers.<name>` |
 | Pi | `modules.ai.agents.pi.mcpServers.<name>` |
 | Antigravity CLI | `modules.ai.agents.antigravity.mcpServers.<name>` |
@@ -62,8 +60,8 @@ entries from OpenCode or another agent's configuration.
 - Remote transports and authentication differ by consumer. Verify the pinned
   version's API rather than copying one agent's configuration verbatim.
 - Decide role and per-agent enable states separately. Existing OpenCode, Codex,
-  Claude Code, and Pi entries commonly use `enabled = false`, and Kiro and
-  Antigravity use `disabled = true`; preserve intentional defaults.
+  Claude Code, and Pi entries commonly use `enabled = false`, and Antigravity
+  uses `disabled = true`; preserve intentional defaults.
 - Do not embed credentials in generated JSON or Nix expressions. Use the
   consumer's supported runtime environment or authentication mechanism, keeping
   secrets outside the Nix store.
