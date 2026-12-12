@@ -77,10 +77,11 @@ in {
               if [[ -z "''${_skillspector_seen[$_real]:-}" ]]; then
                 _skillspector_seen[$_real]=1
                 noteEcho "Scanning skills in $_rel with SkillSpector..."
-                _report="$(mktemp)"
+                _tmpdir="$(mktemp -d)"
+                _report="$_tmpdir/report.json"
                 ${lib.getExe cfg.package} scan "$_real" ${lib.escapeShellArgs scanFlags} --format json --output "$_report"
                 _rec="$(${lib.getExe pkgs.jq} -r '.risk_recommendation // .risk_assessment.recommendation // "UNKNOWN"' "$_report")"
-                rm -f "$_report"
+                rm -rf "$_tmpdir"
                 noteEcho "SkillSpector recommendation for $_rel: $_rec"
                 ${lib.optionalString cfg.failOnUnsafe ''
           if [[ "$_rec" != "SAFE" && "$_rec" != "CAUTION" ]]; then
