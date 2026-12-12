@@ -1,8 +1,8 @@
 # Browse MCP
 
 `modules.ai.mcp.browse.enable` installs Browse and registers its stdio MCP server
-for each enabled Pi, Claude Code, Codex, OpenCode, Kiro, Copilot CLI, and
-Antigravity agent. The AI tools role enables it by default through
+for each enabled Pi, Claude Code, Codex, OpenCode, and Antigravity agent.
+The AI tools role enables it by default through
 `roles.ai.tools.mcp.browse.enable`.
 
 The registered command is the Nix-managed `browse mcp` binary. OpenCode v2 uses
@@ -81,8 +81,8 @@ nix develop -c prek run -a
 ```
 
 The upstream package owns its build and install tests. The discovered module
-suite checks all seven adapters, module/agent disable behavior, preservation of
-unrelated servers, and Copilot's native config-file location. It also runs
+suite checks all five adapters, module/agent disable behavior, and preservation
+of unrelated servers. It also runs
 `tests/test-mcp.py` to verify MCP initialization and tool discovery in a sandbox
 without a browser or model.
 The macOS fixture explicitly enables every adapter for schema testing even when
