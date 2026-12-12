@@ -13,16 +13,6 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.ai.agents = {
-      kiro.settings.resources = [
-        "skill://${config.home.homeDirectory}/.kiro/skills/flux"
-      ];
-
-      github-copilot-cli.settings.resources = [
-        "skill://${config.home.homeDirectory}/.copilot/skills/flux"
-      ];
-    };
-
     programs.opencode = {
       settings.permission.bash = {
         "flux --version" = "allow";
@@ -54,8 +44,6 @@ in {
     };
 
     home.file = {
-      ".kiro/skills/flux".source = "${cfg.package}/skills/flux";
-      ".copilot/skills/flux".source = "${cfg.package}/skills/flux";
       ".pi/agent/skills/flux".source = "${cfg.package}/skills/flux";
       ".gemini/antigravity-cli/skills/flux" = lib.mkIf config.modules.ai.agents.antigravity.enable {
         source = "${cfg.package}/skills/flux";
@@ -70,7 +58,6 @@ in {
 
     xdg.configFile = {
       "opencode/skill/flux".source = "${cfg.package}/skills/flux";
-      ".copilot/skills/flux".source = "${cfg.package}/skills/flux";
     };
   };
 }

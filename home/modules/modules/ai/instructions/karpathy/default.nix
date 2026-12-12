@@ -18,13 +18,6 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.ai.agents.kiro.settings.prompts = [
-      (builtins.readFile karpathyInstructions)
-    ];
-    modules.ai.agents.github-copilot-cli.settings.prompts = [
-      (builtins.readFile karpathyInstructions)
-    ];
-
     programs.opencode.context = mkBefore (builtins.readFile karpathyInstructions);
   };
 }

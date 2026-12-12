@@ -34,21 +34,9 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.ai.agents = {
-      kiro.settings.resources = [
-        "skill://${config.home.homeDirectory}/.kiro/skills/agent-browser"
-      ];
-
-      github-copilot-cli.settings.resources = [
-        "skill://${config.home.homeDirectory}/.copilot/skills/agent-browser"
-      ];
-    };
-
     home.packages = [firefoxDefault];
 
     home.file = {
-      ".kiro/skills/agent-browser".source = "${cfg.package}/skills/agent-browser";
-      ".copilot/skills/agent-browser".source = "${cfg.package}/skills/agent-browser";
       ".pi/agent/skills/agent-browser".source = "${cfg.package}/skills/agent-browser";
       ".gemini/antigravity-cli/skills/agent-browser" = lib.mkIf config.modules.ai.agents.antigravity.enable {
         source = "${cfg.package}/skills/agent-browser";

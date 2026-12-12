@@ -15,19 +15,7 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.ai.agents = {
-      kiro.settings.resources = [
-        "skill://${config.home.homeDirectory}/.kiro/skills/timewarrior-efficient-entry"
-      ];
-
-      github-copilot-cli.settings.resources = [
-        "skill://${config.home.homeDirectory}/.copilot/skills/timewarrior-efficient-entry"
-      ];
-    };
-
     home.file = {
-      ".kiro/skills/timewarrior-efficient-entry".source = "${cfg.package}/skills/timewarrior-efficient-entry";
-      ".copilot/skills/timewarrior-efficient-entry".source = "${cfg.package}/skills/timewarrior-efficient-entry";
       ".pi/agent/skills/timewarrior-efficient-entry".source = "${cfg.package}/skills/timewarrior-efficient-entry";
       ".gemini/antigravity-cli/skills/timewarrior-efficient-entry" = lib.mkIf config.modules.ai.agents.antigravity.enable {
         source = "${cfg.package}/skills/timewarrior-efficient-entry";
@@ -42,7 +30,6 @@ in {
 
     xdg.configFile = {
       "opencode/skill/timewarrior-efficient-entry".source = "${cfg.package}/skills/timewarrior-efficient-entry";
-      ".copilot/skills/timewarrior-efficient-entry".source = "${cfg.package}/skills/timewarrior-efficient-entry";
     };
 
     programs.opencode.settings.permission.bash = {

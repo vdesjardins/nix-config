@@ -13,33 +13,7 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.ai.agents = {
-      kiro.settings.resources = [
-        "skill://${config.home.homeDirectory}/.kiro/skills/chief-of-staff"
-      ];
-
-      github-copilot-cli.settings.resources = [
-        "skill://${config.home.homeDirectory}/.copilot/skills/chief-of-staff"
-      ];
-    };
-
     home.file = {
-      ".kiro/skills/chief-of-staff" = {
-        source = builtins.path {
-          path = ./.;
-          name = "skill-chief-of-staff";
-        };
-        recursive = true;
-      };
-
-      ".copilot/skills/chief-of-staff" = {
-        source = builtins.path {
-          path = ./.;
-          name = "skill-chief-of-staff";
-        };
-        recursive = true;
-      };
-
       ".gemini/antigravity-cli/skills/chief-of-staff" = lib.mkIf config.modules.ai.agents.antigravity.enable {
         source = builtins.path {
           path = ./.;
@@ -73,14 +47,6 @@ in {
 
     xdg.configFile = {
       "opencode/skill/chief-of-staff" = {
-        source = builtins.path {
-          path = ./.;
-          name = "skill-chief-of-staff";
-        };
-        recursive = true;
-      };
-
-      ".copilot/skills/chief-of-staff" = {
         source = builtins.path {
           path = ./.;
           name = "skill-chief-of-staff";

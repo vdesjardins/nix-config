@@ -15,19 +15,7 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.ai.agents = {
-      kiro.settings.resources = [
-        "skill://${config.home.homeDirectory}/.kiro/skills/land-it"
-      ];
-
-      github-copilot-cli.settings.resources = [
-        "skill://${config.home.homeDirectory}/.copilot/skills/land-it"
-      ];
-    };
-
     home.file = {
-      ".kiro/skills/land-it".source = "${cfg.package}/skills/land-it";
-      ".copilot/skills/land-it".source = "${cfg.package}/skills/land-it";
       ".pi/agent/skills/land-it".source = "${cfg.package}/skills/land-it";
       ".gemini/antigravity-cli/skills/land-it" = lib.mkIf config.modules.ai.agents.antigravity.enable {
         source = "${cfg.package}/skills/land-it";
@@ -42,7 +30,6 @@ in {
 
     xdg.configFile = {
       "opencode/skill/land-it".source = "${cfg.package}/skills/land-it";
-      ".copilot/skills/land-it".source = "${cfg.package}/skills/land-it";
     };
   };
 }

@@ -59,14 +59,6 @@
       prefix = ".pi/agent/skills";
     }
     {
-      enable = agents.kiro.enable;
-      prefix = ".kiro/skills";
-    }
-    {
-      enable = agents.github-copilot-cli.enable;
-      prefix = ".copilot/skills";
-    }
-    {
       enable = agents.claude-code.enable;
       prefix = ".claude/skills";
     }
@@ -204,14 +196,5 @@ in {
       // lib.optionalAttrs (cfg.installSkill && agents.opencode.enable) (
         lib.mapAttrs' (name: source: lib.nameValuePair "opencode/skills/${name}" {inherit source;}) skills
       );
-
-    modules.ai.agents = lib.mkIf cfg.installSkill {
-      kiro.settings.resources = lib.mkIf agents.kiro.enable (
-        map (name: "skill://${config.home.homeDirectory}/.kiro/skills/${name}") skillNames
-      );
-      github-copilot-cli.settings.resources = lib.mkIf agents.github-copilot-cli.enable (
-        map (name: "skill://${config.home.homeDirectory}/.copilot/skills/${name}") skillNames
-      );
-    };
   };
 }

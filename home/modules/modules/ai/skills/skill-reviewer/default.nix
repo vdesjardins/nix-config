@@ -18,19 +18,7 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.ai.agents = {
-      kiro.settings.resources = [
-        "skill://${config.home.homeDirectory}/.kiro/skills/skill-reviewer"
-      ];
-
-      github-copilot-cli.settings.resources = [
-        "skill://${config.home.homeDirectory}/.copilot/skills/skill-reviewer"
-      ];
-    };
-
     home.file = {
-      ".kiro/skills/skill-reviewer".source = "${cfg.package}/skills/skill-reviewer";
-      ".copilot/skills/skill-reviewer".source = "${cfg.package}/skills/skill-reviewer";
       ".pi/agent/skills/skill-reviewer".source = "${cfg.package}/skills/skill-reviewer";
       ".gemini/antigravity-cli/skills/skill-reviewer" = lib.mkIf config.modules.ai.agents.antigravity.enable {
         source = "${cfg.package}/skills/skill-reviewer/skills/skill-reviewer";
@@ -45,7 +33,6 @@ in {
 
     xdg.configFile = {
       "opencode/skill/skill-reviewer".source = "${cfg.package}/skills/skill-reviewer";
-      ".copilot/skills/skill-reviewer".source = "${cfg.package}/skills/skill-reviewer";
     };
   };
 }

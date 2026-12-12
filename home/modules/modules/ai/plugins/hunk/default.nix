@@ -26,19 +26,7 @@ in {
       "hunk *" = "allow";
     };
 
-    modules.ai.agents = {
-      kiro.settings.resources = [
-        "skill://${config.home.homeDirectory}/.kiro/skills/hunk-review"
-      ];
-
-      github-copilot-cli.settings.resources = [
-        "skill://${config.home.homeDirectory}/.copilot/skills/hunk-review"
-      ];
-    };
-
     home.file = {
-      ".kiro/skills/hunk-review".source = "${cfg.package}/skills/hunk-review";
-      ".copilot/skills/hunk-review".source = "${cfg.package}/skills/hunk-review";
       ".pi/agent/skills/hunk-review".source = "${cfg.package}/skills/hunk-review";
       ".gemini/antigravity-cli/skills/hunk-review" = lib.mkIf config.modules.ai.agents.antigravity.enable {
         source = "${cfg.package}/skills/hunk-review";

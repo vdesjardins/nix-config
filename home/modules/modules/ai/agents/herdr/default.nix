@@ -96,14 +96,6 @@
       path = ".pi/agent/skills/herdr";
     }
     {
-      enable = agents.kiro.enable;
-      path = ".kiro/skills/herdr";
-    }
-    {
-      enable = agents.github-copilot-cli.enable;
-      path = ".copilot/skills/herdr";
-    }
-    {
       enable = agents.claude-code.enable;
       path = ".claude/skills/herdr";
     }
@@ -157,14 +149,5 @@ in {
       // lib.optionalAttrs (cfg.installSkill && agents.opencode.enable) {
         "opencode/skills/herdr".source = herdrSkill;
       };
-
-    modules.ai.agents = mkIf cfg.installSkill {
-      kiro.settings.resources = mkIf agents.kiro.enable [
-        "skill://${config.home.homeDirectory}/.kiro/skills/herdr"
-      ];
-      github-copilot-cli.settings.resources = mkIf agents.github-copilot-cli.enable [
-        "skill://${config.home.homeDirectory}/.copilot/skills/herdr"
-      ];
-    };
   };
 }

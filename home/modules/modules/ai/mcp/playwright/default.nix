@@ -53,25 +53,6 @@ in {
           enabled = false;
         };
 
-        github-copilot-cli.settings.mcpServers.playwright = {
-          type = "local";
-          command = getExe cfg.package;
-          tools = ["*"];
-          args = [
-            "--executable-path"
-            cfg.executable
-          ];
-        };
-
-        kiro.settings.mcpServers.playwright = {
-          command = getExe cfg.package;
-          args = [
-            "--executable-path"
-            cfg.executable
-          ];
-          disabled = true;
-        };
-
         pi.mcpServers.playwright = {
           command = getExe cfg.package;
           args = ["--executable-path" cfg.executable];

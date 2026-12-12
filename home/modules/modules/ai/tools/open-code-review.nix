@@ -43,8 +43,6 @@ in {
     home.file =
       lib.optionalAttrs cfg.skills.enable (
         mkSkillFiles ".pi/agent/skills"
-        // mkSkillFiles ".kiro/skills"
-        // mkSkillFiles ".copilot/skills"
         // lib.optionalAttrs config.modules.ai.agents.claude-code.enable (mkSkillFiles ".claude/skills")
         // lib.optionalAttrs config.modules.ai.agents.antigravity.enable (mkSkillFiles ".gemini/antigravity-cli/skills")
         // lib.optionalAttrs config.modules.ai.agents.codex.enable (mkSkillFiles ".agents/skills")

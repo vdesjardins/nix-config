@@ -18,9 +18,7 @@
     ".codex/skills"
     "${xdgConfigRel}/opencode/skill"
     "${xdgConfigRel}/opencode/skills"
-    ".copilot/skills"
     ".gemini/antigravity-cli/skills"
-    ".kiro/skills"
     ".pi/agent/skills"
   ];
 

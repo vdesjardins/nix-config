@@ -16,15 +16,14 @@
     roles.ai.tools.skills.collections.selections.pstack = ["why" "benchmark-checklist" "how"];
   };
   noAgents = extend {
-    modules.ai.agents = lib.genAttrs ["pi" "kiro" "github-copilot-cli" "claude-code" "codex" "antigravity" "opencode"] (_: {enable = lib.mkForce false;});
+    modules.ai.agents = lib.genAttrs ["pi" "claude-code" "codex" "antigravity" "opencode"] (_: {enable = lib.mkForce false;});
   };
   prefix = ".pi/agent/skills/";
   present = c: name: builtins.hasAttr (prefix + name) c.home.file;
-  resources = c: c.modules.ai.agents.kiro.settings.resources;
 in {
   resolver = import ./resolve.nix {inherit lib;};
   selected = present cfg "diagnosing-bugs" && present cfg "grilling" && present cfg "writing-for-agents";
-  moduleDisabled = !(present disabled "diagnosing-bugs") && !(builtins.elem "skill://${cfg.home.homeDirectory}/.kiro/skills/diagnosing-bugs" (resources disabled));
+  moduleDisabled = !(present disabled "diagnosing-bugs");
   piDisabled = !(present noPi "diagnosing-bugs");
   codexDisabled = !(builtins.hasAttr ".agents/skills/diagnosing-bugs" noCodex.home.file);
   removedSelection = !(present reduced "diagnosing-bugs") && present reduced "why" && !(present reduced "grilling");

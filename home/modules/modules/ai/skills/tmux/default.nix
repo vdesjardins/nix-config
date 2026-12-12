@@ -13,19 +13,7 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.ai.agents = {
-      kiro.settings.resources = [
-        "skill://${config.home.homeDirectory}/.kiro/skills/tmux"
-      ];
-
-      github-copilot-cli.settings.resources = [
-        "skill://${config.home.homeDirectory}/.copilot/skills/tmux"
-      ];
-    };
-
     home.file = {
-      ".kiro/skills/tmux".source = "${cfg.package}/skills/tmux";
-      ".copilot/skills/tmux".source = "${cfg.package}/skills/tmux";
       ".pi/agent/skills/tmux".source = "${cfg.package}/skills/tmux";
       ".gemini/antigravity-cli/skills/tmux" = lib.mkIf config.modules.ai.agents.antigravity.enable {
         source = "${cfg.package}/skills/tmux/skills/tmux";
@@ -40,7 +28,6 @@ in {
 
     xdg.configFile = {
       "opencode/skill/tmux".source = "${cfg.package}/skills/tmux";
-      ".copilot/skills/tmux".source = "${cfg.package}/skills/tmux";
     };
   };
 }

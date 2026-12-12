@@ -45,14 +45,6 @@
       path = ".pi/agent/skills";
     }
     {
-      enable = agents.kiro.enable;
-      path = ".kiro/skills";
-    }
-    {
-      enable = agents.github-copilot-cli.enable;
-      path = ".copilot/skills";
-    }
-    {
       enable = agents.claude-code.enable;
       path = ".claude/skills";
     }
@@ -71,7 +63,6 @@
         source = "${bundle}/skills/${item.name}";
       })
     selected);
-  resources = base: map (item: "skill://${config.home.homeDirectory}/${base}/${item.name}") selected;
 in {
   options.modules.ai.skills.collections = {
     enable = lib.mkEnableOption "curated portable engineering skill collections";
@@ -100,10 +91,5 @@ in {
   config = lib.mkIf cfg.enable {
     home.file = lib.foldl' (files: target: files // skillFiles target.path) {} targets;
     xdg.configFile = lib.mkIf agents.opencode.enable (skillFiles "opencode/skills");
-
-    modules.ai.agents = {
-      kiro.settings.resources = lib.mkIf agents.kiro.enable (resources ".kiro/skills");
-      github-copilot-cli.settings.resources = lib.mkIf agents.github-copilot-cli.enable (resources ".copilot/skills");
-    };
   };
 }
