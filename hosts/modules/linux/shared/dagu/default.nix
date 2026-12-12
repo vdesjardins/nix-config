@@ -76,12 +76,15 @@ in {
       coreutils
       curl
       daguPkg
+      dolt
       gh
       git
       gnugrep
       gnused
       nushell
       piPkg
+      restic
+      tailscale
       config.nix.package
     ];
 
