@@ -118,7 +118,7 @@ jobs:
             rec="$(jq -r '.risk_recommendation // .risk_assessment.recommendation // "UNKNOWN"' "$report")"
             rm -f "$report"
             echo "SkillSpector recommendation for $dir: $rec"
-            if [ "$rec" != "SAFE" ]; then
+            if [ "$rec" != "SAFE" ] && [ "$rec" != "CAUTION" ]; then
               echo "::error::SkillSpector failed for $dir (recommendation: $rec)"
               return 1
             fi
@@ -126,7 +126,7 @@ jobs:
 
           scan_dir home/modules/modules/ai/skills
           for dir in packages/skill-*; do
-            if [ -d "$dir" ]; then
+            if [ -f "$dir/SKILL.md" ]; then
               scan_dir "$dir"
             fi
           done

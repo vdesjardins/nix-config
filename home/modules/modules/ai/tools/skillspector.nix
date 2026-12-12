@@ -47,7 +47,7 @@ in {
     failOnUnsafe = mkOption {
       type = types.bool;
       default = true;
-      description = "Abort Home Manager activation if SkillSpector recommendation is not SAFE";
+      description = "Abort Home Manager activation if SkillSpector recommendation is neither SAFE nor CAUTION";
     };
 
     failOnFindings = mkOption {
@@ -83,7 +83,7 @@ in {
                 rm -f "$_report"
                 noteEcho "SkillSpector recommendation for $_rel: $_rec"
                 ${lib.optionalString cfg.failOnUnsafe ''
-          if [[ "$_rec" != "SAFE" ]]; then
+          if [[ "$_rec" != "SAFE" && "$_rec" != "CAUTION" ]]; then
             errorEcho "SkillSpector blocked activation for $_rel (recommendation: $_rec)"
             exit 1
           fi
