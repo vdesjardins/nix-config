@@ -67,3 +67,7 @@ a package, module, or MCP server:
 Use the conventional-commits skill when available. Explain WHY, not just WHAT.
 Commit messages are validated by `commitizen` (`<type>(<scope>): <description>`,
 with an optional body and footer; do not prefix with emojis).
+
+## Issue Tracking
+
+Use the `beads` skill (`bd`) for task tracking in this repository.
