@@ -1,9 +1,9 @@
 ---
-name: chief-of-staff
-description: "Use when dispatching tasks, issues, or work items to coding agents in isolated worktrees via Herdr app (herdr-app), including requests prefixed with task, agent, or dispatch."
+name: dispatch
+description: "Use when dispatching tasks, issues, or work items to coding agents in isolated worktrees via Herdr app (herdr-app), including Chief of Staff requests or requests prefixed with task, agent, or dispatch."
 ---
 
-# Chief of Staff
+# Dispatch
 
 ## Overview
 
