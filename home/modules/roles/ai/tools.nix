@@ -404,10 +404,10 @@ in {
           };
         };
       };
-      chief-of-staff.enable = mkOption {
+      dispatch.enable = mkOption {
         type = types.bool;
         default = true;
-        description = "Enable chief-of-staff skill";
+        description = "Enable dispatch skill";
       };
       conventional-commits.enable = mkOption {
         type = types.bool;
@@ -576,7 +576,7 @@ in {
           collections = {
             inherit (cfg.skills.collections) enable selections;
           };
-          chief-of-staff.enable = cfg.skills.chief-of-staff.enable;
+          dispatch.enable = cfg.skills.dispatch.enable;
           conventional-commits.enable = cfg.skills.conventional-commits.enable;
           skill-creator.enable = cfg.skills.skill-creator.enable;
           skill-reviewer.enable = cfg.skills.skill-reviewer.enable;
