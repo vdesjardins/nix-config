@@ -1152,6 +1152,23 @@
         "type": "github"
       }
     },
+    "rex": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796935506,
+        "narHash": "sha256-M6RANj+VTNUV5P/5BIFDahdx171w+xE950YdiRdEGyg=",
+        "type": "tarball",
+        "url": "https://pkgs.superlogical.com/rex/nix/preview/1.0.2-preview.3.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://pkgs.superlogical.com/rex/nix/preview.tar.gz"
+      }
+    },
     "root": {
       "inputs": {
         "blink-cmp": "blink-cmp",
@@ -1178,6 +1195,7 @@
         "opencode": "opencode",
         "pi": "pi",
         "pre-commit-hooks": "pre-commit-hooks",
+        "rex": "rex",
         "rust-overlay": "rust-overlay",
         "supported-systems": "supported-systems",
         "tmux-tokyo-night": "tmux-tokyo-night",
