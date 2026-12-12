@@ -6,3 +6,4 @@ result-*
 nixos.qcow2
 keys
 debug.log
+.beads.gate.lock
