@@ -15,6 +15,7 @@ in {
     ../shared/podman.nix
     ../shared/harmonia.nix
     ../shared/dagu
+    ../shared/dolt-beads.nix
     ../shared/omada-controller.nix
     ../shared/it-tools.nix
     ../shared/frigate.nix

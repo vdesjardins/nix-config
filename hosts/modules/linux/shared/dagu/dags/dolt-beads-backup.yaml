@@ -1,0 +1,72 @@
+schedule: "0 3 * * *"
+dotenv:
+  - /var/lib/dagu/env
+  - /var/backups/dolt-beads/env
+
+steps:
+  - name: snapshot_databases
+    run: |
+      set -euo pipefail
+      TS_IP="$(tailscale ip -4 | head -n1)"
+      SNAPSHOT_ROOT="/var/backups/dolt-beads/snapshots"
+      DOLT_ARGS=(--host "$TS_IP" --port 3307 --user root --password "" --no-tls)
+
+      DBS="$(dolt "${DOLT_ARGS[@]}" sql -r csv -q "SHOW DATABASES;" | tail -n +2 | grep -Ev '^(information_schema|mysql|performance_schema|sys|dolt_cluster)$' || true)"
+
+      if [ -z "$DBS" ]; then
+        echo "No user Dolt databases found to back up."
+        exit 0
+      fi
+
+      for db in $DBS; do
+        echo "Syncing Dolt backup for database: $db"
+        dolt "${DOLT_ARGS[@]}" sql -q "USE \`${db}\`; CALL dolt_backup('sync', 'file://${SNAPSHOT_ROOT}/${db}');"
+      done
+
+  - name: restic_backup_b2
+    depends:
+      - snapshot_databases
+    run: |
+      set -euo pipefail
+      if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ] || [ -z "${RESTIC_PASSWORD:-}" ]; then
+        echo "Missing Backblaze B2 / restic credentials in /var/backups/dolt-beads/env" >&2
+        exit 1
+      fi
+
+      if ! restic snapshots >/dev/null 2>&1; then
+        restic init
+      fi
+
+      restic backup /var/backups/dolt-beads/snapshots --tag dolt-beads
+      restic forget \
+        --tag dolt-beads \
+        --keep-daily 7 \
+        --keep-weekly 4 \
+        --keep-monthly 3 \
+        --prune
+
+  - name: dolt_gc
+    depends:
+      - restic_backup_b2
+    run: |
+      set -euo pipefail
+      # Run Dolt GC on Sundays to keep disk and RAM compact.
+      if [ "$(date +%u)" -ne 7 ]; then
+        echo "Skipping weekly Dolt GC (today is not Sunday)."
+        exit 0
+      fi
+
+      TS_IP="$(tailscale ip -4 | head -n1)"
+      DOLT_ARGS=(--host "$TS_IP" --port 3307 --user root --password "" --no-tls)
+      DBS="$(dolt "${DOLT_ARGS[@]}" sql -r csv -q "SHOW DATABASES;" | tail -n +2 | grep -Ev '^(information_schema|mysql|performance_schema|sys|dolt_cluster)$' || true)"
+
+      for db in $DBS; do
+        echo "Running dolt_gc() on database: $db"
+        dolt "${DOLT_ARGS[@]}" sql -q "USE \`${db}\`; CALL dolt_gc();"
+      done
+
+handler_on:
+  failure:
+    run: |
+      PAYLOAD=$(nu -c '{content: "**Dolt Beads Backup Failed on `falcon`**\n- **Dagu:** https://dagu.kube-stack.org"} | to json --raw')
+      curl -sfS -X POST -H 'Content-Type: application/json' -d "$PAYLOAD" "$DISCORD_WEBHOOK"
