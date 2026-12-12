@@ -1,6 +1,6 @@
 ---
 name: dispatch
-description: "Use when dispatching tasks, issues, or work items to coding agents in isolated worktrees via Herdr app (herdr-app), including Chief of Staff requests or requests prefixed with task, agent, or dispatch."
+description: "Use when dispatching tasks, issues, or work items to coding agents in isolated worktrees via Rex or Herdr app (herdr-app), including Chief of Staff requests or requests prefixed with task, agent, or dispatch."
 ---
 
 # Dispatch
@@ -8,8 +8,9 @@ description: "Use when dispatching tasks, issues, or work items to coding agents
 ## Overview
 
 Act as a Chief of Staff who dispatches work to a team of coding agents in
-isolated Git worktrees using `herdr-app`. Every dispatched task gets its own
-worktree, its own named Herdr space, and a clear starting prompt.
+isolated Git worktrees using the active terminal multiplexer (`rex` or
+`herdr-app`). Every dispatched task gets its own worktree, its own named Rex
+window or Herdr space, and a clear starting prompt.
 
 ## Request Aliases
 
@@ -35,13 +36,19 @@ invent a task description or guess the repository.
 
 Defaults (do not ask unless the user mentions them):
 
-- **Agent:** `pi` (`--argv '["pi"]'`). Override if the user specifies another
-  agent (e.g., `claude`, `codex`, `opencode`).
-- **Focus:** `--focus false` (keep the user in their current Herdr space unless
-  they ask to switch to the new one).
+- **Multiplexer:** Auto-detected from the current environment:
+  - **Rex** if `REX_BLOCK` (or `REX_BIN_DIR`) is set.
+  - **Herdr app** if `HC_TERMINAL_SOCKET` or `HERDR_ENV=1` is set.
+  - Override if the user explicitly asks for `rex` or `herdr-app`. If neither is
+    detected (or both are set and ambiguous), ask the user which multiplexer to
+    use.
+- **Agent:** `pi`. Override if the user specifies another agent (e.g., `claude`,
+  `codex`, `opencode`, `agy`).
+- **Focus:** Keep the user in their current window/space (`--focus=false` in
+  Rex, `--focus false` in Herdr) unless they ask to switch to the new one.
 - **Base ref:** current default branch / `HEAD` of the target repository.
 
-## Naming the Worktree and Space
+## Naming the Worktree and Window/Space
 
 Pick a short, lowercase, URL-safe name:
 
@@ -52,9 +59,9 @@ Pick a short, lowercase, URL-safe name:
 | Beads | Beads issue ID | `bd-a1b2` |
 | Ad-hoc description | Short kebab-case slug (2–4 words) | `fix-login-timeout` |
 
-Use the same name for the branch, worktree folder, and Herdr space name. If the
-branch contains `/`, replace `/` with `-` in the worktree folder name (matching
-Herdr's convention).
+Use the same name for the branch, worktree folder, and Rex window / Herdr space
+name. If the branch contains `/`, replace `/` with `-` in the worktree folder
+name (matching Herdr's convention).
 
 ## Dispatch Workflow
 
@@ -93,27 +100,53 @@ Herdr's convention).
    loading fails, report the blocker instead of launching without it.
    If the worktree has no `.envrc`, use the normal agent argv.
 
-4. **Launch the agent in Herdr**
-   Use the argv selected above, preserving the requested agent and its arguments.
-   When wrapping an agent, pass its initial prompt using its native interactive
-   prompt argument (for Antigravity, `agy -i "<task>"`) inside `--argv`, and omit
-   `--task`; do not assume Herdr recognizes the agent behind `direnv exec`.
-   The unwrapped default launch is:
+4. **Launch the agent in the detected multiplexer**
+   Preserve the requested agent and its arguments, wrapping with
+   `direnv exec "<worktree_path>"` when a trusted `.envrc` is present.
 
-   ```sh
-   herdr-app do space.new \
-     --name "<name>" \
-     --folder "<worktree_path>" \
-     --argv '["pi"]' \
-     --task "<issue URL or work description>" \
-     --focus false
-   ```
+   - **Rex** (`REX_BLOCK` / `REX_BIN_DIR`):
+     Open a new window (tab) in the current session with `rex window new`.
+     Pass the initial prompt using the agent's native interactive prompt
+     argument (e.g., `pi "<task>"` or `agy -i "<task>"`):
+
+     ```sh
+     rex window new "<name>" \
+       --cwd "<worktree_path>" \
+       --focus=false \
+       --json \
+       -- pi "<issue URL or work description>"
+     ```
+
+     With `direnv`:
+
+     ```sh
+     rex window new "<name>" \
+       --cwd "<worktree_path>" \
+       --focus=false \
+       --json \
+       -- direnv exec "<worktree_path>" pi "<issue URL or work description>"
+     ```
+
+   - **Herdr app** (`HC_TERMINAL_SOCKET` / `HERDR_ENV=1`):
+     When wrapping an agent with `direnv exec`, pass its initial prompt using
+     its native interactive prompt argument (for Antigravity, `agy -i "<task>"`)
+     inside `--argv`, and omit `--task`; do not assume Herdr recognizes the
+     agent behind `direnv exec`. The unwrapped default launch is:
+
+     ```sh
+     herdr-app do space.new \
+       --name "<name>" \
+       --folder "<worktree_path>" \
+       --argv '["pi"]' \
+       --task "<issue URL or work description>" \
+       --focus false
+     ```
 
 5. **Verify and report back**
-   Check the JSON output from `herdr-app do space.new` (it returns the created
-   `space`, `pane`, and `terminal` IDs, or exits 1 with an `error`). Report
-   back concisely with:
-   - Space name and ID
+   Check the JSON output from `rex window new` (returns window/block IDs) or
+   `herdr-app do space.new` (returns `space`, `pane`, and `terminal` IDs, or
+   exits 1 with an `error`). Report back concisely with:
+   - Multiplexer and window/space name + ID
    - Worktree path and branch
    - Agent started and task dispatched
 
@@ -138,23 +171,35 @@ git -C "$REPO_ROOT" worktree add -b "$NAME" "$WT_PATH"
 
 # Review .envrc and its sourced scripts before approving this worktree.
 TASK="Work on https://github.com/acme/api/issues/42 - fix rate limiter."
+USE_DIRENV=0
 if test -f "$WT_PATH/.envrc"; then
   direnv allow "$WT_PATH" || exit 1
   direnv exec "$WT_PATH" true || exit 1
-  ARGV="$(jq -cn --arg path "$WT_PATH" --arg task "$TASK" \
-    '["direnv", "exec", $path, "pi", $task]')"
-  TASK_ARGS=()
-else
-  ARGV='["pi"]'
-  TASK_ARGS=(--task "$TASK")
+  USE_DIRENV=1
 fi
 
-herdr-app do space.new \
-  --name "$NAME" \
-  --folder "$WT_PATH" \
-  --argv "$ARGV" \
-  "${TASK_ARGS[@]}" \
-  --focus false
+if [ -n "${REX_BLOCK:-}" ] || [ -n "${REX_BIN_DIR:-}" ]; then
+  if [ "$USE_DIRENV" -eq 1 ]; then
+    rex window new "$NAME" --cwd "$WT_PATH" --focus=false --json \
+      -- direnv exec "$WT_PATH" pi "$TASK"
+  else
+    rex window new "$NAME" --cwd "$WT_PATH" --focus=false --json \
+      -- pi "$TASK"
+  fi
+elif [ -n "${HC_TERMINAL_SOCKET:-}" ] || [ "${HERDR_ENV:-}" = "1" ]; then
+  if [ "$USE_DIRENV" -eq 1 ]; then
+    ARGV="$(jq -cn --arg path "$WT_PATH" --arg task "$TASK" \
+      '["direnv", "exec", $path, "pi", $task]')"
+    herdr-app do space.new --name "$NAME" --folder "$WT_PATH" \
+      --argv "$ARGV" --focus false
+  else
+    herdr-app do space.new --name "$NAME" --folder "$WT_PATH" \
+      --argv '["pi"]' --task "$TASK" --focus false
+  fi
+else
+  echo "Unknown multiplexer; specify rex or herdr-app." >&2
+  exit 1
+fi
 ```
 
 ## Common Mistakes
@@ -162,8 +207,9 @@ herdr-app do space.new \
 - **Launching an agent in the main checkout instead of a new worktree:** Always
   create an isolated worktree so parallel agents do not collide on working tree
   state.
-- **Stealing focus:** Omitting `--focus false` yanks the user out of their
-  current space. Only omit it when the user asks to jump to the new space.
+- **Stealing focus:** Omitting `--focus=false` (Rex) or `--focus false` (Herdr)
+  yanks the user out of their current window/space. Only omit it when the user
+  asks to jump to the new one.
 - **Guessing missing details:** If the user says "spin up an agent for the auth
   bug" without specifying which repo or enough context, ask first.
 - **Using the wrong agent:** Default to `pi` unless the user explicitly asks
