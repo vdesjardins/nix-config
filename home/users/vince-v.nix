@@ -11,6 +11,13 @@
       codex.enable = true;
       claude-code.enable = true;
     };
+    shell.tools.rex = {
+      enable = true;
+      server.tailscale = {
+        enable = true;
+        hostname = "rex-v";
+      };
+    };
     desktop = {
       messaging.vesktop.enable = true;
       tools.thunar.enable = true;
