@@ -225,6 +225,12 @@ in {
       description = "Enable graphify - Claude Code skill to turn code/docs into queryable knowledge graph";
     };
 
+    beads.enable = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Enable Beads - Dolt-backed graph issue tracker for AI coding agents";
+    };
+
     parallel = {
       enable = mkOption {
         type = types.bool;
@@ -541,6 +547,7 @@ in {
           sandbox-runtime.enable = cfg.sandbox-runtime.enable;
           openshell.enable = cfg.openshell.enable;
           graphify.enable = cfg.graphify.enable;
+          beads.enable = cfg.beads.enable;
           officecli = {
             enable = cfg.officecli.enable;
             skills.enable = cfg.skills.officecli.enable;
