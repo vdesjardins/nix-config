@@ -13,6 +13,11 @@ Migrated preferences:
 - Ctrl-H/J/K/L pane navigation while a terminal is focused, as in the TUI.
 - Ctrl-Space D closes the window, leaving core terminals running.
 - Ctrl-Space Shift-S opens the command palette as the closest equivalent to Go To.
+- Pane focus-follows-mouse (`hoverFocus.enable`, enabled by default) via a custom
+  `hoverfocus` mod and `main-hover` layout (selected by merging `layout` into
+  `shared.json`). Because `herdr-app` 0.1.20 has no built-in hover-focus setting,
+  this uses the pane's hover-revealed header slot and replaces the default pane
+  header bar.
 
 The desktop app already starts new terminals in the focused terminal's folder.
 Configuration reloads on save, so no reload binding is needed.

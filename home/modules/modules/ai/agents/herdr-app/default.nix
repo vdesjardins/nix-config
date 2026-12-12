@@ -10,6 +10,15 @@
   jsonFormat = pkgs.formats.json {};
   settingsFile = jsonFormat.generate "herdr-app-settings.json" cfg.settings;
   keysFile = jsonFormat.generate "herdr-app-keys.json" cfg.keybindings;
+  sharedFile = jsonFormat.generate "herdr-app-shared.json" {layout = "main-hover";};
+  managedJsonPairs =
+    [
+      "settings.json:${settingsFile}"
+      "keys.json:${keysFile}"
+    ]
+    ++ lib.optionals cfg.hoverFocus.enable [
+      "shared.json:${sharedFile}"
+    ];
 
   mkSkill = {
     name,
@@ -104,6 +113,12 @@ in {
       description = "Install the built-in herdr-core and herdr-app skills generated from `--skill` for enabled coding agents";
     };
 
+    hoverFocus.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Enable pane focus-follows-mouse via a custom hoverfocus mod and main-hover layout";
+    };
+
     settings = lib.mkOption {
       inherit (jsonFormat) type;
       default = {theme = "tokyo-night";};
@@ -157,7 +172,7 @@ in {
       activation.herdrAppSettings = lib.hm.dag.entryAfter ["writeBoundary"] ''
         _dir="${config.xdg.configHome}/herdr-app"
         mkdir -p "$_dir"
-        for _pair in 'settings.json:${settingsFile}' 'keys.json:${keysFile}'; do
+        for _pair in ${lib.escapeShellArgs managedJsonPairs}; do
           _name="''${_pair%%:*}"
           _source="''${_pair#*:}"
           if [ -f "$_dir/$_name" ]; then
@@ -176,6 +191,11 @@ in {
     xdg.configFile =
       {
         "herdr-app/themes/tokyo-night.json".source = ./tokyo-night.json;
+      }
+      // lib.optionalAttrs cfg.hoverFocus.enable {
+        "herdr-app/mods/hoverfocus/mod.json".source = ./mods/hoverfocus/mod.json;
+        "herdr-app/mods/hoverfocus/main.js".source = ./mods/hoverfocus/main.js;
+        "herdr-app/layouts/main-hover.json".source = ./layouts/main-hover.json;
       }
       // lib.optionalAttrs (cfg.installSkill && agents.opencode.enable) (
         lib.mapAttrs' (name: source: lib.nameValuePair "opencode/skills/${name}" {inherit source;}) skills
