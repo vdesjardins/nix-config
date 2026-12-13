@@ -1,14 +1,36 @@
-{stdenv}:
-stdenv.mkDerivation {
-  pname = "skill-land-it";
-  version = "0.1.0";
+{
+  stdenv,
+  git,
+  python3,
+}: let
+  inherit (python3.pkgs) pytest;
+in
+  stdenv.mkDerivation {
+    pname = "skill-land-it";
+    version = "0.2.0";
 
-  src = ./.;
+    src = ./.;
 
-  dontBuild = true;
+    nativeBuildInputs = [python3];
+    nativeCheckInputs = [git python3 pytest];
 
-  installPhase = ''
-    mkdir -p $out/skills/land-it
-    cp SKILL.md $out/skills/land-it/
-  '';
-}
+    dontConfigure = true;
+    dontBuild = true;
+    doCheck = true;
+
+    checkPhase = ''
+      runHook preCheck
+      pytest tests/ -v --tb=short
+      runHook postCheck
+    '';
+
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out/skills/land-it
+      cp SKILL.md $out/skills/land-it/
+      cp -r references scripts $out/skills/land-it/
+      chmod +x $out/skills/land-it/scripts/*.py
+      patchShebangs $out/skills/land-it/scripts/
+      runHook postInstall
+    '';
+  }

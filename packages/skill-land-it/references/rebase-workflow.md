@@ -1,0 +1,75 @@
+# Rebase & Safe-Push Reference
+
+Detailed handling for edge cases encountered in Step 3 and Step 4 of `land-it`.
+
+## Preflight Status Codes
+
+`python3 scripts/land_rebase.py preflight --remote <remote> --base <base>`
+returns structured JSON with `ok` (`true`/`false`) and `status`:
+
+| Status | Meaning | Action |
+| ------ | ------- | ------ |
+| `up_to_date` | `HEAD` already contains `<remote>/<base>` | Skip rebase; use normal push if ahead of upstream |
+| `rebase_needed` | `<remote>/<base>` has commits not in `HEAD` | Run `rebase` subcommand |
+| `dirty_worktree` | Staged, unstaged, or untracked files exist | Stop; ask user or commit cleanly. Never auto-stash or discard edits |
+| `ongoing_operation` | Unfinished rebase, merge, cherry-pick, revert, or bisect | Stop; resolve or abort the existing operation first |
+| `detached_head` | `HEAD` is detached | Stop; check out a named task branch |
+| `protected_branch` | Current branch is `<base>` or a shared/default branch | Stop; switch to a task branch |
+| `missing_remote` | `<remote>` is not configured | Stop; verify remote name with `git remote -v` |
+| `missing_target_base` | `<base>` could not be fetched from `<remote>` | Stop; verify base branch name from PR metadata or user |
+| `upstream_diverged` | Remote task branch has commits missing locally | Stop; inspect `git log HEAD..<upstream>` to avoid overwriting collaborator work |
+| `jj_repository` | `.jj` directory detected | Use the Jujutsu workflow below instead of Git rebase |
+
+## Conflict Recovery
+
+When `rebase` returns `status: "rebase_conflict"`, Git is left in the paused
+rebase state so no work is lost:
+
+1. Inspect conflicted files (`git status`).
+2. Resolve each conflict carefully—never blindly run `git checkout --ours` or
+   `--theirs` to discard changes.
+3. Stage resolved files (`git add <file>`).
+4. Resume with `git rebase --continue`.
+5. To cancel and restore the pre-rebase branch state, run `git rebase --abort`.
+6. After completing the rebase, inspect the rewritten diff and rerun affected
+   validation before pushing.
+
+## Target Branch Advancing Again
+
+After a successful rebase, `land_rebase.py rebase` fetches `<remote>/<base>`
+once more to check if the target moved while rebasing:
+
+- If `status == "target_advanced"`, do **not** enter an unbounded retry loop.
+- Report the new target OID to the user or perform at most one explicit
+  re-rebase when the branch is still clean and authorized.
+
+## Safe Push & Lease Rejection
+
+- Capture `expected_remote_oid` from `preflight` (before rebasing).
+
+- When history was rewritten on an already-pushed branch, push with:
+
+  ```bash
+  git push \
+    --force-with-lease=<branch>:<expected_remote_oid> \
+    --force-if-includes <remote> HEAD:<branch>
+  ```
+
+- If the remote rejects the push (`stale info`), the remote branch moved since
+  preflight. Stop, fetch the remote branch, inspect the unexpected commits, and
+  coordinate before retrying.
+
+## Jujutsu (`jj`) Workflow
+
+When `preflight` reports `jj_repository`:
+
+1. Fetch latest remote state: `jj git fetch --remote <remote>`
+2. Check status for conflicts or unexpected remote divergence: `jj status` and
+   `jj log -r '::@ | <base>@<remote>'`
+3. Rebase the task stack onto the latest target:
+   `jj rebase -s 'roots(<base>@<remote>..@)' -d '<base>@<remote>'`
+4. If conflicts appear, resolve them in the working copy and verify `jj status`
+   shows no conflicts.
+5. Inspect the rewritten diff (`jj diff -r '<base>@<remote>..@'`) and rerun
+   affected validation.
+6. When authorized to publish, push with `jj git push --bookmark <branch>`.
