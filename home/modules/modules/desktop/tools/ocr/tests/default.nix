@@ -18,7 +18,14 @@
     builtins.any (pkg: (pkg.pname or pkg.name or "") == "ocr-region") cfg.home.packages;
 
   hyprlandHasOcrBind = cfg:
-    builtins.any (b: lib.hasInfix "$mod CTRL, PRINT" b && lib.hasInfix "ocr-region" b)
+    builtins.any (
+      b:
+        builtins.isAttrs b
+        && b ? _args
+        && builtins.length b._args >= 2
+        && builtins.elemAt b._args 0 == "SUPER + CTRL + PRINT"
+        && lib.hasInfix "ocr-region" (builtins.elemAt b._args 1).expr
+    )
     cfg.wayland.windowManager.hyprland.settings.bind;
 
   niriHasOcrBind = cfg:
