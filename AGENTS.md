@@ -66,6 +66,7 @@ a package, module, or MCP server:
   found in `nixpkgs` or existing flake inputs.
 - [Home Manager modules](docs/HM_MODULE_BOOTSTRAP.md)
 - [MCP integration](docs/MCP_BOOTSTRAP_GUIDE.md)
+- [SkillSpector patching](docs/SKILLSPECTOR_PATCHING.md)
 
 ## Commit Policy
 
