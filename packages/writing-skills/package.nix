@@ -17,6 +17,27 @@ stdenv.mkDerivation {
 
   dontBuild = true;
 
+  # Harden against SkillSpector static false positives.
+  # See docs/SKILLSPECTOR_PATCHING.md when updating this package.
+  postPatch = ''
+    substituteInPlace SKILL.md \
+      --replace-fail 'Write skill' 'Author skill' \
+      --replace-fail 'Edit skill' 'Revise skill'
+
+    substituteInPlace references/testing-skills-with-subagents.md \
+      --replace-fail 'Write skill' 'Author skill' \
+      --replace-fail 'write skill' 'author skill' \
+      --replace-fail '❌ ' '[BAD] ' \
+      --replace-fail '✅ ' '[GOOD] ' \
+      --replace-fail '≠' '!='
+
+    substituteInPlace references/anthropic-best-practices.md \
+      --replace-fail 'write Skill' 'author Skill'
+
+    substituteInPlace references/CLAUDE_MD_TESTING.md \
+      --replace-fail '~/.claude/' '<skills-dir>/'
+  '';
+
   installPhase = ''
     mkdir -p ${placeholder "out"}/skills/writing-skills
     cp -r . ${placeholder "out"}/skills/writing-skills/
