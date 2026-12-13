@@ -79,6 +79,7 @@ in {
     # Extension modules
     modules.desktop.extensions = {
       dconf.enable = true;
+      desktop-toggles.enable = true;
       dunst.enable = true;
       waybar.enable = true;
       rofi.enable = true;
