@@ -12,6 +12,107 @@
   doltDataDir = "/var/lib/dolt-beads";
   backupDir = "/var/backups/dolt-beads";
   backupEnvFile = "${backupDir}/env";
+  resticCacheDir = "/var/lib/dagu/cache/restic/dolt-beads";
+
+  backupDag = pkgs.writeText "dolt-beads-backup.yaml" ''
+    description: "Backup Dolt Beads databases to local snapshots and Backblaze B2 via Restic"
+    shell: ${pkgs.bash}/bin/bash
+    schedule: "0 3 * * *"
+    max_active_runs: 1
+    dotenv:
+      - /var/lib/dagu/env
+      - ${backupEnvFile}
+    env:
+      - RESTIC_CACHE_DIR: "${resticCacheDir}"
+
+    steps:
+      - name: snapshot_databases
+        run: |
+          set -euo pipefail
+          TS_IP="$(${pkgs.tailscale}/bin/tailscale ip -4 | ${pkgs.coreutils}/bin/head -n1)"
+          SNAPSHOT_ROOT="${backupDir}/snapshots"
+          DOLT_ARGS=(--host "$TS_IP" --port ${toString doltPort} --user root --password "" --no-tls)
+
+          RAW_DBS="$(${pkgs.dolt}/bin/dolt "''${DOLT_ARGS[@]}" sql -r csv -q "SHOW DATABASES;")"
+          DBS="$(printf '%s\n' "$RAW_DBS" | ${pkgs.coreutils}/bin/tail -n +2 | ${pkgs.gnugrep}/bin/grep -Ev '^(information_schema|mysql|performance_schema|sys|dolt_cluster)$' || true)"
+
+          if [ -z "$DBS" ]; then
+            echo "No user Dolt databases found to back up."
+            exit 0
+          fi
+
+          for db in $DBS; do
+            echo "Syncing Dolt backup for database: $db"
+            ${pkgs.dolt}/bin/dolt "''${DOLT_ARGS[@]}" sql -q "USE \`''${db}\`; CALL dolt_backup('sync-url', 'file://''${SNAPSHOT_ROOT}/''${db}');"
+          done
+
+          /run/wrappers/bin/sudo -n -u dolt-beads ${pkgs.coreutils}/bin/chmod -R g+rX "$SNAPSHOT_ROOT"
+
+      - name: restic_backup_b2
+        depends:
+          - snapshot_databases
+        run: |
+          set -euo pipefail
+          if [ -z "''${AWS_ACCESS_KEY_ID:-}" ] || [ -z "''${AWS_SECRET_ACCESS_KEY:-}" ] || [ -z "''${RESTIC_PASSWORD:-}" ]; then
+            echo "Missing Backblaze B2 / restic credentials in ${backupEnvFile}" >&2
+            exit 1
+          fi
+
+          mkdir -p "$RESTIC_CACHE_DIR"
+          if ! ${pkgs.restic}/bin/restic cat config >/dev/null 2>&1; then
+            ${pkgs.restic}/bin/restic init
+          fi
+
+          ${pkgs.restic}/bin/restic backup ${backupDir}/snapshots --tag dolt-beads
+          ${pkgs.restic}/bin/restic forget \
+            --tag dolt-beads \
+            --keep-daily 7 \
+            --keep-weekly 4 \
+            --keep-monthly 3 \
+            --prune
+
+      - name: dolt_gc
+        depends:
+          - restic_backup_b2
+        run: |
+          set -euo pipefail
+          # Run Dolt GC on Sundays to keep disk and RAM compact.
+          if [ "$(${pkgs.coreutils}/bin/date +%u)" -ne 7 ]; then
+            echo "Skipping weekly Dolt GC (today is not Sunday)."
+            exit 0
+          fi
+
+          TS_IP="$(${pkgs.tailscale}/bin/tailscale ip -4 | ${pkgs.coreutils}/bin/head -n1)"
+          DOLT_ARGS=(--host "$TS_IP" --port ${toString doltPort} --user root --password "" --no-tls)
+          RAW_DBS="$(${pkgs.dolt}/bin/dolt "''${DOLT_ARGS[@]}" sql -r csv -q "SHOW DATABASES;")"
+          DBS="$(printf '%s\n' "$RAW_DBS" | ${pkgs.coreutils}/bin/tail -n +2 | ${pkgs.gnugrep}/bin/grep -Ev '^(information_schema|mysql|performance_schema|sys|dolt_cluster)$' || true)"
+
+          for db in $DBS; do
+            echo "Running dolt_gc() on database: $db"
+            ${pkgs.dolt}/bin/dolt "''${DOLT_ARGS[@]}" sql -q "USE \`''${db}\`; CALL dolt_gc();"
+          done
+
+    handler_on:
+      init:
+        run: |
+          if [ -n "''${HEALTHCHECKS_URL:-}" ]; then
+            ${pkgs.curl}/bin/curl -fsS -m 10 --retry 3 "''${HEALTHCHECKS_URL%/}/start" >/dev/null || true
+          fi
+      success:
+        run: |
+          if [ -n "''${HEALTHCHECKS_URL:-}" ]; then
+            ${pkgs.curl}/bin/curl -fsS -m 10 --retry 3 "''${HEALTHCHECKS_URL%/}" >/dev/null || true
+          fi
+      failure:
+        run: |
+          if [ -n "''${HEALTHCHECKS_URL:-}" ]; then
+            ${pkgs.curl}/bin/curl -fsS -m 10 --retry 3 "''${HEALTHCHECKS_URL%/}/fail" >/dev/null || true
+          fi
+          if [ -n "''${DISCORD_WEBHOOK:-}" ]; then
+            PAYLOAD=$(${pkgs.nushell}/bin/nu -c '{content: "**Dolt Beads Backup Failed on `falcon`**\n- **Dagu:** https://dagu.kube-stack.org"} | to json --raw')
+            ${pkgs.curl}/bin/curl -sfS -X POST -H 'Content-Type: application/json' -d "$PAYLOAD" "$DISCORD_WEBHOOK"
+          fi
+  '';
 
   startScript = pkgs.writeShellScript "dolt-beads-start" ''
     set -euo pipefail
@@ -46,6 +147,19 @@ in {
         home = doltDataDir;
       };
       users.groups.dolt-beads = {};
+
+      security.sudo.extraRules = [
+        {
+          users = ["admin"];
+          runAs = "dolt-beads";
+          commands = [
+            {
+              command = "${pkgs.coreutils}/bin/chmod -R g+rX ${backupDir}/snapshots";
+              options = ["NOPASSWD"];
+            }
+          ];
+        }
+      ];
 
       systemd.tmpfiles.rules = [
         "d ${backupDir} 0750 dolt-beads users -"
@@ -121,7 +235,7 @@ in {
       services.dagu = lib.mkIf config.services.dagu.enable {
         dags =
           {
-            dolt-beads-backup = ./backup.yaml;
+            dolt-beads-backup = backupDag;
           }
           // mkResticRestoreDags {
             inherit pkgs;
@@ -143,6 +257,9 @@ in {
               ''fi''
               ''VERIFY_TMP="$VALIDATE_DIR/dolt-verify"''
               ''mkdir -p "$VERIFY_TMP"''
+              ''export HOME="$VERIFY_TMP"''
+              ''${pkgs.dolt}/bin/dolt config --global --add user.name "Dagu Restore Validation"''
+              ''${pkgs.dolt}/bin/dolt config --global --add user.email "dagu@falcon.local"''
               ''for db_dir in "''${db_dirs[@]}"; do''
               ''db_name="$(basename "$db_dir")"''
               ''echo "Restoring and querying Dolt database: $db_name"''
