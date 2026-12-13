@@ -466,87 +466,101 @@ in {
               _props.hotkey-overlay-title = "OCR Region";
               spawn = [(getExe config.modules.desktop.tools.ocr.package)];
             };
+          }
+          // lib.optionalAttrs config.modules.desktop.tools.satty.enable {
+            "Mod+Shift+Print" = {
+              _props.hotkey-overlay-title = "Annotate Screenshot";
+              spawn = [(getExe config.modules.desktop.tools.satty.package)];
+            };
           };
       };
 
-      extraConfig = ''
-        output "DP-2" {
-            mode "3840x2160"
-            position x=0 y=0
-            scale 1
-            transform "90"
-        }
+      extraConfig =
+        ''
+          output "DP-2" {
+              mode "3840x2160"
+              position x=0 y=0
+              scale 1
+              transform "90"
+          }
 
-        output "DP-3" {
-            mode "3840x2160"
-            position x=2160 y=529
-            scale 1
-        }
+          output "DP-3" {
+              mode "3840x2160"
+              position x=2160 y=529
+              scale 1
+          }
 
-        workspace "1" { open-on-output "DP-3"; }
-        workspace "2" { open-on-output "DP-3"; }
-        workspace "3" { open-on-output "DP-3"; }
-        workspace "4" { open-on-output "DP-3"; }
-        workspace "5" { open-on-output "DP-3"; }
-        workspace "6" { open-on-output "DP-3"; }
-        workspace "7" { open-on-output "DP-2"; }
-        workspace "8" { open-on-output "DP-2"; }
-        workspace "9" { open-on-output "DP-2"; }
-        workspace "10" { open-on-output "DP-2"; }
-        workspace "scratchpad"
+          workspace "1" { open-on-output "DP-3"; }
+          workspace "2" { open-on-output "DP-3"; }
+          workspace "3" { open-on-output "DP-3"; }
+          workspace "4" { open-on-output "DP-3"; }
+          workspace "5" { open-on-output "DP-3"; }
+          workspace "6" { open-on-output "DP-3"; }
+          workspace "7" { open-on-output "DP-2"; }
+          workspace "8" { open-on-output "DP-2"; }
+          workspace "9" { open-on-output "DP-2"; }
+          workspace "10" { open-on-output "DP-2"; }
+          workspace "scratchpad"
 
-        spawn-at-startup "${getExe pkgs.wl-clip-persist}" "--clipboard" "regular"
-        spawn-at-startup "${getExe pkgs.clipse}" "-listen"
-        spawn-sh-at-startup "${getExe pkgs.awww} img $(${pkgs.findutils}/bin/find -L ${cfg.wallpapersPath} -maxdepth 1 -type f | ${pkgs.coreutils}/bin/shuf -n 1)"
+          spawn-at-startup "${getExe pkgs.wl-clip-persist}" "--clipboard" "regular"
+          spawn-at-startup "${getExe pkgs.clipse}" "-listen"
+          spawn-sh-at-startup "${getExe pkgs.awww} img $(${pkgs.findutils}/bin/find -L ${cfg.wallpapersPath} -maxdepth 1 -type f | ${pkgs.coreutils}/bin/shuf -n 1)"
 
-        window-rule {
-            match app-id="^org\\.twosheds\\.iwgtk$"
-            open-floating true
-        }
+          window-rule {
+              match app-id="^org\\.twosheds\\.iwgtk$"
+              open-floating true
+          }
 
-        window-rule {
-            match app-id="^([Bb]lueman-manager|[Bb]lueman-adapters|org\\.blueman\\.(Manager|Adapters))$"
-            open-floating true
-            default-column-width { fixed 800; }
-            default-window-height { fixed 600; }
-        }
+          window-rule {
+              match app-id="^([Bb]lueman-manager|[Bb]lueman-adapters|org\\.blueman\\.(Manager|Adapters))$"
+              open-floating true
+              default-column-width { fixed 800; }
+              default-window-height { fixed 600; }
+          }
 
-        window-rule {
-            match app-id="^com\\.saivert\\.pwvucontrol$"
-            open-floating true
-            default-column-width { fixed 800; }
-            default-window-height { fixed 600; }
-        }
+          window-rule {
+              match app-id="^com\\.saivert\\.pwvucontrol$"
+              open-floating true
+              default-column-width { fixed 800; }
+              default-window-height { fixed 600; }
+          }
 
-        window-rule {
-            match app-id="^org\\.my\\.yazi$"
-            open-floating true
-            default-column-width { proportion 0.7; }
-            default-window-height { proportion 0.7; }
-        }
+          window-rule {
+              match app-id="^org\\.my\\.yazi$"
+              open-floating true
+              default-column-width { proportion 0.7; }
+              default-window-height { proportion 0.7; }
+          }
 
-        window-rule {
-            match app-id="^org\\.my\\.quake$"
-            open-floating true
-            default-column-width { proportion 0.8; }
-            default-window-height { proportion 0.45; }
-            default-floating-position x=0 y=20 relative-to="top"
-        }
+          window-rule {
+              match app-id="^org\\.my\\.quake$"
+              open-floating true
+              default-column-width { proportion 0.8; }
+              default-window-height { proportion 0.45; }
+              default-floating-position x=0 y=20 relative-to="top"
+          }
 
-        window-rule {
-            match app-id="^org\\.my\\.btop$"
-            open-floating true
-            default-column-width { proportion 0.9; }
-            default-window-height { proportion 0.9; }
-        }
+          window-rule {
+              match app-id="^org\\.my\\.btop$"
+              open-floating true
+              default-column-width { proportion 0.9; }
+              default-window-height { proportion 0.9; }
+          }
 
-        window-rule {
-            match app-id="^[Tt]hunar$"
-            open-floating true
-            default-column-width { proportion 0.9; }
-            default-window-height { proportion 0.9; }
-        }
-      '';
+          window-rule {
+              match app-id="^[Tt]hunar$"
+              open-floating true
+              default-column-width { proportion 0.9; }
+              default-window-height { proportion 0.9; }
+          }
+        ''
+        + lib.optionalString config.modules.desktop.tools.satty.enable ''
+
+          window-rule {
+              match app-id="^com\\.gabm\\.satty$"
+              open-floating true
+          }
+        '';
     };
   };
 }

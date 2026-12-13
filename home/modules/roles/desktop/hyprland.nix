@@ -23,6 +23,7 @@ in {
       tools = {
         fcitx5.enable = true;
         ocr.enable = lib.mkDefault true;
+        satty.enable = lib.mkDefault true;
       };
     };
   };

@@ -370,6 +370,10 @@ in {
           ++ lib.optionals config.modules.desktop.tools.ocr.enable [
             # Region OCR
             "$mod CTRL, PRINT, exec, ${getExe config.modules.desktop.tools.ocr.package}"
+          ]
+          ++ lib.optionals config.modules.desktop.tools.satty.enable [
+            # Annotated & redacted region screenshot (satty)
+            "$mod SHIFT, PRINT, exec, ${getExe config.modules.desktop.tools.satty.package}"
           ];
 
         bindm = [
@@ -408,17 +412,22 @@ in {
           "10, monitor:DP-2, default:true, persistent:true"
         ];
 
-        windowrule = [
-          "match:class ^(org.twosheds.iwgtk|[Bb]lueman-manager|[Bb]lueman-adapters|org.blueman.Manager|org.blueman.Adapters)$, float on"
-          "match:class ^([Bb]lueman-manager|[Bb]lueman-adapters|org.blueman.Manager|org.blueman.Adapters)$, size 800 600"
-          "match:tag password-manager, float on, size monitor_w*0.5 monitor_h*0.5"
-          "match:class ^(org.my.yazi)$, float on"
-          "match:class ^(org.my.yazi)$, size monitor_w*0.7 monitor_h*0.7"
-          "match:class ^(org.my.quake)$, float on"
-          "match:class ^(org.my.quake)$, size monitor_w*0.8 monitor_h*0.45"
-          "match:class ^(org.my.quake)$, move (monitor_w-window_w)/2 20"
-          "match:class ^(org.my.quake)$, workspace special:quake"
-        ];
+        windowrule =
+          [
+            "match:class ^(org.twosheds.iwgtk|[Bb]lueman-manager|[Bb]lueman-adapters|org.blueman.Manager|org.blueman.Adapters)$, float on"
+            "match:class ^([Bb]lueman-manager|[Bb]lueman-adapters|org.blueman.Manager|org.blueman.Adapters)$, size 800 600"
+            "match:tag password-manager, float on, size monitor_w*0.5 monitor_h*0.5"
+            "match:class ^(org.my.yazi)$, float on"
+            "match:class ^(org.my.yazi)$, size monitor_w*0.7 monitor_h*0.7"
+            "match:class ^(org.my.quake)$, float on"
+            "match:class ^(org.my.quake)$, size monitor_w*0.8 monitor_h*0.45"
+            "match:class ^(org.my.quake)$, move (monitor_w-window_w)/2 20"
+            "match:class ^(org.my.quake)$, workspace special:quake"
+          ]
+          ++ lib.optionals config.modules.desktop.tools.satty.enable [
+            "match:class ^(com\\.gabm\\.satty)$, float on"
+            "match:class ^(com\\.gabm\\.satty)$, center on"
+          ];
 
         general = {
           gaps_in = 5;
