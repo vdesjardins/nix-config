@@ -5,13 +5,13 @@
 }:
 stdenv.mkDerivation {
   pname = "pi-files-widget";
-  version = "usage-extension/v0.10.2-unstable-2026-11-27";
+  version = "usage-extension/v0.10.2-unstable-2026-12-09";
 
   src = fetchFromGitHub {
     owner = "tmustier";
     repo = "pi-extensions";
-    rev = "befb7e9b081aa9a2e4a0dc1f0bdcfdb423ba5006";
-    hash = "sha256-z29KlMxCKtF27OcpH8pdThMor7nktOVc+Qh1bFh/IwQ=";
+    rev = "161966cbed5aaa9bef51acee3630c86b2b4f9528";
+    hash = "sha256-dZlK0imO/BdVG0t4Qvbixnz1FfszuM98qghWj/SXgHc=";
   };
 
   sourceRoot = "source/files-widget";

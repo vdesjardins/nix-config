@@ -5,13 +5,13 @@
 }:
 stdenv.mkDerivation {
   pname = "pi-telegram";
-  version = "0.63.0-unstable-2026-12-08";
+  version = "0.64.0-unstable-2026-12-12";
 
   src = fetchFromGitHub {
     owner = "llblab";
     repo = "pi-telegram";
-    rev = "70edebb38c51269395dc2b16969f7d57d51fb676";
-    hash = "sha256-XfTTraBfDxyVtkyMGND9LSjnSmBbfhfuEbPVjiNHuZs=";
+    rev = "2558d6b8efb8ef8fbdbf26cddbbf83f4e7ddf955";
+    hash = "sha256-6oflgRcrCA9oOCzaBU6HkK88nkn+SLTYPAkOuuqCXDI=";
   };
 
   dontBuild = true;
