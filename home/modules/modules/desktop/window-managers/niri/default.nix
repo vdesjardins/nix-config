@@ -15,6 +15,44 @@
   browser = "firefox";
   passwordManager = "bitwarden-desktop";
   lockScreen = "${config.home.profileDirectory}/bin/lock-screen";
+
+  niri-quake-terminal = pkgs.writeShellScript "niri-quake-terminal" ''
+    niri_bin="${getExe pkgs.niri}"
+    jq_bin="${getExe pkgs.jq}"
+
+    win_json=$("$niri_bin" msg -j windows | "$jq_bin" -c 'first(.[] | select(.app_id == "org.my.quake")) // empty')
+
+    if [[ -z "$win_json" ]]; then
+      exec ${terminal} --class=org.my.quake
+    fi
+
+    win_id=$(printf '%s' "$win_json" | "$jq_bin" -r '.id')
+    win_ws_id=$(printf '%s' "$win_json" | "$jq_bin" -r '.workspace_id')
+
+    focused_ws=$("$niri_bin" msg -j workspaces | "$jq_bin" -c 'first(.[] | select(.is_focused == true)) // empty')
+    focused_ws_id=$(printf '%s' "$focused_ws" | "$jq_bin" -r '.id')
+    focused_ws_idx=$(printf '%s' "$focused_ws" | "$jq_bin" -r '.idx')
+
+    if [[ "$win_ws_id" == "$focused_ws_id" ]]; then
+      "$niri_bin" msg action move-window-to-workspace --window-id "$win_id" --focus false scratchpad
+    else
+      "$niri_bin" msg action move-window-to-workspace --window-id "$win_id" --focus false "$focused_ws_idx"
+      "$niri_bin" msg action focus-window --id "$win_id"
+    fi
+  '';
+
+  niri-toggle-scratchpad = pkgs.writeShellScript "niri-toggle-scratchpad" ''
+    niri_bin="${getExe pkgs.niri}"
+    jq_bin="${getExe pkgs.jq}"
+
+    focused_ws_name=$("$niri_bin" msg -j workspaces | "$jq_bin" -r 'first(.[] | select(.is_focused == true) | .name) // empty')
+
+    if [[ "$focused_ws_name" == "scratchpad" ]]; then
+      "$niri_bin" msg action focus-workspace-previous
+    else
+      "$niri_bin" msg action focus-workspace scratchpad
+    fi
+  '';
 in {
   options.modules.desktop.window-managers.niri = {
     enable = mkEnableOption "niri wm";
@@ -258,6 +296,18 @@ in {
             _props.hotkey-overlay-title = "Open Terminal";
             spawn = [terminal];
           };
+          "Mod+Grave" = {
+            _props.hotkey-overlay-title = "Toggle Quake Terminal";
+            spawn = ["${niri-quake-terminal}"];
+          };
+          "Mod+Shift+Grave" = {
+            _props.hotkey-overlay-title = "Toggle Scratchpad";
+            spawn = ["${niri-toggle-scratchpad}"];
+          };
+          "Mod+Ctrl+Shift+Grave" = {
+            _props.hotkey-overlay-title = "Move Column to Scratchpad";
+            move-column-to-workspace = "scratchpad";
+          };
           "Mod+Shift+F" = {
             _props.hotkey-overlay-title = "Open File Manager";
             spawn-sh = fileManager;
@@ -436,6 +486,7 @@ in {
         workspace "8" { open-on-output "DP-2"; }
         workspace "9" { open-on-output "DP-2"; }
         workspace "10" { open-on-output "DP-2"; }
+        workspace "scratchpad"
 
         spawn-at-startup "${getExe pkgs.wl-clip-persist}" "--clipboard" "regular"
         spawn-at-startup "${getExe pkgs.clipse}" "-listen"
@@ -465,6 +516,14 @@ in {
             open-floating true
             default-column-width { proportion 0.7; }
             default-window-height { proportion 0.7; }
+        }
+
+        window-rule {
+            match app-id="^org\\.my\\.quake$"
+            open-floating true
+            default-column-width { proportion 0.8; }
+            default-window-height { proportion 0.45; }
+            default-floating-position x=0 y=20 relative-to="top"
         }
 
         window-rule {
