@@ -59,6 +59,35 @@
     hyprctl dispatch moveworkspacetomonitor 9 0
     hyprctl dispatch moveworkspacetomonitor 10 0
   '';
+
+  hyprland-quake-terminal = pkgs.writeShellScript "hyprland-quake-terminal" ''
+    if ${pkgs.hyprland}/bin/hyprctl clients -j | ${getExe pkgs.jq} -e 'any(.[]; .class == "org.my.quake")' >/dev/null; then
+      ${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.workspace.toggle_special("quake")'
+    else
+      ${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.exec_cmd("[workspace special:quake; float; size 80% 45%; move 10% 20] ghostty --class=org.my.quake")'
+    fi
+  '';
+
+  hyprland-sticky-popout = pkgs.writeShellScript "hyprland-sticky-popout" ''
+    active=$(${pkgs.hyprland}/bin/hyprctl activewindow -j)
+    [[ -z "$active" || "$active" == "{}" ]] && exit 0
+
+    is_floating=$(printf '%s' "$active" | ${getExe pkgs.jq} -r '.floating // false')
+    is_pinned=$(printf '%s' "$active" | ${getExe pkgs.jq} -r '.pinned // false')
+
+    if [[ "$is_pinned" == "true" ]]; then
+      ${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.window.pin()'
+      if [[ "$is_floating" == "true" ]]; then
+        ${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.window.float()'
+      fi
+    else
+      if [[ "$is_floating" != "true" ]]; then
+        ${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.window.float()'
+      fi
+      ${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.window.center()'
+      ${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.window.pin()'
+    fi
+  '';
 in {
   options.modules.desktop.window-managers.hyprland = {
     enable = mkEnableOption "hyprland wm";
@@ -287,6 +316,12 @@ in {
           "$mod, S, layoutmsg, togglesplit"
           "$mod, P, pseudo, # dwindle"
           "$mod, V, togglefloating,"
+          "$mod ALT, O, exec, ${hyprland-sticky-popout}"
+
+          # Quake terminal & scratchpad
+          "$mod, grave, exec, ${hyprland-quake-terminal}"
+          "$mod SHIFT, grave, togglespecialworkspace, scratchpad"
+          "$mod CTRL SHIFT, grave, movetoworkspacesilent, special:scratchpad"
 
           # Screenshots
           ", PRINT, exec, ${getExe pkgs.hyprshot} -m region"
@@ -374,6 +409,10 @@ in {
           "match:tag password-manager, float on, size monitor_w*0.5 monitor_h*0.5"
           "match:class ^(org.my.yazi)$, float on"
           "match:class ^(org.my.yazi)$, size monitor_w*0.7 monitor_h*0.7"
+          "match:class ^(org.my.quake)$, float on"
+          "match:class ^(org.my.quake)$, size monitor_w*0.8 monitor_h*0.45"
+          "match:class ^(org.my.quake)$, move (monitor_w-window_w)/2 20"
+          "match:class ^(org.my.quake)$, workspace special:quake"
         ];
 
         general = {
