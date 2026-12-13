@@ -19,6 +19,11 @@ pre-commit configuration; these are authoritative for formatting and linting.
 Prefer targeted validation of affected packages and configurations. A build does
 not prove runtime integration works; report what was actually tested.
 
+When changing skill assets or skill validation, test the installed layout with
+Home Manager/Nix-store file and directory symlinks as well as regular source
+files. Assert actual content inspection and fail-closed unsafe-link handling in
+isolated fixtures; building the configuration alone does not exercise activation.
+
 ## Boundaries
 
 - Do not run apply targets unless requested.
