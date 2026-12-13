@@ -7,8 +7,9 @@ description: Use when finishing a task or feature branch and preparing to land c
 
 ## Overview
 
-A structured 4-step workflow to cleanly finish a task branch and prepare or
-publish a pull request:
+Invoking `land-it` requests all four steps for the current task branch,
+including pushing it and opening or updating its PR without another approval
+prompt. Honor explicit limits such as “local only” or “do not push.”
 
 1. **Curate `AGENTS.md` and documentation** — remove noise, add only
    high-impact session learnings.
@@ -17,14 +18,9 @@ publish a pull request:
 3. **Full rebase onto the latest target branch & re-validate** — replay all
    task commits onto the freshly fetched PR target/base branch, inspect the
    rewritten diff, and rerun affected validation.
-4. **Push safely & create/update the pull request** — use approval-scoped
-   publication with safe lease semantics and a clear "what and why" PR
-   description.
-
-> **Authorization boundary:** Invoking `land-it` does not silently authorize
-> unrelated history rewrites or remote publication. Confirm scope before
-> rewriting already-pushed history or pushing/creating/updating a PR when
-> publication was not explicitly requested.
+4. **Push safely & create/update the pull request** — publish the validated
+   task branch and return its PR URL. Stop there; merging and deployment are
+   outside this workflow.
 
 ## Step 1: Curate `AGENTS.md` and Documentation
 
@@ -127,8 +123,8 @@ When commits were replayed:
 
 ## Step 4: Push Safely & Create/Update the Pull Request
 
-Only push or open/update a PR when publication is within the user's explicit
-approval scope.
+After validation passes, execute the push plan and create or update the PR.
+If preflight or the push detects divergence, stop rather than overwrite remote work.
 
 ### 4.1 Safe push semantics
 
@@ -155,7 +151,8 @@ another job updated it.
 ### 4.2 Create or update the PR
 
 Create (`gh pr create --base <base>`) or update (`gh pr edit`) the PR using
-**both** the commit messages and session context:
+**both** the commit messages and session context. Use these four headings in
+order, as in [PR #265](https://github.com/vdesjardins/nix-config/pull/265):
 
 ```markdown
 ## Summary
@@ -164,15 +161,18 @@ Create (`gh pr create --base <base>`) or update (`gh pr edit`) the PR using
 
 ## What Changed
 
-<Bullet list of key changes, grouped logically from the commits>
+- **`<changed path>`**: <Describe the concrete change; repeat as needed.>
 
 ## Why / Context
 
-<Motivation, trade-offs, or non-obvious decisions from the session>
+<Name the Beads issue if applicable. Explain the previous behavior, its impact, and why this approach was chosen.>
 
 ## Verification
 
-<Exact post-rebase validation run and what was verified (or could not be run)>
+Post-rebase onto `<remote>/<base>` (`<short base SHA>`):
+- `<exact command>`: <observed result, including counts when known>.
+
+<State any relevant checks not run or limitations.>
 ```
 
 ## Quick Reference
@@ -182,7 +182,7 @@ Create (`gh pr create --base <base>`) or update (`gh pr edit`) the PR using
 | 1. Curate docs | Keep `AGENTS.md` sharp | Noise removed; only high-impact learnings added |
 | 2. Commit | Clean, atomic history | Disjoint changes split into conventional commits |
 | 3. Rebase & validate | Current, verified history | Replayed onto latest `<remote>/<base>`; diff checked; post-rebase checks green |
-| 4. Push & PR | Safe, high-signal review | Approval-scoped push (normal or explicit-OID lease); PR explains what, why, and verification |
+| 4. Push & PR | Safe, high-signal review | Task branch pushed safely; PR explains what changed, why, and how it was verified; PR URL returned |
 
 ## Common Mistakes
 
