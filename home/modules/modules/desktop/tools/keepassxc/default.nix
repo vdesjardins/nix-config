@@ -175,8 +175,11 @@ in {
     '';
 
     # Configure KeePassXC window rules for Hyprland
-    wayland.windowManager.hyprland.settings.windowrule = mkIf cfg.windowRules.floating [
-      "match:class (org.keepassxc.KeePassXC), tag +password-manager"
+    wayland.windowManager.hyprland.settings.window_rule = mkIf cfg.windowRules.floating [
+      {
+        match.class = "org.keepassxc.KeePassXC";
+        tag = "+password-manager";
+      }
     ];
   };
 }

@@ -104,11 +104,18 @@ in {
       '';
     };
 
-    wayland.windowManager.hyprland = {
+    wayland.windowManager.hyprland = let
+      mkExec = key: cmd: {
+        _args = [
+          key
+          (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} cmd})")
+        ];
+      };
+    in {
       settings = {
         bind = [
-          ''$mod, D, exec, ${getExe pkgs.flock} --nonblock /tmp/.wofi.lock -c "${getExe pkgs.wofi} --show drun --sort-order=alphabetical"''
-          "$mod SHIFT, SPACE, exec, pkill -SIGUSR1 waybar"
+          (mkExec "SUPER + D" ''${getExe pkgs.flock} --nonblock /tmp/.wofi.lock -c "${getExe pkgs.wofi} --show drun --sort-order=alphabetical"'')
+          (mkExec "SUPER + SHIFT + SPACE" "pkill -SIGUSR1 waybar")
         ];
       };
     };

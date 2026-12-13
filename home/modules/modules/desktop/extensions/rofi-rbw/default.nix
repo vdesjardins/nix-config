@@ -20,7 +20,12 @@ in {
 
     wayland.windowManager.hyprland = {
       settings.bind = [
-        "$mod SHIFT, P, exec, ${pkgs.rofi-rbw}/bin/rofi-rbw"
+        {
+          _args = [
+            "SUPER + SHIFT + P"
+            (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} "${pkgs.rofi-rbw}/bin/rofi-rbw"})")
+          ];
+        }
       ];
     };
 
