@@ -27,6 +27,7 @@ in {
       };
 
       tools.fcitx5.enable = true;
+      tools.ocr.enable = lib.mkDefault true;
     };
   };
 }

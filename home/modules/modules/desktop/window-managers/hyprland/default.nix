@@ -272,100 +272,105 @@ in {
 
         gesture = "3, horizontal, workspace";
 
-        bind = [
-          # ghostty terminal shortcuts
-          "$mod, slash, global, :LOGO+slash"
+        bind =
+          [
+            # ghostty terminal shortcuts
+            "$mod, slash, global, :LOGO+slash"
 
-          # Focus
-          "$mod, h, movefocus, l"
-          "$mod, j, movefocus, d"
-          "$mod, k, movefocus, u"
-          "$mod, l, movefocus, r"
+            # Focus
+            "$mod, h, movefocus, l"
+            "$mod, j, movefocus, d"
+            "$mod, k, movefocus, u"
+            "$mod, l, movefocus, r"
 
-          # Move
-          "$mod SHIFT, h, movewindow, l"
-          "$mod SHIFT, j, movewindow, d"
-          "$mod SHIFT, k, movewindow, u"
-          "$mod SHIFT, l, movewindow, r"
+            # Move
+            "$mod SHIFT, h, movewindow, l"
+            "$mod SHIFT, j, movewindow, d"
+            "$mod SHIFT, k, movewindow, u"
+            "$mod SHIFT, l, movewindow, r"
 
-          # Swtich to workspace
-          "$mod, 1, workspace, 1"
-          "$mod, 2, workspace, 2"
-          "$mod, 3, workspace, 3"
-          "$mod, 4, workspace, 4"
-          "$mod, 5, workspace, 5"
-          "$mod, 6, workspace, 6"
-          "$mod, 7, workspace, 7"
-          "$mod, 8, workspace, 8"
-          "$mod, 9, workspace, 9"
-          "$mod, 0, workspace, 10"
+            # Swtich to workspace
+            "$mod, 1, workspace, 1"
+            "$mod, 2, workspace, 2"
+            "$mod, 3, workspace, 3"
+            "$mod, 4, workspace, 4"
+            "$mod, 5, workspace, 5"
+            "$mod, 6, workspace, 6"
+            "$mod, 7, workspace, 7"
+            "$mod, 8, workspace, 8"
+            "$mod, 9, workspace, 9"
+            "$mod, 0, workspace, 10"
 
-          # Move container to workspace
-          "$mod SHIFT, 1, movetoworkspacesilent, 1"
-          "$mod SHIFT, 2, movetoworkspacesilent, 2"
-          "$mod SHIFT, 3, movetoworkspacesilent, 3"
-          "$mod SHIFT, 4, movetoworkspacesilent, 4"
-          "$mod SHIFT, 5, movetoworkspacesilent, 5"
-          "$mod SHIFT, 6, movetoworkspacesilent, 6"
-          "$mod SHIFT, 7, movetoworkspacesilent, 7"
-          "$mod SHIFT, 8, movetoworkspacesilent, 8"
-          "$mod SHIFT, 9, movetoworkspacesilent, 9"
-          "$mod SHIFT, 0, movetoworkspacesilent, 10"
+            # Move container to workspace
+            "$mod SHIFT, 1, movetoworkspacesilent, 1"
+            "$mod SHIFT, 2, movetoworkspacesilent, 2"
+            "$mod SHIFT, 3, movetoworkspacesilent, 3"
+            "$mod SHIFT, 4, movetoworkspacesilent, 4"
+            "$mod SHIFT, 5, movetoworkspacesilent, 5"
+            "$mod SHIFT, 6, movetoworkspacesilent, 6"
+            "$mod SHIFT, 7, movetoworkspacesilent, 7"
+            "$mod SHIFT, 8, movetoworkspacesilent, 8"
+            "$mod SHIFT, 9, movetoworkspacesilent, 9"
+            "$mod SHIFT, 0, movetoworkspacesilent, 10"
 
-          # Control tiling
-          "$mod, S, layoutmsg, togglesplit"
-          "$mod, P, pseudo, # dwindle"
-          "$mod, V, togglefloating,"
-          "$mod ALT, O, exec, ${hyprland-sticky-popout}"
+            # Control tiling
+            "$mod, S, layoutmsg, togglesplit"
+            "$mod, P, pseudo, # dwindle"
+            "$mod, V, togglefloating,"
+            "$mod ALT, O, exec, ${hyprland-sticky-popout}"
 
-          # Quake terminal & scratchpad
-          "$mod, grave, exec, ${hyprland-quake-terminal}"
-          "$mod SHIFT, grave, togglespecialworkspace, scratchpad"
-          "$mod CTRL SHIFT, grave, movetoworkspacesilent, special:scratchpad"
+            # Quake terminal & scratchpad
+            "$mod, grave, exec, ${hyprland-quake-terminal}"
+            "$mod SHIFT, grave, togglespecialworkspace, scratchpad"
+            "$mod CTRL SHIFT, grave, movetoworkspacesilent, special:scratchpad"
 
-          # Screenshots
-          ", PRINT, exec, ${getExe pkgs.hyprshot} -m region"
-          "SHIFT, PRINT, exec, ${getExe pkgs.hyprshot} -m window"
-          "CTRL, PRINT, exec, ${getExe pkgs.hyprshot} -m output"
+            # Screenshots
+            ", PRINT, exec, ${getExe pkgs.hyprshot} -m region"
+            "SHIFT, PRINT, exec, ${getExe pkgs.hyprshot} -m window"
+            "CTRL, PRINT, exec, ${getExe pkgs.hyprshot} -m output"
 
-          # Color picker
-          "$mod, PRINT, exec, ${getExe pkgs.hyprpicker} -a"
+            # Color picker
+            "$mod, PRINT, exec, ${getExe pkgs.hyprpicker} -a"
 
-          # clipboard
-          "$mod Shift, C, exec, ${pkgs.cliphist}/bin/cliphist list | ${config.programs.rofi.finalPackage}/bin/rofi -dmenu | ${pkgs.cliphist}/bin/cliphist decode | wl-copy"
+            # clipboard
+            "$mod Shift, C, exec, ${pkgs.cliphist}/bin/cliphist list | ${config.programs.rofi.finalPackage}/bin/rofi -dmenu | ${pkgs.cliphist}/bin/cliphist decode | wl-copy"
 
-          # Start default apps
-          "$mod, return, exec, $terminal"
-          "$mod SHIFT, F, exec, $fileManager"
-          "$mod, B, exec, $browser"
-          "$mod, M, exec, $webapp gmail.com"
-          "$mod, N, exec, $terminal -e nvim"
-          "$mod, T, exec, $terminal -e btop"
-          "$mod SHIFT, D, exec, $terminal -e lazydocker"
-          "$mod, G, exec, $messenger"
-          "$mod, O, exec, logseq"
-          "$mod SHIFT, V, exec, $passwordManager"
-          "$mod, E, exec, $webapp calendar.google.com"
+            # Start default apps
+            "$mod, return, exec, $terminal"
+            "$mod SHIFT, F, exec, $fileManager"
+            "$mod, B, exec, $browser"
+            "$mod, M, exec, $webapp gmail.com"
+            "$mod, N, exec, $terminal -e nvim"
+            "$mod, T, exec, $terminal -e btop"
+            "$mod SHIFT, D, exec, $terminal -e lazydocker"
+            "$mod, G, exec, $messenger"
+            "$mod, O, exec, logseq"
+            "$mod SHIFT, V, exec, $passwordManager"
+            "$mod, E, exec, $webapp calendar.google.com"
 
-          # fullscreen
-          "$mod, F, fullscreen"
+            # fullscreen
+            "$mod, F, fullscreen"
 
-          # kill app
-          "$mod SHIFT, q, killactive"
+            # kill app
+            "$mod SHIFT, q, killactive"
 
-          # lock screen
-          "$mod SHIFT, X, exec, ${getExe pkgs.hyprlock}"
+            # lock screen
+            "$mod SHIFT, X, exec, ${getExe pkgs.hyprlock}"
 
-          # shortcut help
-          "$mod SHIFT, Slash, exec, ${getExe hyprland-help-keybinds}"
+            # shortcut help
+            "$mod SHIFT, Slash, exec, ${getExe hyprland-help-keybinds}"
 
-          # resize windows
-          "$mod, R, submap, resize"
-          "$mod ALT, h, resizeactive, -50 0"
-          "$mod ALT, j, resizeactive, 0 50"
-          "$mod ALT, k, resizeactive, 0 -50"
-          "$mod ALT, l, resizeactive, 50 0"
-        ];
+            # resize windows
+            "$mod, R, submap, resize"
+            "$mod ALT, h, resizeactive, -50 0"
+            "$mod ALT, j, resizeactive, 0 50"
+            "$mod ALT, k, resizeactive, 0 -50"
+            "$mod ALT, l, resizeactive, 50 0"
+          ]
+          ++ lib.optionals config.modules.desktop.tools.ocr.enable [
+            # Region OCR
+            "$mod CTRL, PRINT, exec, ${getExe config.modules.desktop.tools.ocr.package}"
+          ];
 
         bindm = [
           # Move/resize windows with mainMod + LMB/RMB and dragging
