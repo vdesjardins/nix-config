@@ -140,14 +140,15 @@ in {
 
       packages = mkOption {
         type = types.listOf types.package;
-        default = with my-packages; [
-          pi-fff
-          pi-files-widget
-          pi-open-code-review
-          pi-tokyo-night-storm
-          pi-markdown-preview
-          pi-opentelemetry
-        ];
+        default = with my-packages;
+          [
+            pi-fff
+            pi-files-widget
+            pi-tokyo-night-storm
+            pi-markdown-preview
+            pi-opentelemetry
+          ]
+          ++ lib.optional cfg.open-code-review.enable pi-open-code-review;
         description = "Pi packages built by Nix, referenced as local store paths";
       };
 
@@ -455,12 +456,12 @@ in {
       };
       timewarrior.enable = mkOption {
         type = types.bool;
-        default = true;
+        default = false;
         description = "Enable timewarrior skill";
       };
       tmux.enable = mkOption {
         type = types.bool;
-        default = true;
+        default = false;
         description = "Enable tmux skill";
       };
       flux.enable = mkOption {
