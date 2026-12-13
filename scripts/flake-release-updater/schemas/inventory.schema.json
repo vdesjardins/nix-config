@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nix-config.local/schemas/flake-release-updater/inventory.schema.json",
+  "title": "FlakeInputInventory",
+  "type": "object",
+  "required": ["schema_version", "flake_path", "flake_sha256", "inputs", "errors"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "flake_path": { "type": "string", "minLength": 1 },
+    "flake_sha256": {
+      "oneOf": [{ "type": "string", "pattern": "^[0-9a-f]{64}$" }, { "type": "null" }]
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "declaration_form",
+          "is_flake",
+          "url_literal",
+          "binding_span",
+          "url_span",
+          "classification",
+          "lock_corroboration"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "declaration_form": { "enum": ["dotted", "nested"] },
+          "is_flake": { "type": "boolean" },
+          "url_literal": { "type": ["string", "null"] },
+          "binding_span": { "$ref": "#/$defs/byte_span" },
+          "url_span": { "$ref": "#/$defs/byte_span" },
+          "ref_span": {
+            "oneOf": [{ "$ref": "#/$defs/byte_span" }, { "type": "null" }]
+          },
+          "github": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["owner", "repo", "ref", "query", "subdir"],
+                "additionalProperties": false,
+                "properties": {
+                  "owner": { "type": "string", "minLength": 1 },
+                  "repo": { "type": "string", "minLength": 1 },
+                  "ref": { "type": ["string", "null"] },
+                  "query": { "type": ["string", "null"] },
+                  "subdir": { "type": ["string", "null"] }
+                }
+              },
+              { "type": "null" }
+            ]
+          },
+          "classification": {
+            "enum": [
+              "candidate_semver",
+              "candidate_custom_regex",
+              "skipped_by_annotation",
+              "no_ref",
+              "commit_pin",
+              "branch_or_non_semver",
+              "unsupported_url_form",
+              "dynamic_url"
+            ]
+          },
+          "annotation": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["kind", "line", "pattern"],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": { "enum": ["skip", "version_regex"] },
+                  "pattern": { "type": ["string", "null"] },
+                  "line": { "type": "integer", "minimum": 1 }
+                },
+                "allOf": [
+                  {
+                    "if": { "properties": { "kind": { "const": "skip" } } },
+                    "then": { "properties": { "pattern": { "type": "null" } } }
+                  },
+                  {
+                    "if": {
+                      "properties": { "kind": { "const": "version_regex" } }
+                    },
+                    "then": {
+                      "properties": {
+                        "pattern": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        }
+                      }
+                    }
+                  }
+                ]
+              },
+              { "type": "null" }
+            ]
+          },
+          "lock_corroboration": {
+            "type": "object",
+            "required": ["status"],
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "not_applicable",
+                  "matched",
+                  "missing_lock_file",
+                  "malformed_lock",
+                  "missing_node",
+                  "stale_ref",
+                  "repo_mismatch"
+                ]
+              },
+              "locked_rev": { "type": ["string", "null"] },
+              "original_owner": { "type": ["string", "null"] },
+              "original_repo": { "type": ["string", "null"] },
+              "original_ref": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "classification": {
+                  "enum": ["candidate_semver", "candidate_custom_regex"]
+                }
+              }
+            },
+            "then": {
+              "required": ["github", "ref_span"],
+              "properties": {
+                "github": { "type": "object" },
+                "ref_span": { "type": "object" }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "classification": { "const": "candidate_custom_regex" }
+              }
+            },
+            "then": {
+              "required": ["annotation"],
+              "properties": {
+                "annotation": {
+                  "type": "object",
+                  "properties": { "kind": { "const": "version_regex" } }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": ["annotation_error", "discovery_error", "schema_error", "io_error"]
+          },
+          "input_name": { "type": ["string", "null"] },
+          "line": { "type": ["integer", "null"] },
+          "message": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "byte_span": {
+      "type": "object",
+      "required": ["start_byte", "end_byte", "start_line", "start_col"],
+      "additionalProperties": false,
+      "properties": {
+        "start_byte": { "type": "integer", "minimum": 0 },
+        "end_byte": { "type": "integer", "minimum": 1 },
+        "start_line": { "type": "integer", "minimum": 1 },
+        "start_col": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

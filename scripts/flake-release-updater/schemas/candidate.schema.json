@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nix-config.local/schemas/flake-release-updater/candidate.schema.json",
+  "title": "ReleaseCandidate",
+  "type": "object",
+  "required": ["tag_name", "version", "major", "minor", "patch", "build_metadata"],
+  "additionalProperties": false,
+  "properties": {
+    "tag_name": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._+-]+$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$"
+    },
+    "major": { "type": "integer", "minimum": 0 },
+    "minor": { "type": "integer", "minimum": 0 },
+    "patch": { "type": "integer", "minimum": 0 },
+    "build_metadata": { "type": ["string", "null"] },
+    "release_id": { "type": ["integer", "null"] },
+    "html_url": { "type": ["string", "null"] },
+    "published_at": { "type": ["string", "null"] }
+  }
+}

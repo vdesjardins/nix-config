@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nix-config.local/schemas/flake-release-updater/plan.schema.json",
+  "title": "FlakeReleaseUpdatePlan",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "mode",
+    "flake_path",
+    "flake_sha256",
+    "summary",
+    "entries",
+    "errors"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "mode": { "enum": ["plan", "apply"] },
+    "flake_path": { "type": "string", "minLength": 1 },
+    "flake_sha256": {
+      "oneOf": [{ "type": "string", "pattern": "^[0-9a-f]{64}$" }, { "type": "null" }]
+    },
+    "summary": {
+      "type": "object",
+      "required": ["total", "updates", "up_to_date", "skipped", "errors"],
+      "additionalProperties": false,
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "updates": { "type": "integer", "minimum": 0 },
+        "up_to_date": { "type": "integer", "minimum": 0 },
+        "skipped": { "type": "integer", "minimum": 0 },
+        "errors": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["input_name", "status", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "input_name": { "type": "string", "minLength": 1 },
+          "status": {
+            "enum": [
+              "update_planned",
+              "updated",
+              "up_to_date",
+              "skipped_by_annotation",
+              "no_ref",
+              "commit_pin",
+              "branch_or_non_semver",
+              "unsupported_url_form",
+              "dynamic_url",
+              "no_stable_releases",
+              "current_newer_than_latest",
+              "branch_ref_detected",
+              "ambiguous_ref_collision",
+              "current_ref_missing",
+              "target_ref_missing",
+              "target_ref_collision",
+              "error"
+            ]
+          },
+          "current_ref": { "type": ["string", "null"] },
+          "target_ref": { "type": ["string", "null"] },
+          "reason": { "type": "string" },
+          "error_code": {
+            "enum": [
+              null,
+              "annotation_error",
+              "discovery_error",
+              "api_error",
+              "schema_error",
+              "edit_conflict",
+              "io_error"
+            ]
+          },
+          "selected_candidate": {
+            "oneOf": [{ "$ref": "candidate.schema.json" }, { "type": "null" }]
+          },
+          "edit_span": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": ["start_byte", "end_byte", "start_line", "start_col"],
+                "additionalProperties": false,
+                "properties": {
+                  "start_byte": { "type": "integer", "minimum": 0 },
+                  "end_byte": { "type": "integer", "minimum": 1 },
+                  "start_line": { "type": "integer", "minimum": 1 },
+                  "start_col": { "type": "integer", "minimum": 1 }
+                }
+              },
+              { "type": "null" }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": { "enum": ["update_planned", "updated"] }
+              }
+            },
+            "then": {
+              "required": ["current_ref", "target_ref", "selected_candidate", "edit_span"],
+              "properties": {
+                "current_ref": { "type": "string", "minLength": 1 },
+                "target_ref": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._+-]+$"
+                },
+                "selected_candidate": { "type": "object" },
+                "edit_span": { "type": "object" },
+                "error_code": { "type": "null" }
+              }
+            }
+          },
+          {
+            "if": { "properties": { "status": { "const": "error" } } },
+            "then": {
+              "required": ["error_code"],
+              "properties": {
+                "error_code": { "type": "string" },
+                "edit_span": { "type": "null" }
+              }
+            }
+          },
+          {
+            "if": {
+              "not": {
+                "properties": {
+                  "status": { "enum": ["update_planned", "updated", "error"] }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "edit_span": { "type": "null" },
+                "error_code": { "type": "null" }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "annotation_error",
+              "discovery_error",
+              "api_error",
+              "schema_error",
+              "edit_conflict",
+              "io_error"
+            ]
+          },
+          "input_name": { "type": ["string", "null"] },
+          "line": { "type": ["integer", "null"] },
+          "message": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}
