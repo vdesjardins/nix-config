@@ -52,8 +52,8 @@ in {
 
       key-binding = mkOption {
         type = types.str;
-        default = "SUPER ALT CTRL, T";
-        description = "Hyprland keybinding for push-to-talk (format: MOD1 MOD2 MOD3, key)";
+        default = "SUPER + ALT + CTRL + T";
+        description = "Hyprland keybinding for push-to-talk (format: MOD1 + MOD2 + MOD3 + key)";
       };
 
       auto-start =
@@ -84,16 +84,33 @@ in {
     # Hyprland integration for Wayland push-to-talk
     wayland.windowManager.hyprland.settings = mkIf (cfg.wayland.enable && pkgs.stdenv.hostPlatform.isLinux) {
       # Auto-start handy daemon on Hyprland startup
-      exec-once = lib.optionals cfg.wayland.auto-start ["handy"];
-
-      # Keybinding for push-to-talk: SUPER+ALT+CTRL+T (keypress)
-      bind = [
-        "${cfg.wayland.key-binding}, exec, ${handy-push-to-talk}/bin/handy-push-to-talk --start"
+      on = lib.optionals cfg.wayland.auto-start [
+        {
+          _args = [
+            "hyprland.start"
+            (lib.generators.mkLuaInline ''
+              function()
+                hl.exec_cmd("handy")
+              end'')
+          ];
+        }
       ];
 
-      # Keybinding for push-to-talk release: SUPER+ALT+CTRL+T (keyrelease)
-      bindr = [
-        "${cfg.wayland.key-binding}, exec, ${handy-push-to-talk}/bin/handy-push-to-talk --stop"
+      # Keybindings for push-to-talk press and release
+      bind = [
+        {
+          _args = [
+            cfg.wayland.key-binding
+            (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} "${handy-push-to-talk}/bin/handy-push-to-talk --start"})")
+          ];
+        }
+        {
+          _args = [
+            cfg.wayland.key-binding
+            (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} "${handy-push-to-talk}/bin/handy-push-to-talk --stop"})")
+            {release = true;}
+          ];
+        }
       ];
     };
   };

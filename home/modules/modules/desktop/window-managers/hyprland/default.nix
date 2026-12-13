@@ -222,316 +222,558 @@ in {
       };
     };
 
-    wayland.windowManager.hyprland = {
+    wayland.windowManager.hyprland = let
+      terminal = "ghostty";
+      fileManager = "ghostty --class=org.my.yazi -e yazi";
+      browser = "firefox";
+      messenger = "signal-desktop";
+      webapp = "${browser} --new-window";
+      passwordManager = "bitwarden-desktop";
+
+      mkBind = key: action: {
+        _args = [
+          key
+          (lib.generators.mkLuaInline action)
+        ];
+      };
+
+      mkBindOpts = key: action: opts: {
+        _args = [
+          key
+          (lib.generators.mkLuaInline action)
+          opts
+        ];
+      };
+
+      mkExec = key: cmd:
+        mkBind key "hl.dsp.exec_cmd(${lib.generators.toLua {} cmd})";
+
+      mkExecOpts = key: cmd: opts:
+        mkBindOpts key "hl.dsp.exec_cmd(${lib.generators.toLua {} cmd})" opts;
+    in {
       enable = true;
 
-      configType = "hyprlang";
+      configType = "lua";
 
       xwayland.enable = true;
 
       settings = {
-        "$terminal" = "ghostty";
-        "$fileManager" = "ghostty --class=org.my.yazi -e yazi";
-        "$browser" = "firefox";
-        "$music" = "spotify";
-        "$messenger" = "signal-desktop";
-        "$webapp" = "$browser --new-window";
-        "$passwordManager" = "bitwarden-desktop";
+        config = {
+          ecosystem = {
+            no_update_news = true;
+          };
 
-        "$mod" = "SUPER";
+          input = {
+            kb_layout = "us";
+            kb_variant = "altgr-intl";
+            kb_options = "caps:ctrl_modifier";
+            kb_model = "pc104";
+            repeat_delay = 200;
+            repeat_rate = 35;
+            follow_mouse = 1;
 
-        ecosystem = {
-          no_update_news = true;
-        };
-
-        monitor = [
-          "DP-2, 3840x2160, 0x0, 1, transform, 1"
-          "DP-3, 3840x2160, 2160x529, 1"
-          ", preferred, auto, 1"
-        ];
-
-        input = {
-          kb_layout = "us";
-          kb_variant = "altgr-intl";
-          kb_options = "caps:ctrl_modifier";
-          kb_model = "pc104";
-          repeat_delay = "200";
-          repeat_rate = "35";
-          follow_mouse = 1;
-
-          natural_scroll = true;
-
-          accel_profile = "adaptive";
-
-          touchpad = {
-            middle_button_emulation = true;
-            scroll_factor = "2.0";
             natural_scroll = true;
+
+            accel_profile = "adaptive";
+
+            touchpad = {
+              middle_button_emulation = true;
+              scroll_factor = 2.0;
+              natural_scroll = true;
+            };
+          };
+
+          general = {
+            gaps_in = 5;
+            gaps_out = 10;
+
+            border_size = 2;
+
+            col = {
+              active_border = {
+                colors = [
+                  "rgba(33ccffee)"
+                  "rgba(00ff99ee)"
+                ];
+                angle = 45;
+              };
+              inactive_border = "rgba(595959aa)";
+            };
+
+            # Set to true enable resizing windows by clicking and dragging on borders and gaps
+            resize_on_border = false;
+
+            # Please see https://wiki.hypr.land/configuring/extra/tearing/ before you turn this on
+            allow_tearing = false;
+
+            layout = "dwindle";
+          };
+
+          decoration = {
+            rounding = 0;
+
+            shadow = {
+              enabled = true;
+              range = 2;
+              render_power = 3;
+              color = "rgba(1a1a1aee)";
+            };
+
+            blur = {
+              enabled = true;
+              size = 3;
+              passes = 1;
+
+              vibrancy = 0.1696;
+            };
+          };
+
+          animations = {
+            enabled = true;
+          };
+
+          dwindle = {
+            preserve_split = true; # Needed for togglesplit to work
+            force_split = 2; # Always split on the right
+          };
+
+          master = {
+            new_status = "master";
+          };
+
+          misc = {
+            disable_hyprland_logo = true;
+            disable_splash_rendering = true;
           };
         };
 
-        gesture = "3, horizontal, workspace";
+        monitor = [
+          {
+            output = "DP-2";
+            mode = "3840x2160";
+            position = "0x0";
+            scale = 1;
+            transform = 1;
+          }
+          {
+            output = "DP-3";
+            mode = "3840x2160";
+            position = "2160x529";
+            scale = 1;
+          }
+          {
+            output = "";
+            mode = "preferred";
+            position = "auto";
+            scale = 1;
+          }
+        ];
+
+        gesture = [
+          {
+            fingers = 3;
+            direction = "horizontal";
+            action = "workspace";
+          }
+        ];
+
+        curve = [
+          {
+            _args = [
+              "easeOutQuint"
+              {
+                type = "bezier";
+                points = [
+                  [0.23 1]
+                  [0.32 1]
+                ];
+              }
+            ];
+          }
+          {
+            _args = [
+              "easeInOutCubic"
+              {
+                type = "bezier";
+                points = [
+                  [0.65 0.05]
+                  [0.36 1]
+                ];
+              }
+            ];
+          }
+          {
+            _args = [
+              "linear"
+              {
+                type = "bezier";
+                points = [
+                  [0 0]
+                  [1 1]
+                ];
+              }
+            ];
+          }
+          {
+            _args = [
+              "almostLinear"
+              {
+                type = "bezier";
+                points = [
+                  [0.5 0.5]
+                  [0.75 1.0]
+                ];
+              }
+            ];
+          }
+          {
+            _args = [
+              "quick"
+              {
+                type = "bezier";
+                points = [
+                  [0.15 0]
+                  [0.1 1]
+                ];
+              }
+            ];
+          }
+        ];
+
+        animation = [
+          {
+            leaf = "global";
+            enabled = true;
+            speed = 10;
+            bezier = "default";
+          }
+          {
+            leaf = "border";
+            enabled = true;
+            speed = 5.39;
+            bezier = "easeOutQuint";
+          }
+          {
+            leaf = "windows";
+            enabled = true;
+            speed = 4.79;
+            bezier = "easeOutQuint";
+          }
+          {
+            leaf = "windowsIn";
+            enabled = true;
+            speed = 4.1;
+            bezier = "easeOutQuint";
+            style = "popin 87%";
+          }
+          {
+            leaf = "windowsOut";
+            enabled = true;
+            speed = 1.49;
+            bezier = "linear";
+            style = "popin 87%";
+          }
+          {
+            leaf = "fadeIn";
+            enabled = true;
+            speed = 1.73;
+            bezier = "almostLinear";
+          }
+          {
+            leaf = "fadeOut";
+            enabled = true;
+            speed = 1.46;
+            bezier = "almostLinear";
+          }
+          {
+            leaf = "fade";
+            enabled = true;
+            speed = 3.03;
+            bezier = "quick";
+          }
+          {
+            leaf = "layers";
+            enabled = true;
+            speed = 3.81;
+            bezier = "easeOutQuint";
+          }
+          {
+            leaf = "layersIn";
+            enabled = true;
+            speed = 4;
+            bezier = "easeOutQuint";
+            style = "fade";
+          }
+          {
+            leaf = "layersOut";
+            enabled = true;
+            speed = 1.5;
+            bezier = "linear";
+            style = "fade";
+          }
+          {
+            leaf = "fadeLayersIn";
+            enabled = true;
+            speed = 1.79;
+            bezier = "almostLinear";
+          }
+          {
+            leaf = "fadeLayersOut";
+            enabled = true;
+            speed = 1.39;
+            bezier = "almostLinear";
+          }
+          {
+            leaf = "workspaces";
+            enabled = false;
+            speed = 0;
+            bezier = "ease";
+          }
+        ];
+
+        workspace_rule = [
+          {
+            workspace = "1";
+            monitor = "DP-3";
+            default = true;
+            persistent = true;
+          }
+          {
+            workspace = "2";
+            monitor = "DP-3";
+          }
+          {
+            workspace = "3";
+            monitor = "DP-3";
+          }
+          {
+            workspace = "4";
+            monitor = "DP-3";
+          }
+          {
+            workspace = "5";
+            monitor = "DP-3";
+          }
+          {
+            workspace = "6";
+            monitor = "DP-3";
+          }
+          {
+            workspace = "7";
+            monitor = "DP-2";
+          }
+          {
+            workspace = "8";
+            monitor = "DP-2";
+          }
+          {
+            workspace = "9";
+            monitor = "DP-2";
+          }
+          {
+            workspace = "10";
+            monitor = "DP-2";
+            default = true;
+            persistent = true;
+          }
+        ];
+
+        window_rule =
+          [
+            {
+              match.class = "^(org.twosheds.iwgtk|[Bb]lueman-manager|[Bb]lueman-adapters|org.blueman.Manager|org.blueman.Adapters)$";
+              float = true;
+            }
+            {
+              match.class = "^([Bb]lueman-manager|[Bb]lueman-adapters|org.blueman.Manager|org.blueman.Adapters)$";
+              size = "800 600";
+            }
+            {
+              match.tag = "password-manager";
+              float = true;
+              size = "monitor_w*0.5 monitor_h*0.5";
+            }
+            {
+              match.class = "^(org.my.yazi)$";
+              float = true;
+              size = "monitor_w*0.7 monitor_h*0.7";
+            }
+            {
+              match.class = "^(org.my.quake)$";
+              float = true;
+              size = "monitor_w*0.8 monitor_h*0.45";
+              move = "(monitor_w-window_w)/2 20";
+              workspace = "special:quake";
+            }
+          ]
+          ++ lib.optionals config.modules.desktop.tools.satty.enable [
+            {
+              match.class = "^(com\\.gabm\\.satty)$";
+              float = true;
+              center = true;
+            }
+          ];
+
+        on = [
+          {
+            _args = [
+              "hyprland.start"
+              (lib.generators.mkLuaInline ''
+                function()
+                  hl.exec_cmd(${lib.generators.toLua {} "${getExe pkgs.wl-clip-persist} --clipboard regular & ${getExe pkgs.clipse} -listen"})
+                  hl.exec_cmd(${lib.generators.toLua {} "${getExe pkgs.hyprland-monitor-attached} ${monitor-attached}"})
+                  hl.exec_cmd(${lib.generators.toLua {} "${getExe pkgs.awww} img $(find -L ${cfg.wallpapersPath} -maxdepth 1 -type f | shuf -n 1)"})
+                end'')
+            ];
+          }
+        ];
 
         bind =
           [
             # ghostty terminal shortcuts
-            "$mod, slash, global, :LOGO+slash"
+            (mkBind "SUPER + slash" ''hl.dsp.global(":LOGO+slash")'')
 
             # Focus
-            "$mod, h, movefocus, l"
-            "$mod, j, movefocus, d"
-            "$mod, k, movefocus, u"
-            "$mod, l, movefocus, r"
+            (mkBind "SUPER + h" ''hl.dsp.focus({ direction = "left" })'')
+            (mkBind "SUPER + j" ''hl.dsp.focus({ direction = "down" })'')
+            (mkBind "SUPER + k" ''hl.dsp.focus({ direction = "up" })'')
+            (mkBind "SUPER + l" ''hl.dsp.focus({ direction = "right" })'')
 
             # Move
-            "$mod SHIFT, h, movewindow, l"
-            "$mod SHIFT, j, movewindow, d"
-            "$mod SHIFT, k, movewindow, u"
-            "$mod SHIFT, l, movewindow, r"
+            (mkBind "SUPER + SHIFT + h" ''hl.dsp.window.move({ direction = "left" })'')
+            (mkBind "SUPER + SHIFT + j" ''hl.dsp.window.move({ direction = "down" })'')
+            (mkBind "SUPER + SHIFT + k" ''hl.dsp.window.move({ direction = "up" })'')
+            (mkBind "SUPER + SHIFT + l" ''hl.dsp.window.move({ direction = "right" })'')
 
-            # Swtich to workspace
-            "$mod, 1, workspace, 1"
-            "$mod, 2, workspace, 2"
-            "$mod, 3, workspace, 3"
-            "$mod, 4, workspace, 4"
-            "$mod, 5, workspace, 5"
-            "$mod, 6, workspace, 6"
-            "$mod, 7, workspace, 7"
-            "$mod, 8, workspace, 8"
-            "$mod, 9, workspace, 9"
-            "$mod, 0, workspace, 10"
+            # Switch to workspace
+            (mkBind "SUPER + 1" "hl.dsp.focus({ workspace = 1 })")
+            (mkBind "SUPER + 2" "hl.dsp.focus({ workspace = 2 })")
+            (mkBind "SUPER + 3" "hl.dsp.focus({ workspace = 3 })")
+            (mkBind "SUPER + 4" "hl.dsp.focus({ workspace = 4 })")
+            (mkBind "SUPER + 5" "hl.dsp.focus({ workspace = 5 })")
+            (mkBind "SUPER + 6" "hl.dsp.focus({ workspace = 6 })")
+            (mkBind "SUPER + 7" "hl.dsp.focus({ workspace = 7 })")
+            (mkBind "SUPER + 8" "hl.dsp.focus({ workspace = 8 })")
+            (mkBind "SUPER + 9" "hl.dsp.focus({ workspace = 9 })")
+            (mkBind "SUPER + 0" "hl.dsp.focus({ workspace = 10 })")
 
-            # Move container to workspace
-            "$mod SHIFT, 1, movetoworkspacesilent, 1"
-            "$mod SHIFT, 2, movetoworkspacesilent, 2"
-            "$mod SHIFT, 3, movetoworkspacesilent, 3"
-            "$mod SHIFT, 4, movetoworkspacesilent, 4"
-            "$mod SHIFT, 5, movetoworkspacesilent, 5"
-            "$mod SHIFT, 6, movetoworkspacesilent, 6"
-            "$mod SHIFT, 7, movetoworkspacesilent, 7"
-            "$mod SHIFT, 8, movetoworkspacesilent, 8"
-            "$mod SHIFT, 9, movetoworkspacesilent, 9"
-            "$mod SHIFT, 0, movetoworkspacesilent, 10"
+            # Move container to workspace silently
+            (mkBind "SUPER + SHIFT + 1" "hl.dsp.window.move({ workspace = 1, silent = true })")
+            (mkBind "SUPER + SHIFT + 2" "hl.dsp.window.move({ workspace = 2, silent = true })")
+            (mkBind "SUPER + SHIFT + 3" "hl.dsp.window.move({ workspace = 3, silent = true })")
+            (mkBind "SUPER + SHIFT + 4" "hl.dsp.window.move({ workspace = 4, silent = true })")
+            (mkBind "SUPER + SHIFT + 5" "hl.dsp.window.move({ workspace = 5, silent = true })")
+            (mkBind "SUPER + SHIFT + 6" "hl.dsp.window.move({ workspace = 6, silent = true })")
+            (mkBind "SUPER + SHIFT + 7" "hl.dsp.window.move({ workspace = 7, silent = true })")
+            (mkBind "SUPER + SHIFT + 8" "hl.dsp.window.move({ workspace = 8, silent = true })")
+            (mkBind "SUPER + SHIFT + 9" "hl.dsp.window.move({ workspace = 9, silent = true })")
+            (mkBind "SUPER + SHIFT + 0" "hl.dsp.window.move({ workspace = 10, silent = true })")
 
             # Control tiling
-            "$mod, S, layoutmsg, togglesplit"
-            "$mod, P, pseudo, # dwindle"
-            "$mod, V, togglefloating,"
-            "$mod ALT, O, exec, ${hyprland-sticky-popout}"
+            (mkBind "SUPER + S" ''hl.dsp.layout("togglesplit")'')
+            (mkBind "SUPER + P" "hl.dsp.window.pseudo()")
+            (mkBind "SUPER + V" ''hl.dsp.window.float({ action = "toggle" })'')
+            (mkExec "SUPER + ALT + O" "${hyprland-sticky-popout}")
 
             # Quake terminal & scratchpad
-            "$mod, grave, exec, ${hyprland-quake-terminal}"
-            "$mod SHIFT, grave, togglespecialworkspace, scratchpad"
-            "$mod CTRL SHIFT, grave, movetoworkspacesilent, special:scratchpad"
+            (mkExec "SUPER + grave" "${hyprland-quake-terminal}")
+            (mkBind "SUPER + SHIFT + grave" ''hl.dsp.workspace.toggle_special("scratchpad")'')
+            (mkBind "SUPER + CTRL + SHIFT + grave" ''hl.dsp.window.move({ workspace = "special:scratchpad", silent = true })'')
 
             # Screenshots
-            ", PRINT, exec, ${getExe pkgs.hyprshot} -m region"
-            "SHIFT, PRINT, exec, ${getExe pkgs.hyprshot} -m window"
-            "CTRL, PRINT, exec, ${getExe pkgs.hyprshot} -m output"
+            (mkExec "PRINT" "${getExe pkgs.hyprshot} -m region")
+            (mkExec "SHIFT + PRINT" "${getExe pkgs.hyprshot} -m window")
+            (mkExec "CTRL + PRINT" "${getExe pkgs.hyprshot} -m output")
 
             # Color picker
-            "$mod, PRINT, exec, ${getExe pkgs.hyprpicker} -a"
+            (mkExec "SUPER + PRINT" "${getExe pkgs.hyprpicker} -a")
 
             # clipboard
-            "$mod Shift, C, exec, ${pkgs.cliphist}/bin/cliphist list | ${config.programs.rofi.finalPackage}/bin/rofi -dmenu | ${pkgs.cliphist}/bin/cliphist decode | wl-copy"
+            (mkExec "SUPER + SHIFT + C" "${pkgs.cliphist}/bin/cliphist list | ${config.programs.rofi.finalPackage}/bin/rofi -dmenu | ${pkgs.cliphist}/bin/cliphist decode | wl-copy")
 
             # Start default apps
-            "$mod, return, exec, $terminal"
-            "$mod SHIFT, F, exec, $fileManager"
-            "$mod, B, exec, $browser"
-            "$mod, M, exec, $webapp gmail.com"
-            "$mod, N, exec, $terminal -e nvim"
-            "$mod, T, exec, $terminal -e btop"
-            "$mod SHIFT, D, exec, $terminal -e lazydocker"
-            "$mod, G, exec, $messenger"
-            "$mod, O, exec, logseq"
-            "$mod SHIFT, V, exec, $passwordManager"
-            "$mod, E, exec, $webapp calendar.google.com"
+            (mkExec "SUPER + return" terminal)
+            (mkExec "SUPER + SHIFT + F" fileManager)
+            (mkExec "SUPER + B" browser)
+            (mkExec "SUPER + M" "${webapp} gmail.com")
+            (mkExec "SUPER + N" "${terminal} -e nvim")
+            (mkExec "SUPER + T" "${terminal} -e btop")
+            (mkExec "SUPER + SHIFT + D" "${terminal} -e lazydocker")
+            (mkExec "SUPER + G" messenger)
+            (mkExec "SUPER + O" "logseq")
+            (mkExec "SUPER + SHIFT + V" passwordManager)
+            (mkExec "SUPER + E" "${webapp} calendar.google.com")
 
             # fullscreen
-            "$mod, F, fullscreen"
+            (mkBind "SUPER + F" "hl.dsp.window.fullscreen()")
 
             # kill app
-            "$mod SHIFT, q, killactive"
+            (mkBind "SUPER + SHIFT + q" "hl.dsp.window.close()")
 
             # lock screen
-            "$mod SHIFT, X, exec, ${getExe pkgs.hyprlock}"
+            (mkExec "SUPER + SHIFT + X" "${getExe pkgs.hyprlock}")
 
             # shortcut help
-            "$mod SHIFT, Slash, exec, ${getExe hyprland-help-keybinds}"
+            (mkExec "SUPER + SHIFT + Slash" "${getExe hyprland-help-keybinds}")
 
             # resize windows
-            "$mod, R, submap, resize"
-            "$mod ALT, h, resizeactive, -50 0"
-            "$mod ALT, j, resizeactive, 0 50"
-            "$mod ALT, k, resizeactive, 0 -50"
-            "$mod ALT, l, resizeactive, 50 0"
+            (mkBind "SUPER + R" ''hl.dsp.submap("resize")'')
+            (mkBind "SUPER + ALT + h" "hl.dsp.window.resize({ x = -50, y = 0, relative = true })")
+            (mkBind "SUPER + ALT + j" "hl.dsp.window.resize({ x = 0, y = 50, relative = true })")
+            (mkBind "SUPER + ALT + k" "hl.dsp.window.resize({ x = 0, y = -50, relative = true })")
+            (mkBind "SUPER + ALT + l" "hl.dsp.window.resize({ x = 50, y = 0, relative = true })")
+
+            # Move/resize windows with mainMod + LMB/RMB and dragging
+            (mkBindOpts "SUPER + mouse:272" "hl.dsp.window.drag()" {mouse = true;})
+            (mkBindOpts "SUPER + SHIFT + mouse:272" "hl.dsp.window.resize()" {mouse = true;})
+
+            # Laptop multimedia keys for volume and LCD brightness
+            (mkExecOpts "XF86AudioRaiseVolume" "${pkgs.wireplumber}/bin/wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+" {
+              locked = true;
+              repeating = true;
+            })
+            (mkExecOpts "XF86AudioLowerVolume" "${pkgs.wireplumber}/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-" {
+              locked = true;
+              repeating = true;
+            })
+            (mkExecOpts "XF86AudioMute" "${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" {
+              locked = true;
+              repeating = true;
+            })
+            (mkExecOpts "XF86AudioMicMute" "${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle" {
+              locked = true;
+              repeating = true;
+            })
+            (mkExecOpts "XF86MonBrightnessUp" "${getExe pkgs.brightnessctl} -e4 -n2 set 5%+" {
+              locked = true;
+              repeating = true;
+            })
+            (mkExecOpts "XF86MonBrightnessDown" "${getExe pkgs.brightnessctl} -e4 -n2 set 5%-" {
+              locked = true;
+              repeating = true;
+            })
           ]
           ++ lib.optionals config.modules.desktop.tools.ocr.enable [
             # Region OCR
-            "$mod CTRL, PRINT, exec, ${getExe config.modules.desktop.tools.ocr.package}"
+            (mkExec "SUPER + CTRL + PRINT" "${getExe config.modules.desktop.tools.ocr.package}")
           ]
           ++ lib.optionals config.modules.desktop.tools.satty.enable [
             # Annotated & redacted region screenshot (satty)
-            "$mod SHIFT, PRINT, exec, ${getExe config.modules.desktop.tools.satty.package}"
+            (mkExec "SUPER + SHIFT + PRINT" "${getExe config.modules.desktop.tools.satty.package}")
           ];
-
-        bindm = [
-          # Move/resize windows with mainMod + LMB/RMB and dragging
-          "$mod, mouse:272, movewindow"
-          "$mod SHIFT, mouse:272, resizewindow"
-        ];
-
-        bindel = [
-          # Laptop multimedia keys for volume and LCD brightness
-          ",XF86AudioRaiseVolume, exec, ${pkgs.wireplumber}/bin/wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"
-          ",XF86AudioLowerVolume, exec, ${pkgs.wireplumber}/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
-          ",XF86AudioMute, exec, ${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
-          ",XF86AudioMicMute, exec, ${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
-          ",XF86MonBrightnessUp, exec, ${getExe pkgs.brightnessctl} -e4 -n2 set 5%+"
-          ",XF86MonBrightnessDown, exec, ${getExe pkgs.brightnessctl} -e4 -n2 set 5%-"
-        ];
-
-        exec-once = [
-          "${getExe pkgs.wl-clip-persist} --clipboard regular & ${getExe pkgs.clipse} -listen"
-          "${getExe pkgs.hyprland-monitor-attached} ${monitor-attached}"
-          # Home Manager installs wallpapers as symlinks; follow them when selecting one.
-          "${getExe pkgs.awww} img $(find -L ${cfg.wallpapersPath} -maxdepth 1 -type f | shuf -n 1)"
-        ];
-
-        workspace = [
-          "1, monitor:DP-3, default:true, persistent:true"
-          "2, monitor:DP-3"
-          "3, monitor:DP-3"
-          "4, monitor:DP-3"
-          "5, monitor:DP-3"
-          "6, monitor:DP-3"
-          "7, monitor:DP-2"
-          "8, monitor:DP-2"
-          "9, monitor:DP-2"
-          "10, monitor:DP-2, default:true, persistent:true"
-        ];
-
-        windowrule =
-          [
-            "match:class ^(org.twosheds.iwgtk|[Bb]lueman-manager|[Bb]lueman-adapters|org.blueman.Manager|org.blueman.Adapters)$, float on"
-            "match:class ^([Bb]lueman-manager|[Bb]lueman-adapters|org.blueman.Manager|org.blueman.Adapters)$, size 800 600"
-            "match:tag password-manager, float on, size monitor_w*0.5 monitor_h*0.5"
-            "match:class ^(org.my.yazi)$, float on"
-            "match:class ^(org.my.yazi)$, size monitor_w*0.7 monitor_h*0.7"
-            "match:class ^(org.my.quake)$, float on"
-            "match:class ^(org.my.quake)$, size monitor_w*0.8 monitor_h*0.45"
-            "match:class ^(org.my.quake)$, move (monitor_w-window_w)/2 20"
-            "match:class ^(org.my.quake)$, workspace special:quake"
-          ]
-          ++ lib.optionals config.modules.desktop.tools.satty.enable [
-            "match:class ^(com\\.gabm\\.satty)$, float on"
-            "match:class ^(com\\.gabm\\.satty)$, center on"
-          ];
-
-        general = {
-          gaps_in = 5;
-          gaps_out = 10;
-
-          border_size = 2;
-
-          # https://wiki.hyprland.org/Configuring/Variables/#variable-types for info about colors
-          "col.active_border" = "rgba(33ccffee) rgba(00ff99ee) 45deg";
-          "col.inactive_border" = "rgba(595959aa)";
-
-          # Set to true enable resizing windows by clicking and dragging on borders and gaps
-          resize_on_border = false;
-
-          # Please see https://wiki.hyprland.org/Configuring/Tearing/ before you turn this on
-          allow_tearing = false;
-
-          layout = "dwindle";
-        };
-
-        # https://wiki.hyprland.org/Configuring/Variables/#decoration
-        decoration = {
-          rounding = 0;
-
-          shadow = {
-            enabled = true;
-            range = 2;
-            render_power = 3;
-            color = "rgba(1a1a1aee)";
-          };
-
-          # https://wiki.hyprland.org/Configuring/Variables/#blur
-          blur = {
-            enabled = true;
-            size = 3;
-            passes = 1;
-
-            vibrancy = 0.1696;
-          };
-        };
-
-        # https://wiki.hyprland.org/Configuring/Variables/#animations
-        animations = {
-          enabled = "yes";
-
-          # Default animations, see https://wiki.hyprland.org/Configuring/Animations/ for more
-
-          bezier = [
-            "easeOutQuint,0.23,1,0.32,1"
-            "easeInOutCubic,0.65,0.05,0.36,1"
-            "linear,0,0,1,1"
-            "almostLinear,0.5,0.5,0.75,1.0"
-            "quick,0.15,0,0.1,1"
-          ];
-
-          animation = [
-            "global, 1, 10, default"
-            "border, 1, 5.39, easeOutQuint"
-            "windows, 1, 4.79, easeOutQuint"
-            "windowsIn, 1, 4.1, easeOutQuint, popin 87%"
-            "windowsOut, 1, 1.49, linear, popin 87%"
-            "fadeIn, 1, 1.73, almostLinear"
-            "fadeOut, 1, 1.46, almostLinear"
-            "fade, 1, 3.03, quick"
-            "layers, 1, 3.81, easeOutQuint"
-            "layersIn, 1, 4, easeOutQuint, fade"
-            "layersOut, 1, 1.5, linear, fade"
-            "fadeLayersIn, 1, 1.79, almostLinear"
-            "fadeLayersOut, 1, 1.39, almostLinear"
-            "workspaces, 0, 0, ease"
-          ];
-        };
-
-        # See https://wiki.hyprland.org/Configuring/Dwindle-Layout/ for more
-        dwindle = {
-          preserve_split = true; # Needed for togglesplit to work
-          force_split = 2; # Always split on the right
-        };
-
-        # See https://wiki.hyprland.org/Configuring/Master-Layout/ for more
-        master = {
-          new_status = "master";
-        };
-
-        # https://wiki.hyprland.org/Configuring/Variables/#misc
-        misc = {
-          disable_hyprland_logo = true;
-          disable_splash_rendering = true;
-        };
       };
 
-      extraConfig = ''
-        submap = resize
-        binde = , h, resizeactive, -50 0
-        binde = , j, resizeactive, 0 50
-        binde = , k, resizeactive, 0 -50
-        binde = , l, resizeactive, 50 0
-        binde = Shift, h, resizeactive, -10 0
-        binde = Shift, j, resizeactive, 0 10
-        binde = Shift, k, resizeactive, 0 -10
-        binde = Shift, l, resizeactive, 10 0
-        bind = , escape, submap, reset
-        submap = reset
-      '';
+      submaps.resize.settings.bind = [
+        (mkBindOpts "h" "hl.dsp.window.resize({ x = -50, y = 0, relative = true })" {repeating = true;})
+        (mkBindOpts "j" "hl.dsp.window.resize({ x = 0, y = 50, relative = true })" {repeating = true;})
+        (mkBindOpts "k" "hl.dsp.window.resize({ x = 0, y = -50, relative = true })" {repeating = true;})
+        (mkBindOpts "l" "hl.dsp.window.resize({ x = 50, y = 0, relative = true })" {repeating = true;})
+        (mkBindOpts "SHIFT + h" "hl.dsp.window.resize({ x = -10, y = 0, relative = true })" {repeating = true;})
+        (mkBindOpts "SHIFT + j" "hl.dsp.window.resize({ x = 0, y = 10, relative = true })" {repeating = true;})
+        (mkBindOpts "SHIFT + k" "hl.dsp.window.resize({ x = 0, y = -10, relative = true })" {repeating = true;})
+        (mkBindOpts "SHIFT + l" "hl.dsp.window.resize({ x = 10, y = 0, relative = true })" {repeating = true;})
+        (mkBind "escape" ''hl.dsp.submap("reset")'')
+      ];
     };
   };
 }

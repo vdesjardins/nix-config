@@ -488,15 +488,51 @@ in {
     };
 
     wayland.windowManager.hyprland.settings = {
-      windowrule = [
-        "match:class (firefox), match:title (Picture-in-Picture), float on"
-        "match:class (firefox), match:title (Picture-in-Picture), size 1500 1000"
-        "match:class (firefox), match:title ^Extension:.*Bitwarden.*, float on"
-        "match:class (firefox), match:title ^Extension:.*Bitwarden.*, size 400 600"
-        "match:class (firefox), match:title (Gmail), workspace 9"
-        "match:class (firefox), match:title (mail.proton.me), workspace 9"
-        "match:class (firefox), match:title (dicord.com), workspace 7"
-        "match:class (firefox), match:title .*Google Calendar.*, workspace 8"
+      window_rule = [
+        {
+          match = {
+            class = "firefox";
+            title = "Picture-in-Picture";
+          };
+          float = true;
+          size = "1500 1000";
+        }
+        {
+          match = {
+            class = "firefox";
+            title = "^Extension:.*Bitwarden.*";
+          };
+          float = true;
+          size = "400 600";
+        }
+        {
+          match = {
+            class = "firefox";
+            title = "Gmail";
+          };
+          workspace = 9;
+        }
+        {
+          match = {
+            class = "firefox";
+            title = "mail.proton.me";
+          };
+          workspace = 9;
+        }
+        {
+          match = {
+            class = "firefox";
+            title = "discord.com";
+          };
+          workspace = 7;
+        }
+        {
+          match = {
+            class = "firefox";
+            title = ".*Google Calendar.*";
+          };
+          workspace = 8;
+        }
       ];
     };
 

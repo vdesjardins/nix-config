@@ -240,7 +240,7 @@ in {
     wayland.windowManager.hyprland.settings.env =
       mkIf
       (config.wayland.windowManager.hyprland.enable or false)
-      (lib.mapAttrsToList (k: v: "${k},${v}") piEnvVars);
+      (lib.mapAttrsToList (k: v: {_args = [k v];}) piEnvVars);
 
     programs = {
       bash.shellAliases = {

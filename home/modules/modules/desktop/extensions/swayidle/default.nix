@@ -87,7 +87,12 @@ in {
     wayland.windowManager.hyprland = {
       settings.bind = [
         # lock session
-        "$mod SHIFT, X, exec, ${lockerCommand}"
+        {
+          _args = [
+            "SUPER + SHIFT + X"
+            (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} lockerCommand})")
+          ];
+        }
       ];
     };
 
