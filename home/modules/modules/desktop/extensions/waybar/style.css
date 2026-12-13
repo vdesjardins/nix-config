@@ -151,7 +151,7 @@ window#waybar {
   border-radius: 0px 5px 5px 0px;
 }
 
-#idle_inhibitor,
+#custom-toggles,
 #gamemode,
 #tray {
   color: #b48ead;
@@ -165,10 +165,6 @@ window#waybar {
   color: #ffffff;
 }
 
-#idle_inhibitor {
-  padding-right: 15px;
-}
-
-#idle_inhibitor.activated {
-  color: #9ece6a;
+#custom-toggles.active {
+  color: #e0af68;
 }

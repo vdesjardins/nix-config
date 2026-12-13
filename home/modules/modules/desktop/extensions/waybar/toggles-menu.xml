@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <object class="GtkMenu" id="menu">
+    <child>
+      <object class="GtkMenuItem" id="nightlight">
+        <property name="label">Toggle Night Light</property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkMenuItem" id="dnd">
+        <property name="label">Toggle Do Not Disturb</property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkMenuItem" id="idle">
+        <property name="label">Toggle Stay Awake</property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkSeparatorMenuItem" id="sep-1"/>
+    </child>
+    <child>
+      <object class="GtkMenuItem" id="zen">
+        <property name="label">Toggle Zen Mode</property>
+      </object>
+    </child>
+  </object>
+</interface>
