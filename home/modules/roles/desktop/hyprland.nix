@@ -15,12 +15,15 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.desktop.window-managers.hyprland = {
-      enable = true;
-      inherit wallpapersPath;
-    };
-    modules.desktop.tools.fcitx5 = {
-      enable = true;
+    modules.desktop = {
+      window-managers.hyprland = {
+        enable = true;
+        inherit wallpapersPath;
+      };
+      tools = {
+        fcitx5.enable = true;
+        ocr.enable = lib.mkDefault true;
+      };
     };
   };
 }
