@@ -13,7 +13,11 @@ in {
     enable = lib.mkEnableOption "Browse MCP browser control for enabled agents";
     package = lib.mkOption {
       type = lib.types.package;
-      default = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode-browse;
+      default = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode-browse.overrideAttrs (old: {
+        # Relay tests allow only two seconds for mock browsers to connect.
+        # Avoid contention between concurrent browser instances on busy builders.
+        checkFlags = (old.checkFlags or []) ++ ["--test-threads=1"];
+      });
       description = "Browse package from the pinned llm-agents input";
     };
   };

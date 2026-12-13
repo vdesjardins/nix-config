@@ -33,7 +33,8 @@ def "main nix-update" [
 		"tinted-jjui", "tmux-mcp", "vimPlugins-markdown-toc-nvim",
 		"officecli-skills", "parallel-agent-skills", "pstack-skills", "pi-telegram", "pi-files-widget",
 		"pi-markdown-preview", "skill-tmux", "skill-reviewer",
-		"mcp-server-git", "ketall", "writing-skills",
+		# The servers monorepo's release tags belong to individual packages.
+		"mcp-server-git", "mcp-server-sequential-thinking", "ketall", "writing-skills",
 		"git-mcp",
 		"vimPlugins-kcl", "vimPlugins-codecompanion-history",
 		"vimPlugins-blink-emoji", "vimPlugins-blink-copilot",

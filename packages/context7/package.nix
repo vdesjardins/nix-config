@@ -6,16 +6,16 @@
 }:
 buildNpmPackage rec {
   pname = "context7";
-  version = "4.9.8";
+  version = "4.9.9";
 
   # Upstream now releases from a pnpm monorepo. The npm archive includes
   # the compiled MCP server, without requiring the workspace build tooling.
   src = fetchurl {
     url = "https://registry.npmjs.org/@upstash/context7-mcp/-/context7-mcp-${version}.tgz";
-    hash = "sha256-+rUNiyBz5zQ86v3wLHli9dUEH1GTWPfiAxFIuL08uK8=";
+    hash = "sha256-KS8VTTkKw5A5DeXUxKJrxYE0xbz8w9aM1VH5VkuO3V0=";
   };
 
-  npmDepsHash = "sha256-VqeslDCS76OVTOOs+9zYdsC54DO7TlbQ4KBLsbwBqUA=";
+  npmDepsHash = "sha256-PROdNtR8ugWUUAwsHZ1316Nx4eMM+0LQ6moUjlQYKno=";
   dontNpmBuild = true;
 
   packageLock = ./package-lock.json;

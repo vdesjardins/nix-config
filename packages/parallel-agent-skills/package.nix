@@ -5,13 +5,13 @@
 }:
 stdenv.mkDerivation rec {
   pname = "parallel-agent-skills";
-  version = "0.13.0-unstable-2026-12-07";
+  version = "0.13.2-unstable-2026-12-09";
 
   src = fetchFromGitHub {
     owner = "parallel-web";
     repo = "parallel-agent-skills";
-    rev = "3c2399c7d5f3018f66d2c23d4f27d43bd3b3528e";
-    hash = "sha256-5sy1D6ZLSAjKHQPIr9XEAEFAKS1wjM+d1wmTKCC8plk=";
+    rev = "cfe7c6bed4dbf584b36fe520f2c0494f45a58cc6";
+    hash = "sha256-o1tvFoAYukKdCiVnNRVTA9hCCvWlUJbnyTEIPYbP3zY=";
   };
 
   sourceRoot = "source/skills";

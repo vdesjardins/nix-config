@@ -5,13 +5,13 @@
 }:
 buildGoModule rec {
   pname = "mcp-grafana";
-  version = "2.6.0";
+  version = "2.8.0";
 
   src = fetchFromGitHub {
     owner = "grafana";
     repo = "mcp-grafana";
     tag = "v${version}";
-    hash = "sha256-l/4UdkYsr2LlmREypTxRQa1IvQTSQZQU/PEGPulRlMA=";
+    hash = "sha256-vv3cWHE9OdN0Fg/fEXto581ENvAcJF5OtgleRQ4MITk=";
   };
 
   vendorHash = "sha256-PMHiKyWWhh+woeLFIGACBZ0VvKkaxkwqtqWf3mC/CkQ=";

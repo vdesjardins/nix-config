@@ -6,11 +6,11 @@
 }:
 stdenvNoCC.mkDerivation rec {
   pname = "exa-mcp-server";
-  version = "3.5.1";
+  version = "3.5.2";
 
   src = fetchurl {
     url = "https://registry.npmjs.org/exa-mcp-server/-/exa-mcp-server-${version}.tgz";
-    hash = "sha256-qOI7h/mXP8D915BGZvvZyEH+oCWxv9QBerjBsNEfKg8=";
+    hash = "sha256-7L+GItgTZaMpZolFp07mlluq4sV485kDYWiEAXZh4Gw=";
   };
 
   nativeBuildInputs = [nodejs];
