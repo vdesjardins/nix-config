@@ -278,7 +278,7 @@ def do_rebase(
         "target_advanced": target_advanced,
         "message": (
             f"Rebase succeeded, but '{target_ref}' advanced again to {latest_target_oid[:12]}. "
-            "Do not loop indefinitely; decide whether to perform one explicit re-rebase."
+            "Do not retry automatically; decide whether to perform one explicit re-rebase."
             if target_advanced and latest_target_oid
             else f"Rebased '{check['branch']}' onto '{target_ref}' ({check['target_oid'][:12]}). "
             "Inspect the rewritten diff and rerun affected validation before pushing."
