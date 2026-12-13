@@ -70,6 +70,13 @@
     ai = {
       tools = {
         enable = true;
+        graphify.enable = false;
+        open-code-review.enable = false;
+        skills = {
+          officecli.enable = false; # Keep the CLI for occasional document work.
+          skill-creator.enable = true;
+          skill-reviewer.enable = true;
+        };
         mcp = {
           grafana.grafanaUrl = "https://grafana.kube-stack.org";
           memory-service.enable = true;
