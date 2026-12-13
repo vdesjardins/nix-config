@@ -42,6 +42,20 @@ in {
       };
     };
 
+    toggles = {
+      enable = mkEnableOption "desktop toggle status indicators";
+      command = mkOption {
+        type = str;
+        default = "desktop-toggle";
+        description = "Command used to query and open desktop toggles";
+      };
+      signal = mkOption {
+        type = lib.types.ints.positive;
+        default = 8;
+        description = "RTMIN+N signal number used to refresh the toggles indicator";
+      };
+    };
+
     music = {
       enable = mkEnableOption "current media and playback controls through MPRIS";
       player = mkOption {
@@ -86,7 +100,10 @@ in {
           height = 40;
           fixed-center = true;
           modules-left = ["sway/workspaces" "sway/mode" "hyprland/workspaces" "hyprland/mode" "niri/workspaces"];
-          modules-center = ["cpu" "memory" "disk" "temperature" "idle_inhibitor" "tray" "gamemode"];
+          modules-center =
+            ["cpu" "memory" "disk" "temperature"]
+            ++ lib.optional cfg.toggles.enable "custom/toggles"
+            ++ ["tray" "gamemode"];
           modules-right =
             lib.optional cfg.music.enable "mpris"
             ++ ["wireplumber" "wireplumber#source" "backlight" "network"]
@@ -129,6 +146,22 @@ in {
               if config.programs.firefox.enable
               then "${lib.getExe config.programs.firefox.finalPackage} --new-window http://localhost:631/jobs/"
               else "${lib.getExe' pkgs.xdg-utils "xdg-open"} http://localhost:631/jobs/";
+          };
+
+          "custom/toggles" = mkIf cfg.toggles.enable {
+            exec = "${cfg.toggles.command} waybar";
+            return-type = "json";
+            interval = 30;
+            signal = cfg.toggles.signal;
+            tooltip = true;
+            menu = "on-click";
+            menu-file = "${./toggles-menu.xml}";
+            menu-actions = {
+              nightlight = "${cfg.toggles.command} nightlight toggle";
+              dnd = "${cfg.toggles.command} dnd toggle";
+              idle = "${cfg.toggles.command} idle toggle";
+              zen = "${cfg.toggles.command} zen toggle";
+            };
           };
 
           "sway/workspaces" = {
@@ -181,14 +214,6 @@ in {
 
           "sway/mode" = {
             format = "<span style=\"italic\">{}</span>";
-          };
-
-          "idle_inhibitor" = {
-            format = "{icon}";
-            format-icons = {
-              activated = "";
-              deactivated = "";
-            };
           };
 
           "tray" = {
