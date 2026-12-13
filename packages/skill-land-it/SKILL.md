@@ -160,19 +160,19 @@ Create (`gh pr create --base <base>`) or update (`gh pr edit`) the PR using
 ```markdown
 ## Summary
 
-<!-- 1-3 sentences explaining the overall goal and why this change is needed -->
+<1-3 sentences explaining the overall goal and why this change is needed>
 
 ## What Changed
 
-<!-- Bullet list of key changes, grouped logically from the commits -->
+<Bullet list of key changes, grouped logically from the commits>
 
 ## Why / Context
 
-<!-- Motivation, trade-offs, or non-obvious decisions from the session -->
+<Motivation, trade-offs, or non-obvious decisions from the session>
 
 ## Verification
 
-<!-- Exact post-rebase commands run and what was verified (or could not be run) -->
+<Exact post-rebase validation run and what was verified (or could not be run)>
 ```
 
 ## Quick Reference
@@ -192,7 +192,8 @@ Create (`gh pr create --base <base>`) or update (`gh pr edit`) the PR using
   branches/remotes.
 - **Skipping post-rebase validation:** Trusting pre-rebase test results after
   replaying commits onto new upstream code.
-- **Unconditional force push:** Using `git push --force` instead of an explicit
-  `--force-with-lease=<branch>:<expected_oid>` lease.
+- **Unconditional force push:** Omitting the explicit
+  `--force-with-lease=<branch>:<expected_oid>` lease when updating a rebased
+  branch.
 - **Destructive recovery:** Auto-stashing dirty edits or discarding rebase
   conflicts instead of stopping cleanly.

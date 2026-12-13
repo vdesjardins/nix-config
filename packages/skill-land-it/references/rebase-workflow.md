@@ -47,12 +47,16 @@ once more to check if the target moved while rebasing:
 
 - Capture `expected_remote_oid` from `preflight` (before rebasing).
 
-- When history was rewritten on an already-pushed branch, push with:
+- When history was rewritten on an already-pushed branch, generate the
+  explicit-OID lease push command (`--force-with-lease=<branch>:<expected_oid>`
+  and `--force-if-includes`) via:
 
   ```bash
-  git push \
-    --force-with-lease=<branch>:<expected_remote_oid> \
-    --force-if-includes <remote> HEAD:<branch>
+  python3 scripts/land_rebase.py push-plan \
+    --remote <remote> \
+    --branch <branch> \
+    --expected-remote-oid <expected_remote_oid> \
+    --history-rewritten
   ```
 
 - If the remote rejects the push (`stale info`), the remote branch moved since
