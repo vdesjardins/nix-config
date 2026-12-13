@@ -26,8 +26,11 @@ in {
         inherit wallpapersPath;
       };
 
-      tools.fcitx5.enable = true;
-      tools.ocr.enable = lib.mkDefault true;
+      tools = {
+        fcitx5.enable = true;
+        ocr.enable = lib.mkDefault true;
+        satty.enable = lib.mkDefault true;
+      };
     };
   };
 }
