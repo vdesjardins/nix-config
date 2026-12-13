@@ -1,0 +1,367 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  inherit (lib) getExe getExe' mkDefault mkIf mkOption;
+  inherit (lib.options) mkEnableOption;
+  inherit (lib.types) int;
+
+  cfg = config.modules.desktop.extensions.desktop-toggles;
+
+  desktopToggle = pkgs.writeShellApplication {
+    name = "desktop-toggle";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.dunst
+      pkgs.jq
+      pkgs.procps
+      pkgs.rofi
+      pkgs.systemd
+      pkgs.wlsunset
+    ];
+    text = ''
+      set -euo pipefail
+
+      NIGHTLIGHT_TEMP=${toString cfg.nightLightTemp}
+      NIGHTLIGHT_HIGH_TEMP=$((NIGHTLIGHT_TEMP + 1))
+      WAYBAR_SIGNAL=${toString cfg.waybarSignal}
+      HYPRLAND_GAPS_IN=${toString cfg.hyprlandGapsIn}
+      HYPRLAND_GAPS_OUT=${toString cfg.hyprlandGapsOut}
+
+      STATE_DIR="''${DESKTOP_TOGGLES_STATE_DIR:-''${XDG_STATE_HOME:-$HOME/.local/state}/desktop-toggles}"
+      ZEN_STATE_FILE="$STATE_DIR/zen"
+
+      WLSUNSET_BIN="''${DESKTOP_TOGGLES_WLSUNSET:-${getExe pkgs.wlsunset}}"
+      DUNSTCTL_BIN="''${DESKTOP_TOGGLES_DUNSTCTL:-${getExe' pkgs.dunst "dunstctl"}}"
+      SYSTEMCTL_BIN="''${DESKTOP_TOGGLES_SYSTEMCTL:-${getExe' pkgs.systemd "systemctl"}}"
+      HYPRCTL_BIN="''${DESKTOP_TOGGLES_HYPRCTL:-${getExe' pkgs.hyprland "hyprctl"}}"
+      PKILL_BIN="''${DESKTOP_TOGGLES_PKILL:-${getExe' pkgs.procps "pkill"}}"
+      PGREP_BIN="''${DESKTOP_TOGGLES_PGREP:-${getExe' pkgs.procps "pgrep"}}"
+      ROFI_BIN="''${DESKTOP_TOGGLES_ROFI:-${getExe config.programs.rofi.finalPackage}}"
+
+      signal_waybar() {
+        "$PKILL_BIN" "-RTMIN+''${WAYBAR_SIGNAL}" waybar >/dev/null 2>&1 || true
+      }
+
+      is_hyprland() {
+        case "''${XDG_CURRENT_DESKTOP:-}" in
+          *[Hh]yprland*) return 0 ;;
+          *[Nn]iri*|*[Ss]way*) return 1 ;;
+        esac
+        [[ -n "''${HYPRLAND_INSTANCE_SIGNATURE:-}" && -z "''${NIRI_SOCKET:-}" && -z "''${SWAYSOCK:-}" ]]
+      }
+
+      detect_idle_service() {
+        if is_hyprland; then
+          printf '%s\n' "hypridle.service"
+        else
+          printf '%s\n' "swayidle.service"
+        fi
+      }
+
+      nightlight_status() {
+        if "$PGREP_BIN" -x wlsunset >/dev/null 2>&1; then
+          printf 'on\n'
+        else
+          printf 'off\n'
+        fi
+      }
+
+      nightlight_set() {
+        case "$1" in
+          on)
+            if [[ "$(nightlight_status)" != "on" ]]; then
+              nohup "$WLSUNSET_BIN" -t "$NIGHTLIGHT_TEMP" -T "$NIGHTLIGHT_HIGH_TEMP" >/dev/null 2>&1 &
+            fi
+            ;;
+          off)
+            "$PKILL_BIN" -x wlsunset >/dev/null 2>&1 || true
+            ;;
+          toggle)
+            if [[ "$(nightlight_status)" == "on" ]]; then
+              nightlight_set off
+            else
+              nightlight_set on
+            fi
+            return 0
+            ;;
+          status)
+            nightlight_status
+            return 0
+            ;;
+          *)
+            echo "Usage: desktop-toggle nightlight [on|off|toggle|status]" >&2
+            exit 2
+            ;;
+        esac
+        signal_waybar
+      }
+
+      dnd_status() {
+        local paused
+        paused="$("$DUNSTCTL_BIN" is-paused 2>/dev/null || printf 'false')"
+        if [[ "$paused" == "true" ]]; then
+          printf 'on\n'
+        else
+          printf 'off\n'
+        fi
+      }
+
+      dnd_set() {
+        case "$1" in
+          on)
+            "$DUNSTCTL_BIN" set-paused true
+            ;;
+          off)
+            "$DUNSTCTL_BIN" set-paused false
+            ;;
+          toggle)
+            "$DUNSTCTL_BIN" set-paused toggle
+            ;;
+          status)
+            dnd_status
+            return 0
+            ;;
+          *)
+            echo "Usage: desktop-toggle dnd [on|off|toggle|status]" >&2
+            exit 2
+            ;;
+        esac
+        signal_waybar
+      }
+
+      idle_status() {
+        local unit
+        unit="$(detect_idle_service)"
+        if "$SYSTEMCTL_BIN" --user is-active --quiet "$unit" >/dev/null 2>&1; then
+          printf 'off\n'
+        else
+          printf 'on\n'
+        fi
+      }
+
+      idle_set() {
+        local unit
+        unit="$(detect_idle_service)"
+        case "$1" in
+          on)
+            "$SYSTEMCTL_BIN" --user stop "$unit"
+            ;;
+          off)
+            "$SYSTEMCTL_BIN" --user start "$unit"
+            ;;
+          toggle)
+            if [[ "$(idle_status)" == "on" ]]; then
+              "$SYSTEMCTL_BIN" --user start "$unit"
+            else
+              "$SYSTEMCTL_BIN" --user stop "$unit"
+            fi
+            ;;
+          status)
+            idle_status
+            return 0
+            ;;
+          *)
+            echo "Usage: desktop-toggle idle [on|off|toggle|status]" >&2
+            exit 2
+            ;;
+        esac
+        signal_waybar
+      }
+
+      zen_status() {
+        if [[ -f "$ZEN_STATE_FILE" ]]; then
+          printf 'on\n'
+        else
+          printf 'off\n'
+        fi
+      }
+
+      zen_set() {
+        case "$1" in
+          on)
+            mkdir -p "$STATE_DIR"
+            : > "$ZEN_STATE_FILE"
+            "$PKILL_BIN" -SIGUSR1 waybar >/dev/null 2>&1 || true
+            if is_hyprland; then
+              "$HYPRCTL_BIN" --batch "keyword general:gaps_in 0 ; keyword general:gaps_out 0" >/dev/null 2>&1 || true
+            fi
+            ;;
+          off)
+            rm -f "$ZEN_STATE_FILE"
+            "$PKILL_BIN" -SIGUSR1 waybar >/dev/null 2>&1 || true
+            if is_hyprland; then
+              "$HYPRCTL_BIN" --batch "keyword general:gaps_in ''${HYPRLAND_GAPS_IN} ; keyword general:gaps_out ''${HYPRLAND_GAPS_OUT}" >/dev/null 2>&1 || true
+            fi
+            ;;
+          toggle)
+            if [[ "$(zen_status)" == "on" ]]; then
+              zen_set off
+            else
+              zen_set on
+            fi
+            return 0
+            ;;
+          status)
+            zen_status
+            return 0
+            ;;
+          *)
+            echo "Usage: desktop-toggle zen [on|off|toggle|status]" >&2
+            exit 2
+            ;;
+        esac
+        signal_waybar
+      }
+
+      print_status() {
+        printf 'nightlight=%s\n' "$(nightlight_status)"
+        printf 'dnd=%s\n' "$(dnd_status)"
+        printf 'idle=%s\n' "$(idle_status)"
+        printf 'zen=%s\n' "$(zen_status)"
+      }
+
+      print_waybar() {
+        local nl dnd idle
+        nl="$(nightlight_status)"
+        dnd="$(dnd_status)"
+        idle="$(idle_status)"
+
+        local icons=()
+        local labels=()
+
+        if [[ "$nl" == "on" ]]; then
+          icons+=("󰖔")
+          labels+=("Night Light (''${NIGHTLIGHT_TEMP}K)")
+        fi
+        if [[ "$dnd" == "on" ]]; then
+          icons+=("󰂛")
+          labels+=("Do Not Disturb")
+        fi
+        if [[ "$idle" == "on" ]]; then
+          icons+=("󰅶")
+          labels+=("Stay Awake")
+        fi
+
+        if [[ ''${#icons[@]} -eq 0 ]]; then
+          jq -nc '{text: "󰔡", tooltip: "Desktop Toggles (all off)\nClick to toggle", class: "inactive"}'
+        else
+          local text tooltip
+          text="$(IFS=' '; printf '%s' "''${icons[*]}")"
+          tooltip="$(printf '%s\n' "''${labels[@]}")"$'\n'"Click to toggle"
+          jq -nc --arg text "$text" --arg tooltip "$tooltip" '{text: $text, tooltip: $tooltip, class: "active"}'
+        fi
+      }
+
+      badge() {
+        if [[ "$1" == "on" ]]; then
+          printf '[ON]'
+        else
+          printf '[OFF]'
+        fi
+      }
+
+      run_menu() {
+        local nl dnd idle zen choice
+        nl="$(nightlight_status)"
+        dnd="$(dnd_status)"
+        idle="$(idle_status)"
+        zen="$(zen_status)"
+
+        choice="$(printf '%s\n' \
+          "$(badge "$nl") Night Light (''${NIGHTLIGHT_TEMP}K)" \
+          "$(badge "$dnd") Do Not Disturb" \
+          "$(badge "$idle") Stay Awake" \
+          "$(badge "$zen") Zen Mode" \
+          | "$ROFI_BIN" -dmenu -i -p "Desktop Toggles" || true)"
+
+        case "$choice" in
+          *"Night Light"*) nightlight_set toggle ;;
+          *"Do Not Disturb"*) dnd_set toggle ;;
+          *"Stay Awake"*) idle_set toggle ;;
+          *"Zen Mode"*) zen_set toggle ;;
+          "") exit 0 ;;
+        esac
+      }
+
+      cmd="''${1:-menu}"
+      action="''${2:-toggle}"
+
+      case "$cmd" in
+        nightlight) nightlight_set "$action" ;;
+        dnd) dnd_set "$action" ;;
+        idle) idle_set "$action" ;;
+        zen) zen_set "$action" ;;
+        status) print_status ;;
+        waybar) print_waybar ;;
+        menu) run_menu ;;
+        *)
+          echo "Usage: desktop-toggle <nightlight|dnd|idle|zen|menu|status|waybar> [on|off|toggle|status]" >&2
+          exit 2
+          ;;
+      esac
+    '';
+  };
+in {
+  options.modules.desktop.extensions.desktop-toggles = {
+    enable = mkEnableOption "unified desktop toggles (night light, DND, stay-awake, Zen mode)";
+
+    nightLightTemp = mkOption {
+      type = int;
+      default = 4000;
+      description = "Warm color temperature in Kelvin for wlsunset night light";
+    };
+
+    waybarSignal = mkOption {
+      type = lib.types.ints.positive;
+      default = 8;
+      description = "RTMIN+N signal number sent to Waybar when toggles change";
+    };
+
+    hyprlandGapsIn = mkOption {
+      type = int;
+      default = 5;
+      description = "Default Hyprland general:gaps_in restored when exiting Zen mode";
+    };
+
+    hyprlandGapsOut = mkOption {
+      type = int;
+      default = 10;
+      description = "Default Hyprland general:gaps_out restored when exiting Zen mode";
+    };
+  };
+
+  config = mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
+    home.packages = [
+      pkgs.wlsunset
+      desktopToggle
+    ];
+
+    modules.desktop.extensions.waybar.toggles = {
+      enable = mkDefault true;
+      command = mkDefault (getExe desktopToggle);
+      signal = mkDefault cfg.waybarSignal;
+    };
+
+    wayland.windowManager.hyprland.settings.bind = [
+      {
+        _args = [
+          "SUPER + CTRL + O"
+          (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} "${getExe desktopToggle} menu"})")
+        ];
+      }
+    ];
+
+    wayland.windowManager.niri.settings.binds = {
+      "Mod+Ctrl+O" = {
+        _props.hotkey-overlay-title = "Desktop Toggles";
+        spawn = [
+          (getExe desktopToggle)
+          "menu"
+        ];
+      };
+    };
+  };
+}
