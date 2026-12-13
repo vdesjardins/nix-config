@@ -21,15 +21,27 @@
     builtins.any (pkg: (pkg.pname or pkg.name or "") == "satty") cfg.home.packages;
 
   hyprlandHasSattyBind = cfg:
-    builtins.any (b: lib.hasInfix "$mod SHIFT, PRINT" b && lib.hasInfix "screenshot-annotate" b)
+    builtins.any (
+      b:
+        builtins.isAttrs b
+        && b ? _args
+        && builtins.length b._args >= 2
+        && builtins.elemAt b._args 0 == "SUPER + SHIFT + PRINT"
+        && lib.hasInfix "screenshot-annotate" (builtins.elemAt b._args 1).expr
+    )
     cfg.wayland.windowManager.hyprland.settings.bind;
 
   niriHasSattyBind = cfg:
     builtins.hasAttr "Mod+Shift+Print" cfg.wayland.windowManager.niri.settings.binds;
 
   hyprlandHasSattyFloatRule = cfg:
-    builtins.any (r: lib.hasInfix "com\\.gabm\\.satty" r && lib.hasInfix "float on" r)
-    cfg.wayland.windowManager.hyprland.settings.windowrule;
+    builtins.any (
+      r:
+        builtins.isAttrs r
+        && (r.match.class or "") == "^(com\\.gabm\\.satty)$"
+        && (r.float or false)
+    )
+    cfg.wayland.windowManager.hyprland.settings.window_rule;
 
   niriHasSattyFloatRule = cfg:
     lib.hasInfix "com\\\\.gabm\\\\.satty" cfg.wayland.windowManager.niri.extraConfig;
