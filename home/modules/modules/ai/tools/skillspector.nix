@@ -22,21 +22,79 @@
     ".pi/agent/skills"
   ];
 
-  # home.file is Home Manager's explicit installation interface. Trust only
-  # sources declared for skill targets, not arbitrary store paths or HOME.
-  skillSources = map (file: toString (config.lib.file.sourceStorePath file)) (lib.filter
-    (file:
+  # Collect enabled home.file entries under configured skill roots and
+  # deduplicate by content-addressed store path so each unique skill is
+  # scanned once at Nix build time and cached in /nix/store.
+  skillEntries = lib.filter (
+    file:
       file.enable
-      && lib.any (dir:
-        file.target == dir || lib.hasPrefix "${dir}/" file.target)
-      skillDirs)
-    (builtins.attrValues config.home.file));
-  sourceManifest = pkgs.writeText "skillspector-sources.json" (builtins.toJSON skillSources);
+      && lib.any (dir: file.target == dir || lib.hasPrefix "${dir}/" file.target) skillDirs
+  ) (builtins.attrValues config.home.file);
 
-  scanFlags =
-    ["--recursive"]
-    ++ cfg.extraArgs
+  uniqueSkills = lib.attrValues (
+    lib.foldl' (
+      acc: file: let
+        src = config.lib.file.sourceStorePath file;
+        key = builtins.unsafeDiscardStringContext (toString src);
+      in
+        if acc ? ${key}
+        then acc
+        else
+          acc
+          // {
+            ${key} = {
+              inherit src;
+              label = file.target;
+              safeName = lib.strings.sanitizeDerivationName (baseNameOf file.target);
+            };
+          }
+    ) {}
+    skillEntries
+  );
+
+  baseFlags =
+    lib.filter (arg: arg != "--max-skills" && !(lib.hasPrefix "--max-skills=" arg) && builtins.match "[0-9]+" arg == null) cfg.extraArgs
     ++ lib.optional cfg.failOnFindings "--fail-on-findings";
+
+  mkSkillCheck = item:
+    pkgs.runCommand "skillspector-${item.safeName}" {} ''
+      set -euo pipefail
+      _work="$TMPDIR/work"
+      mkdir -p "$_work"
+      cp -rL ${item.src} "$_work/skill"
+      chmod -R u+w "$_work/skill"
+      if [[ -d "$_work/skill" && -f "$_work/skill/SKILL.md" ]]; then
+        _status=0
+        ${lib.getExe cfg.package} scan "$_work/skill" ${lib.escapeShellArgs baseFlags} --format json --output "$_work/report.json" > /dev/null 2>"$_work/stderr" || _status=$?
+        if [[ $_status != 0 ]]; then
+          printf 'SkillSpector: scanner exited %s for %q; build blocked (enable verboseReports for diagnostics)\n' "$_status" ${lib.escapeShellArg item.label} >&2
+        fi
+        _report_status=0
+        ${lib.getExe pkgs.python3} ${./skillspector-report.py} "$_work/report.json" ${lib.escapeShellArg item.label} ${
+        if cfg.failOnUnsafe
+        then "1"
+        else "0"
+      } ${
+        if cfg.verboseReports
+        then "1"
+        else "0"
+      } ${cfg.reportThreshold} 2> "$out" || _report_status=$?
+        if [[ $_report_status != 0 || $_status != 0 ]]; then
+          cat "$out" >&2
+          exit 1
+        fi
+      else
+        : > "$out"
+      fi
+    '';
+
+  skillChecks = map mkSkillCheck uniqueSkills;
+
+  skillspectorReport = pkgs.runCommand "skillspector-report" {} ''
+    mkdir -p "$out/share/skillspector"
+    : > "$out/share/skillspector/report.txt"
+    ${lib.concatMapStringsSep "\n" (check: "cat ${check} >> \"$out/share/skillspector/report.txt\"") skillChecks}
+  '';
 in {
   options.modules.ai.tools.skillspector = {
     enable = mkEnableOption "NVIDIA SkillSpector - security scanner for AI agent skills";
@@ -50,66 +108,39 @@ in {
     scanOnActivation = mkOption {
       type = types.bool;
       default = true;
-      description = "Scan generated Home Manager skill directories before linking them into $HOME";
+      description = "Scan generated Home Manager skills (cached per skill at Nix build time) before linking them into $HOME";
     };
 
     failOnUnsafe = mkOption {
       type = types.bool;
       default = true;
-      description = "Abort Home Manager activation if SkillSpector recommendation is neither SAFE nor CAUTION";
+      description = "Abort Home Manager build/activation if SkillSpector recommendation is neither SAFE nor CAUTION";
     };
 
     failOnFindings = mkOption {
       type = types.bool;
       default = false;
-      description = "Abort Home Manager activation if SkillSpector reports any active findings";
+      description = "Abort Home Manager build/activation if SkillSpector reports any active findings";
     };
+
+    reportThreshold = mkOption {
+      type = types.enum ["CAUTION" "DO_NOT_INSTALL"];
+      default = "CAUTION";
+      description = "Lowest skill recommendation to display; does not change activation blocking";
+    };
+
+    verboseReports = mkEnableOption "print full SkillSpector JSON reports to stderr (may contain private skill contents)";
 
     extraArgs = mkOption {
       type = types.listOf types.str;
       default = ["--no-llm"];
-      description = "Extra arguments passed to skillspector scan during activation";
+      description = "Extra arguments passed to skillspector scan";
     };
   };
 
   config = mkIf cfg.enable {
-    home.packages = [cfg.package];
-
-    home.activation.skillspectorScan = mkIf cfg.scanOnActivation (
-      lib.hm.dag.entryBefore ["linkGeneration"] ''
-        if [[ -n "''${newGenPath:-}" && -d "$newGenPath/home-files" ]]; then
-          _skillspector_files="$(readlink -f "$newGenPath/home-files")" || exit 1
-          declare -A _skillspector_seen=()
-          for _rel in ${lib.escapeShellArgs skillDirs}; do
-            _dir="$newGenPath/home-files/$_rel"
-            if [[ -e "$_dir" || -L "$_dir" ]]; then
-              _real="$(readlink -f "$_dir" || printf '%s' "$_dir")"
-              if [[ -z "''${_skillspector_seen[$_real]:-}" ]]; then
-                _skillspector_seen[$_real]=1
-                noteEcho "Scanning skills in $_rel with SkillSpector..."
-                # Subshell owns staging/report lifetime, including failed scans.
-                (
-                  _tmpdir="$(mktemp -d)" || exit 1
-                  trap 'rm -rf -- "$_tmpdir"' EXIT
-                  trap 'exit 130' INT
-                  trap 'exit 143' HUP TERM
-                  ${lib.getExe pkgs.python3} ${./skillspector-stage.py} "$_dir" "$_tmpdir/skills" ${sourceManifest} "$_skillspector_files/$_rel" || exit 1
-                  _report="$_tmpdir/report.json"
-                  ${lib.getExe cfg.package} scan "$_tmpdir/skills" ${lib.escapeShellArgs scanFlags} --format json --output "$_report" || exit 1
-                  _rec="$(${lib.getExe pkgs.jq} -er '.risk_recommendation // .risk_assessment.recommendation // "UNKNOWN"' "$_report")" || exit 1
-                  noteEcho "SkillSpector recommendation for $_rel: $_rec"
-                  ${lib.optionalString cfg.failOnUnsafe ''
-          if [[ "$_rec" != "SAFE" && "$_rec" != "CAUTION" ]]; then
-            errorEcho "SkillSpector blocked activation for $_rel (recommendation: $_rec)"
-            exit 1
-          fi
-        ''}
-                ) || exit 1
-              fi
-            fi
-          done
-        fi
-      ''
-    );
+    home.packages =
+      [cfg.package]
+      ++ lib.optional cfg.scanOnActivation skillspectorReport;
   };
 }

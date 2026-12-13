@@ -96,7 +96,8 @@ class ActivationHarness(unittest.TestCase):
                 self.generation = self.make_generation(self.declared, directory_link)
                 result = self.run_hook()
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertEqual(result.stdout.count("Scanning skills in"), 1, "root alias scanned twice")
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn("Rule completed", result.stderr)
 
     def test_installed_content_reaches_scanner_and_still_blocks(self):
         # No scanner-rule unit tests: this is the end-to-end guarantee that
@@ -164,6 +165,45 @@ printf '{"risk_recommendation":"SAFE"}' > "$2"
         self.assertIn("outside declared sources", result.stderr)
         self.assertFalse(marker.exists())
 
+    def test_concise_recursive_report(self):
+        report = {
+            "multi_skill": True, "risk_recommendation": "CAUTION",
+            "analysis_completeness": {"is_complete": False},
+            "skills": [
+                {"path": "clean", "risk_recommendation": "SAFE"},
+                {"path": "odd\n\x1b", "risk_severity": "MEDIUM", "risk_assessment": {"recommendation": "CAUTION"}},
+                {"risk_severity": "LOW", "risk_recommendation": "CAUTION"},
+            ],
+        }
+        stub = ('echo noise; echo secret >&2; while [[ "$1" != --output ]]; do shift; done\n'
+                + 'printf %s ' + "'" + json.dumps(report) + "'" + ' > "$2"\n')
+        result = self.run_hook(stub)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr.splitlines(), [
+            'SkillSpector: ".agents/skills (unattributed)" [LOW] CAUTION',
+            r'SkillSpector: ".agents/skills/odd\n\u001b" [MEDIUM] CAUTION',
+            'SkillSpector: incomplete scan coverage: ".agents/skills"',
+        ])
+        self.block = self.block.replace('"$_rel" 1 0', '"$_rel" 1 1')
+        self.assertIn(json.dumps(report, sort_keys=True), self.run_hook(stub).stderr)
+        self.block = self.block.replace('1 1 CAUTION', '1 0 DO_NOT_INSTALL')
+        result = self.run_hook(stub)
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stderr, 'SkillSpector: incomplete scan coverage: ".agents/skills"\n')
+
+    def test_duplicate_staged_root_scanned_once(self):
+        generation = self.base / "duplicate-generation"
+        shutil.copytree(self.generation, generation, symlinks=True)
+        (generation / "home-files").chmod(0o755)
+        duplicate = generation / "home-files/.pi/agent/skills"
+        shutil.copytree(generation / "home-files/.agents/skills", duplicate, symlinks=True)
+        self.generation = self.add_store(generation)
+        marker = self.base / "calls"
+        result = self.run_hook(f'echo scan >> "{marker}"\nwhile [[ "$1" != --output ]]; do shift; done\nprintf \'{{"risk_recommendation":"SAFE"}}\' > "$2"\n')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(marker.read_text(), "scan\n")
+
     def test_generated_activation_failures_cleanup(self):
         for stub in (
             "exit 23\n",
@@ -173,6 +213,18 @@ printf '{"risk_recommendation":"SAFE"}' > "$2"
         ):
             with self.subTest(stub=stub):
                 self.assertNotEqual(self.run_hook(stub).returncode, 0)
+
+    def test_scanner_status_independent_of_recommendation_policy(self):
+        self.block = self.block.replace('"$_rel" 1 0', '"$_rel" 0 0')
+        stub = '''while [[ "$1" != --output ]]; do shift; done
+printf '{"risk_assessment":{"recommendation":"DO_NOT_INSTALL","severity":"HIGH"}}' > "$2"
+'''
+        result = self.run_hook(stub)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("[HIGH] DO_NOT_INSTALL", result.stderr)
+        result = self.run_hook(stub + "exit 1\n")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("scanner exited 1", result.stderr)
 
     def test_generated_activation_cancellation_cleanup(self):
         marker = self.base / "scanner-started"
