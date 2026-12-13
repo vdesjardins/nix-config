@@ -292,6 +292,11 @@
                 });
               };
               rumdl.enable = true;
+              skillspector-local-skills = import ./checks/skillspector-local-skills.nix {
+                inherit lib;
+                pkgs = pkgs.${system};
+                skillspector = self.packages.${system}.skillspector;
+              };
             };
             package = pkgs.${system}.prek;
           };
