@@ -760,6 +760,10 @@ in {
           ++ lib.optionals config.modules.desktop.tools.satty.enable [
             # Annotated & redacted region screenshot (satty)
             (mkExec "SUPER + SHIFT + PRINT" "${getExe config.modules.desktop.tools.satty.package}")
+          ]
+          ++ lib.optionals config.modules.desktop.tools.screen-recorder.enable [
+            # Lightweight GPU screen recording toggle
+            (mkExec "ALT + PRINT" "${getExe config.modules.desktop.tools.screen-recorder.package}")
           ];
       };
 

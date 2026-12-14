@@ -472,6 +472,12 @@ in {
               _props.hotkey-overlay-title = "Annotate Screenshot";
               spawn = [(getExe config.modules.desktop.tools.satty.package)];
             };
+          }
+          // lib.optionalAttrs config.modules.desktop.tools.screen-recorder.enable {
+            "Alt+Print" = {
+              _props.hotkey-overlay-title = "Toggle Screen Recording";
+              spawn = [(getExe config.modules.desktop.tools.screen-recorder.package)];
+            };
           };
       };
 

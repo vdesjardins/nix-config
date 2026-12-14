@@ -168,3 +168,31 @@ window#waybar {
 #custom-toggles.active {
   color: #e0af68;
 }
+
+@keyframes recording-pulse {
+  0% {
+    background-color: #db4b4b;
+    color: #24283b;
+  }
+  50% {
+    background-color: #f7768e;
+    color: #1a1b26;
+  }
+  100% {
+    background-color: #db4b4b;
+    color: #24283b;
+  }
+}
+
+#custom-recording.recording {
+  background-color: #db4b4b;
+  color: #24283b;
+  padding: 8px 15px;
+  border-radius: 8px;
+  margin: 8px;
+  font-weight: bold;
+  animation-name: recording-pulse;
+  animation-duration: 1.2s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
