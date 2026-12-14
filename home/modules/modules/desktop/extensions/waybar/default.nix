@@ -97,7 +97,7 @@ in {
           ipc = true;
           layer = "top";
           position = "bottom";
-          height = 40;
+          height = 60;
           fixed-center = true;
           modules-left = ["sway/workspaces" "sway/mode" "hyprland/workspaces" "hyprland/mode" "niri/workspaces"];
           modules-center =
@@ -217,7 +217,8 @@ in {
           };
 
           "tray" = {
-            spacing = 10;
+            icon-size = 24;
+            spacing = 15;
           };
 
           "clock" = {
@@ -252,6 +253,8 @@ in {
             "hide-not-running" = true;
             "use-icon" = true;
             "icon-name" = "input-gaming-symbolic";
+            "icon-size" = 30;
+            "icon-spacing" = 6;
             "tooltip" = true;
             "tooltip-format" = "Games running {count}";
           };
