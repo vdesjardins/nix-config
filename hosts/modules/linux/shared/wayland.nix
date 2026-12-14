@@ -3,6 +3,8 @@
   pkgs,
   ...
 }: {
+  programs.gpu-screen-recorder.enable = true;
+
   environment.sessionVariables = {
     TERM = "xterm-256color";
     MOZ_ENABLE_WAYLAND = "1";
