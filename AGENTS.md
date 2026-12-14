@@ -54,6 +54,11 @@ isolated fixtures; building the configuration alone does not exercise activation
 - Disabling a module must remove its owned contributions without breaking
   unrelated modules. Validate disable behavior and independence when changing
   cross-module integrations.
+- Set inert cross-module options (e.g., `keybindings`, `settings.*`)
+  unconditionally inside your own `lib.mkIf cfg.enable` rather than guarding on
+  the target module's `enable`; let the owning module gate side effects. Only
+  guard on a target's `enable` for always-active sinks (`home.packages`,
+  `systemd.user.services`).
 
 ## Bootstrap Guides
 
