@@ -1,4 +1,4 @@
-schedule: "0 2 * * 0"
+schedule: "0 2 * * 0,3"
 dotenv:
   - /var/lib/dagu/env
 params:
