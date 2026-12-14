@@ -29,11 +29,16 @@ in {
 
   networking.hostName = hostname;
 
-  # Provide the Xfconf D-Bus service for Home Manager's Thunar settings.
-  programs.xfconf.enable = true;
+  programs = {
+    # Provide the Xfconf D-Bus service for Home Manager's Thunar settings.
+    xfconf.enable = true;
 
-  # Permit private, unprivileged FUSE mounts (e.g. vince's Google Drive).
-  programs.fuse.enable = true;
+    # Permit private, unprivileged FUSE mounts (e.g. vince's Google Drive).
+    fuse.enable = true;
+
+    # Open TCP/UDP port 53317 for LocalSend LAN discovery and file transfer.
+    localsend.enable = true;
+  };
 
   fileSystems = {
     "/".options = ["compress=zstd"];
