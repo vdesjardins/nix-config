@@ -65,7 +65,19 @@ name (matching Herdr's convention).
 
 ## Dispatch Workflow
 
-1. **Resolve the worktree destination**
+1. **Update the target repository**
+   From the target repository root, ensure the base branch is up to date with
+   its remote before creating the worktree:
+
+   ```sh
+   git -C "$REPO_ROOT" pull --ff-only
+   ```
+
+   If `git pull --ff-only` fails (for example, due to uncommitted changes,
+   diverged history, or no upstream tracking branch), stop and report the
+   blocker to the user rather than forcing a merge or reset.
+
+2. **Resolve the worktree destination**
    Check `worktrees.directory` in
    `${HERDR_APP_HOME:-$HOME/.config/herdr-app}/settings.json`. If unset,
    default to `$HOME/.herdr/worktrees`. The worktree path is:
@@ -74,7 +86,7 @@ name (matching Herdr's convention).
    <worktrees_dir>/<repo_name>/<branch_slug>
    ```
 
-2. **Create the worktree**
+3. **Create the worktree**
    From the target repository root:
 
    ```sh
@@ -87,7 +99,7 @@ name (matching Herdr's convention).
    git worktree add <worktree_path> <name>
    ```
 
-3. **Prepare the launch environment**
+4. **Prepare the launch environment**
    Check for `.envrc` in the target repository's current directory and, after
    creation, in the new worktree. Use the worktree's `.envrc` for the launch;
    approvals in the original checkout do not approve the new path.
@@ -100,7 +112,7 @@ name (matching Herdr's convention).
    loading fails, report the blocker instead of launching without it.
    If the worktree has no `.envrc`, use the normal agent argv.
 
-4. **Launch the agent in the detected multiplexer**
+5. **Launch the agent in the detected multiplexer**
    Preserve the requested agent and its arguments, wrapping with
    `direnv exec "<worktree_path>"` when a trusted `.envrc` is present.
 
@@ -142,7 +154,7 @@ name (matching Herdr's convention).
        --focus false
      ```
 
-5. **Verify and report back**
+6. **Verify and report back**
    Check the JSON output from `rex window new` (returns window/block IDs) or
    `herdr-app do space.new` (returns `space`, `pane`, and `terminal` IDs, or
    exits 1 with an `error`). Report back concisely with:
@@ -166,6 +178,7 @@ WT_ROOT="${WT_ROOT/#\~/$HOME}"
 NAME="gh-42"
 WT_PATH="$WT_ROOT/$REPO_NAME/$NAME"
 
+git -C "$REPO_ROOT" pull --ff-only
 mkdir -p "$(dirname "$WT_PATH")"
 git -C "$REPO_ROOT" worktree add -b "$NAME" "$WT_PATH"
 
@@ -204,6 +217,9 @@ fi
 
 ## Common Mistakes
 
+- **Creating a worktree from a stale base branch:** Always update the target
+  repository root (`git pull --ff-only`) before creating the worktree so the
+  new branch starts from the latest remote state.
 - **Launching an agent in the main checkout instead of a new worktree:** Always
   create an isolated worktree so parallel agents do not collide on working tree
   state.
