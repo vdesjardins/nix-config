@@ -605,6 +605,12 @@ in {
               move = "(monitor_w-window_w)/2 20";
               workspace = "special:quake";
             }
+            {
+              match.class = "^(org\\.my\\.tokscale)$";
+              float = true;
+              center = true;
+              size = "monitor_w*0.9 monitor_h*0.9";
+            }
           ]
           ++ lib.optionals config.modules.desktop.tools.satty.enable [
             {

@@ -29,6 +29,9 @@
   printerStatus = pkgs.writeShellScript "waybar-printer-status" ''
     exec ${lib.getExe printerPython} ${./printer-status.py} ${lib.escapeShellArg cfg.printer.name}
   '';
+  aiUsageStatus = pkgs.writeShellScript "waybar-ai-usage" ''
+    exec ${lib.getExe pkgs.python3} ${./ai-usage.py}
+  '';
 in {
   options.modules.desktop.extensions.waybar = {
     enable = mkEnableOption "waybar";
@@ -67,6 +70,15 @@ in {
         type = lib.types.ints.positive;
         default = 9;
         description = "RTMIN+N signal number used to refresh the recording indicator";
+      };
+    };
+
+    aiUsage = {
+      enable = mkEnableOption "AI coding agent token usage and provider quota indicator";
+      signal = mkOption {
+        type = lib.types.ints.positive;
+        default = 10;
+        description = "RTMIN+N signal number used to refresh the AI usage indicator";
       };
     };
 
@@ -122,6 +134,7 @@ in {
           modules-right =
             lib.optional cfg.music.enable "mpris"
             ++ ["wireplumber" "wireplumber#source" "backlight" "network"]
+            ++ lib.optional cfg.aiUsage.enable "custom/ai-usage"
             ++ lib.optional cfg.printer.enable "custom/printer"
             ++ ["battery" "custom/date" "clock" "custom/utc"];
 
@@ -186,6 +199,16 @@ in {
             signal = cfg.recording.signal;
             tooltip = true;
             on-click = "${cfg.recording.command} stop";
+          };
+
+          "custom/ai-usage" = mkIf cfg.aiUsage.enable {
+            exec = toString aiUsageStatus;
+            return-type = "json";
+            interval = 300;
+            signal = cfg.aiUsage.signal;
+            tooltip = true;
+            on-click = "${lib.getExe pkgs.ghostty} --class=org.my.tokscale -e tokscale tui";
+            on-click-right = "${lib.getExe' pkgs.procps "pkill"} -RTMIN+${toString cfg.aiUsage.signal} waybar";
           };
 
           "sway/workspaces" = {

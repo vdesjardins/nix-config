@@ -554,6 +554,13 @@ in {
           }
 
           window-rule {
+              match app-id="^org\\.my\\.tokscale$"
+              open-floating true
+              default-column-width { proportion 0.9; }
+              default-window-height { proportion 0.9; }
+          }
+
+          window-rule {
               match app-id="^[Tt]hunar$"
               open-floating true
               default-column-width { proportion 0.9; }

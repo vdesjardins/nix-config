@@ -45,6 +45,7 @@ window#waybar {
 }
 
 #mpris,
+#custom-ai-usage,
 #custom-date,
 #clock,
 #custom-utc,
@@ -109,6 +110,22 @@ window#waybar {
 
 #mpris {
   color: #e0af68;
+}
+
+#custom-ai-usage {
+  color: #7aa2f7;
+}
+
+#custom-ai-usage.warning {
+  color: #e0af68;
+}
+
+#custom-ai-usage.critical {
+  color: #f7768e;
+}
+
+#custom-ai-usage.unavailable {
+  color: #565f89;
 }
 
 #custom-printer.printing {
