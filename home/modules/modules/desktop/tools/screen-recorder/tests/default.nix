@@ -142,7 +142,10 @@ in {
 
     test -f "$state_dir/screen-record.pid"
     test -d "$out_dir"
-    sleep 0.2
+    for _ in $(seq 1 50); do
+      [ -f "$work/gsr-args.txt" ] && break
+      sleep 0.1
+    done
     grep -Fxq -- "-w" "$work/gsr-args.txt"
     grep -Fxq -- "region" "$work/gsr-args.txt"
     grep -Fxq -- "-region" "$work/gsr-args.txt"
