@@ -24,6 +24,7 @@ in {
         fcitx5.enable = true;
         ocr.enable = lib.mkDefault true;
         satty.enable = lib.mkDefault true;
+        screen-recorder.enable = lib.mkDefault true;
       };
     };
   };

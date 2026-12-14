@@ -56,6 +56,20 @@ in {
       };
     };
 
+    recording = {
+      enable = mkEnableOption "screen recording status indicator";
+      command = mkOption {
+        type = str;
+        default = "screen-record-toggle";
+        description = "Command used to query and stop screen recording";
+      };
+      signal = mkOption {
+        type = lib.types.ints.positive;
+        default = 9;
+        description = "RTMIN+N signal number used to refresh the recording indicator";
+      };
+    };
+
     music = {
       enable = mkEnableOption "current media and playback controls through MPRIS";
       player = mkOption {
@@ -103,6 +117,7 @@ in {
           modules-center =
             ["cpu" "memory" "disk" "temperature"]
             ++ lib.optional cfg.toggles.enable "custom/toggles"
+            ++ lib.optional cfg.recording.enable "custom/recording"
             ++ ["tray" "gamemode"];
           modules-right =
             lib.optional cfg.music.enable "mpris"
@@ -162,6 +177,15 @@ in {
               idle = "${cfg.toggles.command} idle toggle";
               zen = "${cfg.toggles.command} zen toggle";
             };
+          };
+
+          "custom/recording" = mkIf cfg.recording.enable {
+            exec = "${cfg.recording.command} status";
+            return-type = "json";
+            interval = 1;
+            signal = cfg.recording.signal;
+            tooltip = true;
+            on-click = "${cfg.recording.command} stop";
           };
 
           "sway/workspaces" = {
