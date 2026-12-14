@@ -17,6 +17,12 @@
   flags and upstream module options for the pinned version.
 - Gate platform-specific services and packages appropriately. An enable toggle
   must not accidentally install a Linux-only package on Darwin.
+- Contribute to inert options of other modules (such as `keybindings`,
+  `settings.*`, or `shellAliases`) unconditionally inside your own
+  `lib.mkIf cfg.enable` block; let the owning module gate actual side effects on
+  its own `enable` option. Only guard with `lib.mkIf target.enable` when writing
+  to an always-active sink (such as `home.packages` or `systemd.user.services`)
+  or when enabling a sub-feature.
 
 ## Roles and User Scope
 
