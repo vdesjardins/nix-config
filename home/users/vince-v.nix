@@ -22,6 +22,7 @@
       messaging.vesktop.enable = true;
       tools.thunar.enable = true;
       extensions.waybar = {
+        aiUsage.enable = true;
         music.enable = true;
         printer = {
           enable = true;
