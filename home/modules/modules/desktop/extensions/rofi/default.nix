@@ -138,6 +138,35 @@ in {
       })
     ];
 
+    modules.desktop.window-managers.niri.keybindings = let
+      rofi = config.programs.rofi.finalPackage;
+    in {
+      "Mod+Space" = {
+        title = "Launch Application";
+        category = "Applications";
+        keywords = ["launcher" "drun" "rofi" "apps"];
+        action.spawn = [
+          "${rofi}/bin/rofi"
+          "-show"
+          "drun"
+          "-matching"
+          "fuzzy"
+        ];
+      };
+      "Mod+W" = {
+        title = "Show Windows";
+        category = "Navigation";
+        keywords = ["window" "switcher" "rofi"];
+        action.spawn = [
+          "${rofi}/bin/rofi"
+          "-show"
+          "window"
+          "-matching"
+          "fuzzy"
+        ];
+      };
+    };
+
     wayland.windowManager = {
       hyprland = let
         rofi = config.programs.rofi.finalPackage;
@@ -156,31 +185,6 @@ in {
           (mkExec "SUPER + M" "${rofi}/bin/rofi -show window -matching fuzzy")
           (mkExec "SUPER + SHIFT + O" "${rofi}/bin/rofi -show combi")
         ];
-      };
-
-      niri.settings.binds = let
-        rofi = config.programs.rofi.finalPackage;
-      in {
-        "Mod+Space" = {
-          _props.hotkey-overlay-title = "Launch Application";
-          spawn = [
-            "${rofi}/bin/rofi"
-            "-show"
-            "drun"
-            "-matching"
-            "fuzzy"
-          ];
-        };
-        "Mod+W" = {
-          _props.hotkey-overlay-title = "Show Windows";
-          spawn = [
-            "${rofi}/bin/rofi"
-            "-show"
-            "window"
-            "-matching"
-            "fuzzy"
-          ];
-        };
       };
 
       sway = {

@@ -1,0 +1,103 @@
+{
+  flake,
+  lib,
+  ...
+}: let
+  base = flake.homeConfigurations."vince@v";
+
+  withoutOptionalContributors = base.extendModules {
+    modules = [
+      {
+        modules = {
+          desktop = {
+            tools = {
+              ocr.enable = lib.mkForce false;
+              satty.enable = lib.mkForce false;
+              screen-recorder.enable = lib.mkForce false;
+            };
+            extensions = {
+              desktop-toggles.enable = lib.mkForce false;
+              rofi.enable = lib.mkForce false;
+            };
+          };
+          ai.tools.hex.enable = lib.mkForce false;
+        };
+      }
+    ];
+  };
+
+  withEdgeCases = base.extendModules {
+    modules = [
+      {
+        modules.desktop.window-managers.niri.keybindings = {
+          "Mod+F11" = {
+            title = "Hidden Test";
+            hidden = true;
+            action.toggle-overview = {};
+          };
+          "Mod+F12" = {
+            action.toggle-overview = {};
+          };
+        };
+      }
+    ];
+  };
+
+  registry = home: home.config.modules.desktop.window-managers.niri.keybindings;
+  binds = home: home.config.wayland.windowManager.niri.settings.binds;
+  hasInBoth = key: home: (registry home) ? ${key} && (binds home) ? ${key};
+  absentFromBoth = key: home: !((registry home) ? ${key}) && !((binds home) ? ${key});
+in {
+  systems = lib.platforms.linux;
+
+  assertions = {
+    hotkeyOverlayHygiene =
+      base.config.wayland.windowManager.niri.settings.hotkey-overlay.skip-at-startup
+      == {}
+      && base.config.wayland.windowManager.niri.settings.hotkey-overlay.hide-not-bound == {};
+
+    coreBindCompiles =
+      hasInBoth "Mod+H" base
+      && (binds base)."Mod+H"._props.hotkey-overlay-title == "Focus Left"
+      && (binds base)."Mod+H".focus-column-or-monitor-left == {};
+
+    propsMergeWithTitle =
+      hasInBoth "XF86AudioRaiseVolume" base
+      && (binds base)."XF86AudioRaiseVolume"._props.allow-when-locked == true
+      && (binds base)."XF86AudioRaiseVolume"._props.hotkey-overlay-title == "Raise Volume";
+
+    contributorsRegisteredAndCompiled =
+      hasInBoth "Mod+Space" base
+      && hasInBoth "Mod+W" base
+      && hasInBoth "Mod+Ctrl+Print" base
+      && hasInBoth "Mod+Shift+Print" base
+      && hasInBoth "Alt+Print" base
+      && hasInBoth "Mod+Ctrl+O" base
+      && (
+        if base.config.modules.ai.tools.hex.enable
+        then
+          hasInBoth "Alt+Space" base
+          && (binds base)."Alt+Space"._props.repeat == false
+          && (binds base)."Alt+Space"._props.allow-inhibiting == false
+          && (binds base)."Alt+Space"._props.hotkey-overlay-title == "Toggle Hex Dictation"
+        else absentFromBoth "Alt+Space" base
+      );
+
+    disablingContributorsRemovesFromRegistryAndBinds =
+      absentFromBoth "Mod+Ctrl+Print" withoutOptionalContributors
+      && absentFromBoth "Mod+Shift+Print" withoutOptionalContributors
+      && absentFromBoth "Alt+Print" withoutOptionalContributors
+      && absentFromBoth "Alt+Space" withoutOptionalContributors
+      && absentFromBoth "Mod+Ctrl+O" withoutOptionalContributors
+      && absentFromBoth "Mod+Space" withoutOptionalContributors
+      && absentFromBoth "Mod+W" withoutOptionalContributors;
+
+    hiddenSetsNullOverlayTitle =
+      hasInBoth "Mod+F11" withEdgeCases
+      && (binds withEdgeCases)."Mod+F11"._props.hotkey-overlay-title == null;
+
+    untitledWithoutPropsOmitsProps =
+      hasInBoth "Mod+F12" withEdgeCases
+      && !((binds withEdgeCases)."Mod+F12" ? _props);
+  };
+}

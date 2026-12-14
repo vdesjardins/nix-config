@@ -31,13 +31,15 @@ in {
 
     # Niri's portal backend does not implement GlobalShortcuts. Invoke Hex's
     # service API directly instead; a toggle does not need a key-release bind.
-    wayland.windowManager.niri.settings.binds."Alt+Space" = lib.mkIf config.modules.desktop.window-managers.niri.enable {
-      _props = {
+    modules.desktop.window-managers.niri.keybindings."Alt+Space" = {
+      title = "Toggle Hex Dictation";
+      category = "AI & Dictation";
+      keywords = ["dictation" "voice" "speech" "hex" "mic"];
+      props = {
         repeat = false;
         allow-inhibiting = false;
-        hotkey-overlay-title = "Toggle Hex Dictation";
       };
-      spawn = [
+      action.spawn = [
         "${pkgs.writeShellScript "hex-dictation-toggle" ''
           exec ${lib.getExe' pkgs.systemd "systemd-cat"} --identifier=hex-shortcut \
             ${lib.getExe config.programs.hex.package} dictation toggle --json

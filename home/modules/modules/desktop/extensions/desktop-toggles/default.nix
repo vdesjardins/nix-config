@@ -354,10 +354,12 @@ in {
       }
     ];
 
-    wayland.windowManager.niri.settings.binds = {
+    modules.desktop.window-managers.niri.keybindings = {
       "Mod+Ctrl+O" = {
-        _props.hotkey-overlay-title = "Desktop Toggles";
-        spawn = [
+        title = "Desktop Toggles";
+        category = "Toggles";
+        keywords = ["nightlight" "dnd" "idle" "zen" "wlsunset" "toggles"];
+        action.spawn = [
           (getExe desktopToggle)
           "menu"
         ];
