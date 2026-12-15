@@ -47,7 +47,6 @@
           daemon.enable = false;
         };
         coding-agent-search.enable = false;
-        handy.enable = false;
         sandbox-runtime.enable = false;
         graphify.enable = false;
         parallel.enable = false;

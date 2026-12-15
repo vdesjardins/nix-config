@@ -202,12 +202,6 @@ in {
       description = "Enable Hex local voice dictation";
     };
 
-    handy.enable = mkOption {
-      type = types.bool;
-      default = false;
-      description = "Enable handy - offline speech-to-text application";
-    };
-
     sandbox-runtime.enable = mkOption {
       type = types.bool;
       default = true;
@@ -512,13 +506,6 @@ in {
 
       shell.tools = {
         claude.enable = cfg.claude.enable;
-        handy = {
-          inherit (cfg.handy) enable;
-          wayland = {
-            enable = true;
-            auto-start = true;
-          };
-        };
       };
 
       ai = {
