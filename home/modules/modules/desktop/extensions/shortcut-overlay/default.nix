@@ -160,8 +160,8 @@ in {
 
     themeStr = mkOption {
       type = str;
-      default = "window { width: 70%; } listview { lines: 18; }";
-      description = "Rofi -theme-str override for responsive sizing across landscape and portrait outputs.";
+      default = "listview { lines: 18; }";
+      description = "Rofi -theme-str override for the shortcut overlay.";
     };
 
     safetyFilter = {
