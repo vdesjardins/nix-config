@@ -255,10 +255,16 @@ in {
       };
     };
 
-    modules.shell.nushell.globalAliases = {
-      pii = "pi";
-      pic = "pi -c";
-      pir = "pi --resume";
+    modules = {
+      shell.nushell.globalAliases = {
+        pii = "pi";
+        pic = "pi -c";
+        pir = "pi --resume";
+      };
+
+      ai.tools.diagnose-crash.agents.pi = {
+        command = "pi";
+      };
     };
   };
 }

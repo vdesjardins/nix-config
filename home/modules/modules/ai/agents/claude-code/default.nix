@@ -54,5 +54,9 @@ in {
         }
         cfg.settings;
     };
+
+    modules.ai.tools.diagnose-crash.agents.claude = {
+      command = lib.mkDefault "claude";
+    };
   };
 }
