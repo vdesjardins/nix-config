@@ -339,30 +339,34 @@ in {
       desktopToggle
     ];
 
-    modules.desktop.extensions.waybar.toggles = {
-      enable = mkDefault true;
-      command = mkDefault (getExe desktopToggle);
-      signal = mkDefault cfg.waybarSignal;
-    };
+    modules.desktop = {
+      extensions.waybar.toggles = {
+        enable = mkDefault true;
+        command = mkDefault (getExe desktopToggle);
+        signal = mkDefault cfg.waybarSignal;
+      };
 
-    wayland.windowManager.hyprland.settings.bind = [
-      {
-        _args = [
-          "SUPER + CTRL + O"
-          (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} "${getExe desktopToggle} menu"})")
-        ];
-      }
-    ];
+      window-managers = {
+        hyprland.keybindings = {
+          "SUPER + CTRL + O" = {
+            title = "Desktop Toggles";
+            category = "Toggles";
+            keywords = ["nightlight" "dnd" "idle" "zen" "wlsunset" "toggles"];
+            exec = "${getExe desktopToggle} menu";
+          };
+        };
 
-    modules.desktop.window-managers.niri.keybindings = {
-      "Mod+Ctrl+O" = {
-        title = "Desktop Toggles";
-        category = "Toggles";
-        keywords = ["nightlight" "dnd" "idle" "zen" "wlsunset" "toggles"];
-        action.spawn = [
-          (getExe desktopToggle)
-          "menu"
-        ];
+        niri.keybindings = {
+          "Mod+Ctrl+O" = {
+            title = "Desktop Toggles";
+            category = "Toggles";
+            keywords = ["nightlight" "dnd" "idle" "zen" "wlsunset" "toggles"];
+            action.spawn = [
+              (getExe desktopToggle)
+              "menu"
+            ];
+          };
+        };
       };
     };
   };

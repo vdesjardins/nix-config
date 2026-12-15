@@ -104,19 +104,18 @@ in {
       '';
     };
 
-    wayland.windowManager.hyprland = let
-      mkExec = key: cmd: {
-        _args = [
-          key
-          (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} cmd})")
-        ];
+    modules.desktop.window-managers.hyprland.keybindings = {
+      "SUPER + D" = {
+        title = "Launch Application (Wofi)";
+        category = "Applications";
+        keywords = ["launcher" "drun" "wofi" "apps"];
+        exec = ''${getExe pkgs.flock} --nonblock /tmp/.wofi.lock -c "${getExe pkgs.wofi} --show drun --sort-order=alphabetical"'';
       };
-    in {
-      settings = {
-        bind = [
-          (mkExec "SUPER + D" ''${getExe pkgs.flock} --nonblock /tmp/.wofi.lock -c "${getExe pkgs.wofi} --show drun --sort-order=alphabetical"'')
-          (mkExec "SUPER + SHIFT + SPACE" "pkill -SIGUSR1 waybar")
-        ];
+      "SUPER + SHIFT + SPACE" = {
+        title = "Toggle Waybar";
+        category = "Session";
+        keywords = ["waybar" "bar" "toggle"];
+        exec = "pkill -SIGUSR1 waybar";
       };
     };
   };

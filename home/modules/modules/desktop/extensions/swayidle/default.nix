@@ -84,16 +84,13 @@ in {
       ];
     };
 
-    wayland.windowManager.hyprland = {
-      settings.bind = [
-        # lock session
-        {
-          _args = [
-            "SUPER + SHIFT + X"
-            (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} lockerCommand})")
-          ];
-        }
-      ];
+    modules.desktop.window-managers.hyprland.keybindings = {
+      "SUPER + SHIFT + X" = {
+        title = "Lock Screen";
+        category = "Session";
+        keywords = ["lock" "screen" "swayidle"];
+        exec = lockerCommand;
+      };
     };
 
     wayland.windowManager.sway = {

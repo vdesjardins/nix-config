@@ -4,11 +4,12 @@
   pkgs,
   ...
 }: let
-  vinceVConfig = flake.homeConfigurations."vince@v".config;
+  vinceV = flake.homeConfigurations."vince@v";
+  vinceVConfig = vinceV.config;
   vinceFalconConfig = flake.homeConfigurations."vince@falcon".config;
 
   disabledConfig =
-    (flake.homeConfigurations."vince@v".extendModules {
+    (vinceV.extendModules {
       modules = [
         {
           modules.desktop.window-managers.hyprland.enable = lib.mkForce false;
@@ -16,8 +17,55 @@
       ];
     }).config;
 
+  withoutOptionalContributors =
+    (vinceV.extendModules {
+      modules = [
+        {
+          modules.desktop = {
+            tools = {
+              ocr.enable = lib.mkForce false;
+              satty.enable = lib.mkForce false;
+              screen-recorder.enable = lib.mkForce false;
+            };
+            extensions = {
+              desktop-toggles.enable = lib.mkForce false;
+              rofi.enable = lib.mkForce false;
+            };
+          };
+        }
+      ];
+    }).config;
+
+  withEdgeCases =
+    (vinceV.extendModules {
+      modules = [
+        {
+          modules.desktop.window-managers.hyprland.keybindings = {
+            "SUPER + F11" = {
+              title = "Hidden Test";
+              hidden = true;
+              action = "hl.dsp.window.fullscreen()";
+            };
+            "SUPER + F12:release" = {
+              key = "SUPER + F12";
+              title = "Key Override Test";
+              opts = {release = true;};
+              exec = "true";
+            };
+          };
+        }
+      ];
+    }).config;
+
   vinceVLua = vinceVConfig.xdg.configFile."hypr/hyprland.lua".text;
   vinceFalconLua = vinceFalconConfig.xdg.configFile."hypr/hyprland.lua".text;
+  edgeCasesLua = withEdgeCases.xdg.configFile."hypr/hyprland.lua".text;
+
+  registry = cfg: cfg.modules.desktop.window-managers.hyprland.keybindings;
+  binds = cfg: cfg.wayland.windowManager.hyprland.settings.bind;
+  hasCompiledKey = key: cfg: builtins.any (b: (builtins.head (b._args or [""])) == key) (binds cfg);
+  hasInBoth = key: cfg: (registry cfg) ? ${key} && hasCompiledKey key cfg;
+  absentFromBoth = key: cfg: !((registry cfg) ? ${key}) && !(hasCompiledKey key cfg);
 
   hasLuaFile = cfg:
     (cfg.xdg.configFile ? "hypr/hyprland.lua")
@@ -53,6 +101,43 @@ in {
 
     vince-falcon-has-terminal-bind = lib.hasInfix ''hl.bind("SUPER + return", (hl.dsp.exec_cmd("ghostty")))'' vinceFalconLua;
     vince-falcon-has-resize-submap = lib.hasInfix ''hl.define_submap("resize", function()'' vinceFalconLua;
+
+    core-bind-registered-and-compiled =
+      hasInBoth "SUPER + h" vinceVConfig
+      && (registry vinceVConfig)."SUPER + h".title == "Focus Left"
+      && (registry vinceVConfig)."SUPER + h".category == "Navigation";
+
+    opts-compile-with-bind =
+      hasInBoth "XF86AudioRaiseVolume" vinceVConfig
+      && (registry vinceVConfig)."XF86AudioRaiseVolume".opts.locked == true
+      && (registry vinceVConfig)."XF86AudioRaiseVolume".opts.repeating == true;
+
+    contributors-registered-and-compiled =
+      hasInBoth "SUPER + SPACE" vinceVConfig
+      && hasInBoth "SUPER + W" vinceVConfig
+      && hasInBoth "SUPER + CTRL + PRINT" vinceVConfig
+      && hasInBoth "SUPER + SHIFT + PRINT" vinceVConfig
+      && hasInBoth "ALT + PRINT" vinceVConfig
+      && hasInBoth "SUPER + CTRL + O" vinceVConfig
+      && hasInBoth "SUPER + SHIFT + C" vinceVConfig;
+
+    disabling-contributors-removes-from-registry-and-binds =
+      absentFromBoth "SUPER + CTRL + PRINT" withoutOptionalContributors
+      && absentFromBoth "SUPER + SHIFT + PRINT" withoutOptionalContributors
+      && absentFromBoth "ALT + PRINT" withoutOptionalContributors
+      && absentFromBoth "SUPER + CTRL + O" withoutOptionalContributors
+      && absentFromBoth "SUPER + SPACE" withoutOptionalContributors
+      && absentFromBoth "SUPER + W" withoutOptionalContributors
+      && absentFromBoth "SUPER + SHIFT + C" withoutOptionalContributors;
+
+    hidden-flag-preserved-and-compiled =
+      hasInBoth "SUPER + F11" withEdgeCases
+      && (registry withEdgeCases)."SUPER + F11".hidden == true;
+
+    key-override-compiles-with-overridden-key =
+      (registry withEdgeCases) ? "SUPER + F12:release"
+      && hasCompiledKey "SUPER + F12" withEdgeCases
+      && lib.hasInfix ''hl.bind("SUPER + F12", (hl.dsp.exec_cmd("true")), {'' edgeCasesLua;
   };
 
   checks.lua-syntax = pkgs.runCommand "hyprland-lua-syntax-check" {} ''
