@@ -59,8 +59,13 @@ def status(printer):
         job_state = JOB_STATES.get(job.get("job-state"), "Unknown")
         tooltip.append(f"#{job_id}: {title} — {job_state}")
 
+    if css_class == "stopped":
+        text = f"{len(jobs)}!" if jobs else "!"
+    else:
+        text = str(len(jobs))
+
     return {
-        "text": f"{len(jobs)} · {label}",
+        "text": text,
         "tooltip": html.escape("\n".join(tooltip)),
         "class": css_class,
     }
@@ -71,7 +76,7 @@ if __name__ == "__main__":
         result = status(sys.argv[1] if len(sys.argv) > 1 else "")
     except (cups.IPPError, RuntimeError, OSError) as error:
         result = {
-            "text": "Unavailable",
+            "text": "--",
             "tooltip": html.escape(f"Cannot query local CUPS: {error}"),
             "class": "unavailable",
         }

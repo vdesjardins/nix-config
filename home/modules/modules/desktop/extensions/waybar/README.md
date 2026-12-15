@@ -10,7 +10,7 @@ Media, volume, and microphone sit together at the start of the right-side group,
 before backlight, network, and printer. They share yellow text and background
 styling. It shows the player icon,
 playback state,
-artist and title, truncated to 45 characters. The tooltip has the full metadata
+artist and title, truncated to 30 characters. The tooltip has the full metadata
 and controls. Paused media stays visible; no player or stopped playback hides it.
 
 The default `music.player = "playerctld"` follows the active MPRIS player across

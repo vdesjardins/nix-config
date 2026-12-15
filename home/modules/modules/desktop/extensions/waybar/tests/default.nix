@@ -43,7 +43,7 @@
   };
   bar = home: home.config.programs.waybar.settings.mainBar or {};
   hasPlayerctl = home: lib.any (package: lib.getName package == "playerctl") home.config.home.packages;
-  inherit (bar enabled) mpris;
+  inherit (bar enabled) mpris network wireplumber;
 in {
   systems = lib.platforms.linux;
   assertions = {
@@ -61,5 +61,13 @@ in {
     disablingWaybarRemovesWidget = !noWaybar.config.programs.waybar.enable && !((bar noWaybar) ? mpris) && !(hasPlayerctl noWaybar);
     independentOfSpotifyd = !enabled.config.services.spotifyd.enable && mpris.player == "playerctld";
     enabledOnThisHost = flake.homeConfigurations."vince@v".config.modules.desktop.extensions.waybar.music.enable;
+    compactNetwork =
+      !(lib.hasInfix "{essid}" network.format-wifi)
+      && !(lib.hasInfix "{ipaddr}" network.format-ethernet)
+      && !(lib.hasInfix "Disconnected" network.format-disconnected)
+      && lib.hasInfix "{essid}" network.tooltip-format-wifi
+      && lib.hasInfix "{ipaddr}" network.tooltip-format-ethernet;
+    compactAudioMuted = !(lib.hasInfix "Muted" wireplumber.format-muted);
+    compactMusicDefault = mpris.max-length == 30;
   };
 }

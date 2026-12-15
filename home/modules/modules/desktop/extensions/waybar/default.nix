@@ -96,7 +96,7 @@ in {
       };
       maxLength = mkOption {
         type = lib.types.ints.positive;
-        default = 45;
+        default = 30;
         description = "Maximum displayed width of the media label in characters";
       };
     };
@@ -269,7 +269,7 @@ in {
           };
 
           "clock" = {
-            format = "󰅐  {:%H:%M:%S}";
+            format = "󰅐 {:%H:%M:%S}";
             format-alt = "{:%a %b %d, %Y}";
             interval = 1;
             tooltip-format = "{:%a %b %d, %Y | %H:%M:%S}";
@@ -336,14 +336,17 @@ in {
           };
 
           "network" = {
-            format-wifi = "  {essid} ({signalStrength}%)";
-            format-ethernet = "  {ifname}: {ipaddr}/{cidr}";
-            format-disconnected = "⚠ Disconnected";
+            format-wifi = " {signalStrength}%";
+            format-ethernet = "";
+            format-disconnected = "⚠";
+            tooltip-format-wifi = "{essid} ({signalStrength}%)\n{ifname}: {ipaddr}/{cidr}";
+            tooltip-format-ethernet = "{ifname}: {ipaddr}/{cidr}";
+            tooltip-format-disconnected = "Disconnected";
           };
 
           "wireplumber" = {
             format = "{volume}% {icon}";
-            format-muted = "󰖁 Muted";
+            format-muted = "󰖁";
             format-icons = ["" "" ""];
             max-volume = 100;
             on-click = "${wpctl} set-mute @DEFAULT_AUDIO_SINK@ toggle";
