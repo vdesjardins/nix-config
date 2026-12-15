@@ -4,7 +4,6 @@
   ...
 }: let
   inherit (lib.lists) genList;
-  inherit (builtins) toString;
 in {
   programs.nixvim = {
     extraPlugins = with pkgs.vimPlugins; [

@@ -7,8 +7,6 @@
   inherit (lib) mkIf;
   inherit (lib.options) mkEnableOption;
 
-  settingsFormat = pkgs.formats.yaml {};
-
   cfg = config.modules.desktop.gaming.steam;
 in {
   options.modules.desktop.gaming.steam = {

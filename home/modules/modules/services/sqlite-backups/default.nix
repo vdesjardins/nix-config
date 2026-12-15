@@ -54,7 +54,7 @@ in {
           set -euo pipefail
           ${ping name "/start"}
           umask 077
-          mkdir -p ${lib.escapeShellArg (builtins.dirOf (snapshot name))}
+          mkdir -p ${lib.escapeShellArg (dirOf (snapshot name))}
           rm -f ${lib.escapeShellArg (snapshot name)}
           ${lib.getExe pkgs.sqlite} -readonly ${lib.escapeShellArg "${config.xdg.dataHome}/${name}/${database name}"} \
             ".timeout 10000" ${lib.escapeShellArg ".backup '${snapshot name}'"}

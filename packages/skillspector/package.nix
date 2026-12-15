@@ -22,7 +22,7 @@
     doCheck = false;
   };
 in
-  python313Packages.buildPythonApplication rec {
+  python313Packages.buildPythonApplication {
     pname = "skillspector";
     version = "2.13.9";
     pyproject = true;

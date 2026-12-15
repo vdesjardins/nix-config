@@ -3,7 +3,7 @@
   fetchFromGitHub,
   stdenvNoCC,
 }:
-stdenvNoCC.mkDerivation rec {
+stdenvNoCC.mkDerivation {
   pname = "officecli-skills";
   version = "1.0.164-unstable-2026-12-08";
 

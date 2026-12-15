@@ -81,8 +81,6 @@
         skills
     )
     agentSkillDirs);
-
-  skillNames = lib.attrNames skills;
 in {
   options.modules.ai.agents.herdr-app = {
     enable = lib.mkEnableOption "Herdr desktop app for terminals and coding agents";

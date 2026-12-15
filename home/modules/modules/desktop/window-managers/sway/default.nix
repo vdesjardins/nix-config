@@ -1,13 +1,12 @@
 {
   config,
-  options,
   pkgs,
   lib,
   ...
 }: let
   inherit (lib) mkIf;
   inherit (lib.options) mkEnableOption mkOption;
-  inherit (lib.types) package str;
+  inherit (lib.types) str;
   inherit (pkgs) writeShellScriptBin;
 
   color-picker = writeShellScriptBin "color-picker" ''

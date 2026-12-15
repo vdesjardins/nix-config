@@ -2,7 +2,6 @@
   pkgs,
   config,
   lib,
-  my-packages,
   ...
 }: let
   inherit (lib) mkIf mkOption types;

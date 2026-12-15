@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: let
-  inherit (lib) mkIf getExe;
+  inherit (lib) mkIf;
   inherit (lib.options) mkEnableOption mkOption;
   inherit (lib.types) package;
 

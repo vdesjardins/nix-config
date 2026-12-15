@@ -1,4 +1,4 @@
-{lib, ...}: {
+{...}: {
   home = {
     username = "vince";
     homeDirectory = "/Users/vince";

@@ -16,7 +16,7 @@
 in {
   systems = ["x86_64-linux" "aarch64-darwin"];
   assertions =
-    builtins.removeAttrs results ["resolver"]
+    removeAttrs results ["resolver"]
     // {
       resolver = results.resolver == [];
     };

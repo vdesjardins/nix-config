@@ -7,8 +7,6 @@
   inherit (lib) mkIf;
   inherit (lib.options) mkEnableOption;
 
-  yamlFormat = pkgs.formats.yaml {};
-
   cfg = config.modules.shell.tools.kubectl-ai;
 in {
   options.modules.shell.tools.kubectl-ai = {
