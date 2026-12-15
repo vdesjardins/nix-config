@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from flake_release_updater import workflow_report
+from flake_release_updater import validate_diagnostics, workflow_report
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DAG_PATH = REPO_ROOT / "hosts" / "modules" / "linux" / "shared" / "dagu" / "dags" / "nix-update.yaml"
@@ -579,4 +579,124 @@ def test_inner_redirect_isolates_devshell_stdout_and_secret_stderr(tmp_path: Pat
     summary_text = agent_summary.read_text(encoding="utf-8")
     assert "pi: v1.7.0 -> v1.8.0" in summary_text
     assert secret_marker not in summary_text
+
+
+def test_validate_diagnostics_extracts_buried_error_and_drv_from_noisy_log(tmp_path: Path) -> None:
+    """Ensure errors buried more than 150 lines before EOF are still surfaced."""
+    drv = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-broken-pkg-1.0.drv"
+    parent_drv = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-home-manager-path.drv"
+    noisy_lines = [f"copying path '/nix/store/{i:032x}-dep-{i}' from cache..." for i in range(250)]
+    log_content = "\n".join(
+        [
+            "building '/nix/store/cccccccccccccccccccccccccccccccc-other.drv'...",
+            f"error: builder for '{drv}' failed with exit code 1;",
+            "       last 10 log lines:",
+            "       > fatal: missing header foo.h",
+            f"       For full logs, run: nix log {drv}",
+            f"error: 1 dependencies of derivation '{parent_drv}' failed to build",
+            *noisy_lines,
+        ]
+    )
+    step_log = tmp_path / "validate-step-vince-v-home.log"
+    step_log.write_text(log_content, encoding="utf-8")
+
+    drvs = validate_diagnostics.extract_failing_derivations(log_content)
+    assert drvs == [drv]
+
+    report = validate_diagnostics.format_failure_report(
+        step_id="vince-v-home",
+        command='nix build .#homeConfigurations."vince@v".activationPackage',
+        step_log_path=step_log,
+        combined_log_path=tmp_path / "validate.log",
+        fetch_drv_logs=False,
+    )
+    assert "FAILED STEP: vince-v-home" in report
+    assert "=== EXTRACTED ERROR LINES ===" in report
+    assert f"builder for '{drv}' failed with exit code 1" in report
+    assert f"For full logs, run: nix log {drv}" in report
+    assert "=== FAILING DERIVATIONS ===" in report
+    assert f"- {drv}" in report
+    assert "=== STEP LOG TAIL" in report
+
+
+def test_validate_diagnostics_handles_nix_multiline_cannot_build_format(tmp_path: Path) -> None:
+    """Match the real Nix 2.28+ multi-line error format observed on falcon."""
+    root_drv = "/nix/store/9h6nfh7qwxvmbgkhab9dgykdr3qsk7wa-openshell-0.1.12.drv"
+    hm_drv = "/nix/store/29cwnwi37pfyl7dhlhmc70cdskjjh7ah-home-manager-path.drv"
+    noisy_lines = [f"building '/nix/store/{i:032x}-bun-pkg-{i}.drv'..." for i in range(600)]
+    log_content = "\n".join(
+        [
+            f"error: Cannot build '{root_drv}'.",
+            "       Reason: builder failed with exit code 101.",
+            "       Output paths:",
+            "         /nix/store/b1z6d2jlcc8qwfwaqwxzfbw0nfi882f1-openshell-0.1.12",
+            "       Last 25 log lines:",
+            "       > error: test failed, to rerun pass `-p openshell-prover --test runtime_parity`",
+            "       For full logs, run:",
+            f"         nix log {root_drv}",
+            *noisy_lines,
+            f"error: Cannot build '{hm_drv}'.",
+            "       Reason: 1 dependency failed.",
+        ]
+    )
+    step_log = tmp_path / "validate-step-vince-v-home.log"
+    step_log.write_text(log_content, encoding="utf-8")
+
+    # Direct builder failure must be prioritized ahead of downstream dependency failures.
+    drvs = validate_diagnostics.extract_failing_derivations(log_content)
+    assert drvs[0] == root_drv
+
+    report = validate_diagnostics.format_failure_report(
+        step_id="vince-v-home",
+        command='nix build .#homeConfigurations."vince@v".activationPackage',
+        step_log_path=step_log,
+        fetch_drv_logs=False,
+    )
+    assert "Reason: builder failed with exit code 101." in report
+    assert f"nix log {root_drv}" in report
+    assert f"- {root_drv}" in report
+
+
+def test_validate_diagnostics_order_targets_for_revalidation() -> None:
+    assert validate_diagnostics.order_targets_for_revalidation("vince-v-home") == [
+        "prek",
+        "vince-v-home",
+        "falcon-system",
+        "v-system",
+        "vince-falcon-home",
+    ]
+    assert validate_diagnostics.order_targets_for_revalidation("prek") == list(
+        validate_diagnostics.DEFAULT_TARGETS
+    )
+    assert validate_diagnostics.order_targets_for_revalidation(None) == list(
+        validate_diagnostics.DEFAULT_TARGETS
+    )
+    assert validate_diagnostics.order_targets_for_revalidation("unknown") == list(
+        validate_diagnostics.DEFAULT_TARGETS
+    )
+
+
+def test_dag_validate_and_revalidate_diagnostics_and_fail_fast_ordering() -> None:
+    main_dag, fix_dag = _load_dag_docs()
+    main_steps = _step_map(main_dag)
+    fix_steps = _step_map(fix_dag)
+
+    prepare_run = main_steps["prepare_repo"]["run"]
+    assert "/var/lib/dagu/failed-step.txt" in prepare_run
+    assert "/var/lib/dagu/validate-step-*.log" in prepare_run
+
+    validate_run = main_steps["validate"]["run"]
+    revalidate_run = fix_steps["revalidate"]["run"]
+    for run_script in (validate_run, revalidate_run):
+        assert "flake_release_updater.validate_diagnostics format-failure" in run_script
+        assert "/var/lib/dagu/failed-step.txt" in run_script
+        assert "/var/lib/dagu/validate-step-${step_id}.log" in run_script
+
+    assert "PREV_FAILED" in revalidate_run
+    assert "ORDERED_TARGETS=(prek)" in revalidate_run
+
+    pi_fix_prompt = fix_steps["pi_fix"]["with"]["prompt"]
+    assert "/var/lib/dagu/validate.log" in pi_fix_prompt
+    assert "nix log" in pi_fix_prompt
+    assert "ATTEMPT > 1" in pi_fix_prompt
 
