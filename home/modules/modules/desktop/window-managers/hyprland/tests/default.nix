@@ -138,6 +138,23 @@ in {
       (registry withEdgeCases) ? "SUPER + F12:release"
       && hasCompiledKey "SUPER + F12" withEdgeCases
       && lib.hasInfix ''hl.bind("SUPER + F12", (hl.dsp.exec_cmd("true")), {'' edgeCasesLua;
+
+    system-and-builtin-shortcuts-declared =
+      hasInBoth "SUPER + SHIFT + E" vinceVConfig
+      && (registry vinceVConfig)."SUPER + SHIFT + E".category == "Session"
+      && hasInBoth "SUPER + CTRL + SHIFT + P" vinceVConfig
+      && (registry vinceVConfig)."SUPER + CTRL + SHIFT + P".category == "Session"
+      && hasInBoth "SUPER + SHIFT + M" vinceVConfig
+      && (registry vinceVConfig)."SUPER + SHIFT + M".category == "Window Management"
+      && hasInBoth "SUPER + CTRL + C" vinceVConfig
+      && hasInBoth "SUPER + CTRL + h" vinceVConfig
+      && hasInBoth "SUPER + CTRL + SHIFT + h" vinceVConfig
+      && hasInBoth "SUPER + TAB" vinceVConfig
+      && hasInBoth "SUPER + Page_Down" vinceVConfig
+      && hasInBoth "XF86AudioPlay" vinceVConfig
+      && (registry vinceVConfig)."XF86AudioPlay".opts.locked == true
+      && hasInBoth "XF86AudioNext" vinceVConfig
+      && hasInBoth "XF86AudioPrev" vinceVConfig;
   };
 
   checks.lua-syntax = pkgs.runCommand "hyprland-lua-syntax-check" {} ''

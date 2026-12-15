@@ -362,6 +362,56 @@ in {
           action = ''hl.dsp.window.move({ direction = "right" })'';
         };
 
+        # Monitor focus & move
+        "SUPER + CTRL + h" = {
+          title = "Focus Monitor Left";
+          category = "Navigation";
+          keywords = ["monitor" "output" "screen" "left"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch focusmonitor l";
+        };
+        "SUPER + CTRL + j" = {
+          title = "Focus Monitor Down";
+          category = "Navigation";
+          keywords = ["monitor" "output" "screen" "down"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch focusmonitor d";
+        };
+        "SUPER + CTRL + k" = {
+          title = "Focus Monitor Up";
+          category = "Navigation";
+          keywords = ["monitor" "output" "screen" "up"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch focusmonitor u";
+        };
+        "SUPER + CTRL + l" = {
+          title = "Focus Monitor Right";
+          category = "Navigation";
+          keywords = ["monitor" "output" "screen" "right"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch focusmonitor r";
+        };
+        "SUPER + CTRL + SHIFT + h" = {
+          title = "Move Window to Monitor Left";
+          category = "Navigation";
+          keywords = ["move" "monitor" "output" "left"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch movewindow mon:l";
+        };
+        "SUPER + CTRL + SHIFT + j" = {
+          title = "Move Window to Monitor Down";
+          category = "Navigation";
+          keywords = ["move" "monitor" "output" "down"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch movewindow mon:d";
+        };
+        "SUPER + CTRL + SHIFT + k" = {
+          title = "Move Window to Monitor Up";
+          category = "Navigation";
+          keywords = ["move" "monitor" "output" "up"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch movewindow mon:u";
+        };
+        "SUPER + CTRL + SHIFT + l" = {
+          title = "Move Window to Monitor Right";
+          category = "Navigation";
+          keywords = ["move" "monitor" "output" "right"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch movewindow mon:r";
+        };
+
         # Switch to workspace
         "SUPER + 1" = {
           title = "Switch to Workspace 1";
@@ -484,6 +534,36 @@ in {
           category = "Workspaces";
           keywords = ["move" "workspace" "10" "silent"];
           action = "hl.dsp.window.move({ workspace = 10, silent = true })";
+        };
+        "SUPER + TAB" = {
+          title = "Focus Previous Workspace";
+          category = "Workspaces";
+          keywords = ["previous" "back" "last" "workspace"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch workspace previous";
+        };
+        "SUPER + Page_Down" = {
+          title = "Focus Next Workspace";
+          category = "Workspaces";
+          keywords = ["next" "down" "workspace"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch workspace e+1";
+        };
+        "SUPER + Page_Up" = {
+          title = "Focus Previous Workspace in Order";
+          category = "Workspaces";
+          keywords = ["previous" "up" "workspace"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch workspace e-1";
+        };
+        "SUPER + CTRL + Page_Down" = {
+          title = "Move Window to Next Workspace";
+          category = "Workspaces";
+          keywords = ["move" "next" "down" "workspace"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch movetoworkspace e+1";
+        };
+        "SUPER + CTRL + Page_Up" = {
+          title = "Move Window to Previous Workspace";
+          category = "Workspaces";
+          keywords = ["move" "previous" "up" "workspace"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch movetoworkspace e-1";
         };
 
         # Control tiling
@@ -635,6 +715,18 @@ in {
           keywords = ["fullscreen" "maximize"];
           action = "hl.dsp.window.fullscreen()";
         };
+        "SUPER + SHIFT + M" = {
+          title = "Maximize Window";
+          category = "Window Management";
+          keywords = ["maximize" "fullscreen" "monocle"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch fullscreen 1";
+        };
+        "SUPER + CTRL + C" = {
+          title = "Center Floating Window";
+          category = "Window Management";
+          keywords = ["center" "float" "align"];
+          action = "hl.dsp.window.center()";
+        };
         "SUPER + SHIFT + q" = {
           title = "Close Window";
           category = "Window Management";
@@ -642,12 +734,24 @@ in {
           action = "hl.dsp.window.close()";
         };
 
-        # Lock screen
+        # Lock screen & session
         "SUPER + SHIFT + X" = lib.mkDefault {
           title = "Lock Screen";
           category = "Session";
           keywords = ["lock" "hyprlock" "screen"];
           exec = "${getExe pkgs.hyprlock}";
+        };
+        "SUPER + SHIFT + E" = {
+          title = "Exit Hyprland";
+          category = "Session";
+          keywords = ["quit" "exit" "logout" "session"];
+          exec = "${pkgs.hyprland}/bin/hyprctl dispatch exit";
+        };
+        "SUPER + CTRL + SHIFT + P" = {
+          title = "Power Off Monitors";
+          category = "Session";
+          keywords = ["dpms" "screen" "display" "sleep" "off"];
+          exec = "${compositor-dpms} off";
         };
 
         # Shortcut help
@@ -766,6 +870,51 @@ in {
             repeating = true;
           };
           exec = "${getExe pkgs.brightnessctl} -e4 -n2 set 5%-";
+        };
+        "XF86AudioPlay" = {
+          title = "Play / Pause Media";
+          category = "Media";
+          keywords = ["media" "music" "play" "pause" "playerctl"];
+          opts = {
+            locked = true;
+          };
+          exec = "${getExe pkgs.playerctl} play-pause";
+        };
+        "XF86AudioPause" = {
+          title = "Pause Media";
+          category = "Media";
+          keywords = ["media" "music" "pause" "playerctl"];
+          opts = {
+            locked = true;
+          };
+          exec = "${getExe pkgs.playerctl} pause";
+        };
+        "XF86AudioNext" = {
+          title = "Next Track";
+          category = "Media";
+          keywords = ["media" "music" "next" "skip" "playerctl"];
+          opts = {
+            locked = true;
+          };
+          exec = "${getExe pkgs.playerctl} next";
+        };
+        "XF86AudioPrev" = {
+          title = "Previous Track";
+          category = "Media";
+          keywords = ["media" "music" "previous" "back" "playerctl"];
+          opts = {
+            locked = true;
+          };
+          exec = "${getExe pkgs.playerctl} previous";
+        };
+        "XF86AudioStop" = {
+          title = "Stop Media";
+          category = "Media";
+          keywords = ["media" "music" "stop" "playerctl"];
+          opts = {
+            locked = true;
+          };
+          exec = "${getExe pkgs.playerctl} stop";
         };
       }
       // lib.optionalAttrs config.modules.desktop.extensions.rofi.enable {

@@ -99,5 +99,25 @@ in {
     untitledWithoutPropsOmitsProps =
       hasInBoth "Mod+F12" withEdgeCases
       && !((binds withEdgeCases)."Mod+F12" ? _props);
+
+    systemAndBuiltinShortcutsDeclared =
+      hasInBoth "Mod+Shift+E" base
+      && (registry base)."Mod+Shift+E".category == "System & Overlays"
+      && hasInBoth "Mod+Shift+P" base
+      && (registry base)."Mod+Shift+P".category == "System & Overlays"
+      && hasInBoth "Mod+Escape" base
+      && (binds base)."Mod+Escape"._props.allow-inhibiting == false
+      && hasInBoth "Mod+Shift+M" base
+      && (registry base)."Mod+Shift+M".category == "Windows & Layout"
+      && hasInBoth "Mod+C" base
+      && hasInBoth "Mod+Ctrl+V" base
+      && hasInBoth "Mod+Ctrl+H" base
+      && hasInBoth "Mod+Ctrl+Shift+H" base
+      && hasInBoth "Mod+Tab" base
+      && hasInBoth "Mod+Page_Down" base
+      && hasInBoth "XF86AudioPlay" base
+      && (binds base)."XF86AudioPlay"._props.allow-when-locked == true
+      && hasInBoth "XF86AudioNext" base
+      && hasInBoth "XF86AudioPrev" base;
   };
 }
