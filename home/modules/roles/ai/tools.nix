@@ -485,6 +485,11 @@ in {
         default = true;
         description = "Enable wrap-up skill";
       };
+      ship-it.enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enable ship-it skill";
+      };
       officecli.enable = mkOption {
         type = types.bool;
         default = true;
@@ -619,6 +624,7 @@ in {
           flux.enable = cfg.skills.flux.enable;
           land-it.enable = cfg.skills.land-it.enable;
           wrap-up.enable = cfg.skills.wrap-up.enable;
+          ship-it.enable = cfg.skills.ship-it.enable;
           coding-agent-search.enable = cfg.skills.coding-agent-search.enable;
         };
       };
