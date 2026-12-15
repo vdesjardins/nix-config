@@ -1,6 +1,6 @@
 # Rebase & Safe-Push Reference
 
-Detailed handling for edge cases encountered in Step 3 and Step 4 of `land-it`.
+Detailed handling for edge cases encountered in Step 1 and Step 4 of `land-it`.
 
 ## Preflight Status Codes
 
@@ -31,8 +31,8 @@ rebase state so no work is lost:
 3. Stage resolved files (`git add <file>`).
 4. Resume with `git rebase --continue`.
 5. To cancel and restore the pre-rebase branch state, run `git rebase --abort`.
-6. After completing the rebase, inspect the rewritten diff and rerun affected
-   validation before pushing.
+6. After completing the rebase, inspect the rewritten diff and proceed with
+   documentation curation, committing, and validation before pushing.
 
 ## Target Branch Advancing Again
 
