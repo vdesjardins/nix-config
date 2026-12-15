@@ -18,15 +18,13 @@ in {
       rofi-rbw
     ];
 
-    wayland.windowManager.hyprland = {
-      settings.bind = [
-        {
-          _args = [
-            "SUPER + SHIFT + P"
-            (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} "${pkgs.rofi-rbw}/bin/rofi-rbw"})")
-          ];
-        }
-      ];
+    modules.desktop.window-managers.hyprland.keybindings = {
+      "SUPER + SHIFT + P" = {
+        title = "Bitwarden Password Picker";
+        category = "Applications";
+        keywords = ["bitwarden" "rbw" "passwords" "rofi"];
+        exec = "${pkgs.rofi-rbw}/bin/rofi-rbw";
+      };
     };
 
     wayland.windowManager.sway = {

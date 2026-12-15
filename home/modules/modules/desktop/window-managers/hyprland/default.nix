@@ -5,9 +5,74 @@
   ...
 }: let
   inherit (lib) mkEnableOption mkOption mkIf getExe;
-  inherit (lib.types) str;
+  inherit (lib.types) attrs attrsOf bool listOf nullOr str submodule;
 
   cfg = config.modules.desktop.window-managers.hyprland;
+
+  keybindingType = submodule {
+    options = {
+      title = mkOption {
+        type = nullOr str;
+        default = null;
+        description = "Human-readable title shown in the shortcut overlay.";
+      };
+      category = mkOption {
+        type = str;
+        default = "Other";
+        description = "Logical section/category for grouping shortcuts.";
+      };
+      keywords = mkOption {
+        type = listOf str;
+        default = [];
+        description = "Additional search keywords or aliases for the shortcut.";
+      };
+      hidden = mkOption {
+        type = bool;
+        default = false;
+        description = "Whether to hide this shortcut from the shortcut overlay.";
+      };
+      key = mkOption {
+        type = nullOr str;
+        default = null;
+        description = "Optional Hyprland key combination override (defaults to the attribute name).";
+      };
+      opts = mkOption {
+        type = attrs;
+        default = {};
+        description = "Additional Hyprland Lua bind options (e.g. locked, repeating, mouse, release).";
+      };
+      action = mkOption {
+        type = nullOr str;
+        default = null;
+        description = "Hyprland Lua dispatcher expression (e.g. hl.dsp.focus({ direction = \"left\" })).";
+      };
+      exec = mkOption {
+        type = nullOr str;
+        default = null;
+        description = "Shell command string compiled into hl.dsp.exec_cmd(...).";
+      };
+    };
+  };
+
+  compileBind = name: bind: let
+    key =
+      if bind.key != null
+      then bind.key
+      else name;
+    luaAction =
+      if bind.exec != null
+      then "hl.dsp.exec_cmd(${lib.generators.toLua {} bind.exec})"
+      else if bind.action != null
+      then bind.action
+      else throw "modules.desktop.window-managers.hyprland.keybindings.\"${name}\" must set either `exec` or `action`.";
+  in {
+    _args =
+      [
+        key
+        (lib.generators.mkLuaInline luaAction)
+      ]
+      ++ lib.optional (bind.opts != {}) bind.opts;
+  };
 
   hyprland-help-keybinds = pkgs.writeShellScriptBin "hyprland-help-keybinds" ''
     mapfile -t BINDINGS < <(hyprctl binds -j | jq -r '
@@ -94,6 +159,12 @@ in {
 
     wallpapersPath = mkOption {
       type = str;
+    };
+
+    keybindings = mkOption {
+      type = attrsOf keybindingType;
+      default = {};
+      description = "Declarative Hyprland keybindings registry compiled into wayland.windowManager.hyprland.settings.bind.";
     };
   };
 
@@ -222,14 +293,515 @@ in {
       };
     };
 
-    wayland.windowManager.hyprland = let
+    modules.desktop.window-managers.hyprland.keybindings = let
       terminal = "ghostty";
       fileManager = "ghostty --class=org.my.yazi -e yazi";
       browser = "firefox";
       messenger = "signal-desktop";
       webapp = "${browser} --new-window";
       passwordManager = "bitwarden-desktop";
+    in
+      {
+        # Ghostty terminal shortcuts
+        "SUPER + slash" = {
+          title = "Toggle Ghostty Quick Terminal";
+          category = "Applications";
+          keywords = ["ghostty" "terminal" "quick" "global"];
+          action = ''hl.dsp.global(":LOGO+slash")'';
+        };
 
+        # Focus
+        "SUPER + h" = {
+          title = "Focus Left";
+          category = "Navigation";
+          keywords = ["focus" "window" "left"];
+          action = ''hl.dsp.focus({ direction = "left" })'';
+        };
+        "SUPER + j" = {
+          title = "Focus Down";
+          category = "Navigation";
+          keywords = ["focus" "window" "down"];
+          action = ''hl.dsp.focus({ direction = "down" })'';
+        };
+        "SUPER + k" = {
+          title = "Focus Up";
+          category = "Navigation";
+          keywords = ["focus" "window" "up"];
+          action = ''hl.dsp.focus({ direction = "up" })'';
+        };
+        "SUPER + l" = {
+          title = "Focus Right";
+          category = "Navigation";
+          keywords = ["focus" "window" "right"];
+          action = ''hl.dsp.focus({ direction = "right" })'';
+        };
+
+        # Move
+        "SUPER + SHIFT + h" = {
+          title = "Move Window Left";
+          category = "Window Management";
+          keywords = ["move" "window" "left"];
+          action = ''hl.dsp.window.move({ direction = "left" })'';
+        };
+        "SUPER + SHIFT + j" = {
+          title = "Move Window Down";
+          category = "Window Management";
+          keywords = ["move" "window" "down"];
+          action = ''hl.dsp.window.move({ direction = "down" })'';
+        };
+        "SUPER + SHIFT + k" = {
+          title = "Move Window Up";
+          category = "Window Management";
+          keywords = ["move" "window" "up"];
+          action = ''hl.dsp.window.move({ direction = "up" })'';
+        };
+        "SUPER + SHIFT + l" = {
+          title = "Move Window Right";
+          category = "Window Management";
+          keywords = ["move" "window" "right"];
+          action = ''hl.dsp.window.move({ direction = "right" })'';
+        };
+
+        # Switch to workspace
+        "SUPER + 1" = {
+          title = "Switch to Workspace 1";
+          category = "Workspaces";
+          keywords = ["workspace" "1"];
+          action = "hl.dsp.focus({ workspace = 1 })";
+        };
+        "SUPER + 2" = {
+          title = "Switch to Workspace 2";
+          category = "Workspaces";
+          keywords = ["workspace" "2"];
+          action = "hl.dsp.focus({ workspace = 2 })";
+        };
+        "SUPER + 3" = {
+          title = "Switch to Workspace 3";
+          category = "Workspaces";
+          keywords = ["workspace" "3"];
+          action = "hl.dsp.focus({ workspace = 3 })";
+        };
+        "SUPER + 4" = {
+          title = "Switch to Workspace 4";
+          category = "Workspaces";
+          keywords = ["workspace" "4"];
+          action = "hl.dsp.focus({ workspace = 4 })";
+        };
+        "SUPER + 5" = {
+          title = "Switch to Workspace 5";
+          category = "Workspaces";
+          keywords = ["workspace" "5"];
+          action = "hl.dsp.focus({ workspace = 5 })";
+        };
+        "SUPER + 6" = {
+          title = "Switch to Workspace 6";
+          category = "Workspaces";
+          keywords = ["workspace" "6"];
+          action = "hl.dsp.focus({ workspace = 6 })";
+        };
+        "SUPER + 7" = {
+          title = "Switch to Workspace 7";
+          category = "Workspaces";
+          keywords = ["workspace" "7"];
+          action = "hl.dsp.focus({ workspace = 7 })";
+        };
+        "SUPER + 8" = {
+          title = "Switch to Workspace 8";
+          category = "Workspaces";
+          keywords = ["workspace" "8"];
+          action = "hl.dsp.focus({ workspace = 8 })";
+        };
+        "SUPER + 9" = {
+          title = "Switch to Workspace 9";
+          category = "Workspaces";
+          keywords = ["workspace" "9"];
+          action = "hl.dsp.focus({ workspace = 9 })";
+        };
+        "SUPER + 0" = {
+          title = "Switch to Workspace 10";
+          category = "Workspaces";
+          keywords = ["workspace" "10"];
+          action = "hl.dsp.focus({ workspace = 10 })";
+        };
+
+        # Move container to workspace silently
+        "SUPER + SHIFT + 1" = {
+          title = "Move Window to Workspace 1";
+          category = "Workspaces";
+          keywords = ["move" "workspace" "1" "silent"];
+          action = "hl.dsp.window.move({ workspace = 1, silent = true })";
+        };
+        "SUPER + SHIFT + 2" = {
+          title = "Move Window to Workspace 2";
+          category = "Workspaces";
+          keywords = ["move" "workspace" "2" "silent"];
+          action = "hl.dsp.window.move({ workspace = 2, silent = true })";
+        };
+        "SUPER + SHIFT + 3" = {
+          title = "Move Window to Workspace 3";
+          category = "Workspaces";
+          keywords = ["move" "workspace" "3" "silent"];
+          action = "hl.dsp.window.move({ workspace = 3, silent = true })";
+        };
+        "SUPER + SHIFT + 4" = {
+          title = "Move Window to Workspace 4";
+          category = "Workspaces";
+          keywords = ["move" "workspace" "4" "silent"];
+          action = "hl.dsp.window.move({ workspace = 4, silent = true })";
+        };
+        "SUPER + SHIFT + 5" = {
+          title = "Move Window to Workspace 5";
+          category = "Workspaces";
+          keywords = ["move" "workspace" "5" "silent"];
+          action = "hl.dsp.window.move({ workspace = 5, silent = true })";
+        };
+        "SUPER + SHIFT + 6" = {
+          title = "Move Window to Workspace 6";
+          category = "Workspaces";
+          keywords = ["move" "workspace" "6" "silent"];
+          action = "hl.dsp.window.move({ workspace = 6, silent = true })";
+        };
+        "SUPER + SHIFT + 7" = {
+          title = "Move Window to Workspace 7";
+          category = "Workspaces";
+          keywords = ["move" "workspace" "7" "silent"];
+          action = "hl.dsp.window.move({ workspace = 7, silent = true })";
+        };
+        "SUPER + SHIFT + 8" = {
+          title = "Move Window to Workspace 8";
+          category = "Workspaces";
+          keywords = ["move" "workspace" "8" "silent"];
+          action = "hl.dsp.window.move({ workspace = 8, silent = true })";
+        };
+        "SUPER + SHIFT + 9" = {
+          title = "Move Window to Workspace 9";
+          category = "Workspaces";
+          keywords = ["move" "workspace" "9" "silent"];
+          action = "hl.dsp.window.move({ workspace = 9, silent = true })";
+        };
+        "SUPER + SHIFT + 0" = {
+          title = "Move Window to Workspace 10";
+          category = "Workspaces";
+          keywords = ["move" "workspace" "10" "silent"];
+          action = "hl.dsp.window.move({ workspace = 10, silent = true })";
+        };
+
+        # Control tiling
+        "SUPER + S" = {
+          title = "Toggle Split Orientation";
+          category = "Window Management";
+          keywords = ["split" "dwindle" "layout"];
+          action = ''hl.dsp.layout("togglesplit")'';
+        };
+        "SUPER + P" = {
+          title = "Toggle Pseudo-Tiling";
+          category = "Window Management";
+          keywords = ["pseudo" "tiling"];
+          action = "hl.dsp.window.pseudo()";
+        };
+        "SUPER + V" = {
+          title = "Toggle Floating";
+          category = "Window Management";
+          keywords = ["float" "tile" "window"];
+          action = ''hl.dsp.window.float({ action = "toggle" })'';
+        };
+        "SUPER + ALT + O" = {
+          title = "Toggle Sticky Popout";
+          category = "Window Management";
+          keywords = ["pin" "sticky" "float" "popout"];
+          exec = "${hyprland-sticky-popout}";
+        };
+
+        # Quake terminal & scratchpad
+        "SUPER + grave" = {
+          title = "Toggle Quake Terminal";
+          category = "Scratchpad";
+          keywords = ["quake" "terminal" "dropdown"];
+          exec = "${hyprland-quake-terminal}";
+        };
+        "SUPER + SHIFT + grave" = {
+          title = "Toggle Scratchpad";
+          category = "Scratchpad";
+          keywords = ["scratchpad" "special" "workspace"];
+          action = ''hl.dsp.workspace.toggle_special("scratchpad")'';
+        };
+        "SUPER + CTRL + SHIFT + grave" = {
+          title = "Move Window to Scratchpad";
+          category = "Scratchpad";
+          keywords = ["scratchpad" "send" "move" "special"];
+          action = ''hl.dsp.window.move({ workspace = "special:scratchpad", silent = true })'';
+        };
+
+        # Screenshots
+        "PRINT" = {
+          title = "Screenshot Region";
+          category = "Screenshots";
+          keywords = ["screenshot" "region" "hyprshot"];
+          exec = "${getExe pkgs.hyprshot} -m region";
+        };
+        "SHIFT + PRINT" = {
+          title = "Screenshot Window";
+          category = "Screenshots";
+          keywords = ["screenshot" "window" "hyprshot"];
+          exec = "${getExe pkgs.hyprshot} -m window";
+        };
+        "CTRL + PRINT" = {
+          title = "Screenshot Output";
+          category = "Screenshots";
+          keywords = ["screenshot" "screen" "monitor" "output" "hyprshot"];
+          exec = "${getExe pkgs.hyprshot} -m output";
+        };
+
+        # Color picker
+        "SUPER + PRINT" = {
+          title = "Color Picker";
+          category = "Screenshots";
+          keywords = ["color" "picker" "eyedropper" "hyprpicker"];
+          exec = "${getExe pkgs.hyprpicker} -a";
+        };
+
+        # Start default apps
+        "SUPER + return" = {
+          title = "Open Terminal";
+          category = "Applications";
+          keywords = ["terminal" "ghostty" "shell"];
+          exec = terminal;
+        };
+        "SUPER + SHIFT + F" = {
+          title = "Open File Manager";
+          category = "Applications";
+          keywords = ["files" "yazi" "manager"];
+          exec = fileManager;
+        };
+        "SUPER + B" = {
+          title = "Open Browser";
+          category = "Applications";
+          keywords = ["browser" "firefox" "web"];
+          exec = browser;
+        };
+        "SUPER + M" = {
+          title = "Open Mail";
+          category = "Applications";
+          keywords = ["mail" "gmail" "email"];
+          exec = "${webapp} gmail.com";
+        };
+        "SUPER + N" = {
+          title = "Open Neovim";
+          category = "Applications";
+          keywords = ["nvim" "neovim" "editor"];
+          exec = "${terminal} -e nvim";
+        };
+        "SUPER + T" = {
+          title = "Open System Monitor";
+          category = "Applications";
+          keywords = ["btop" "monitor" "top" "cpu"];
+          exec = "${terminal} -e btop";
+        };
+        "SUPER + SHIFT + D" = {
+          title = "Open LazyDocker";
+          category = "Applications";
+          keywords = ["docker" "lazydocker" "containers"];
+          exec = "${terminal} -e lazydocker";
+        };
+        "SUPER + G" = {
+          title = "Open Signal";
+          category = "Applications";
+          keywords = ["signal" "chat" "messenger"];
+          exec = messenger;
+        };
+        "SUPER + O" = {
+          title = "Open Logseq";
+          category = "Applications";
+          keywords = ["logseq" "notes"];
+          exec = "logseq";
+        };
+        "SUPER + SHIFT + V" = {
+          title = "Open Password Manager";
+          category = "Applications";
+          keywords = ["bitwarden" "passwords" "vault"];
+          exec = passwordManager;
+        };
+        "SUPER + E" = {
+          title = "Open Calendar";
+          category = "Applications";
+          keywords = ["calendar" "google"];
+          exec = "${webapp} calendar.google.com";
+        };
+
+        # Fullscreen & close
+        "SUPER + F" = {
+          title = "Toggle Fullscreen";
+          category = "Window Management";
+          keywords = ["fullscreen" "maximize"];
+          action = "hl.dsp.window.fullscreen()";
+        };
+        "SUPER + SHIFT + q" = {
+          title = "Close Window";
+          category = "Window Management";
+          keywords = ["close" "kill" "quit"];
+          action = "hl.dsp.window.close()";
+        };
+
+        # Lock screen
+        "SUPER + SHIFT + X" = lib.mkDefault {
+          title = "Lock Screen";
+          category = "Session";
+          keywords = ["lock" "hyprlock" "screen"];
+          exec = "${getExe pkgs.hyprlock}";
+        };
+
+        # Shortcut help
+        "SUPER + SHIFT + Slash" = lib.mkDefault {
+          title = "Show Keybindings Help";
+          category = "Session";
+          keywords = ["help" "shortcuts" "keybinds" "overlay"];
+          exec = "${getExe hyprland-help-keybinds}";
+        };
+
+        # Resize windows
+        "SUPER + R" = {
+          title = "Enter Resize Mode";
+          category = "Window Management";
+          keywords = ["resize" "submap" "mode"];
+          action = ''hl.dsp.submap("resize")'';
+        };
+        "SUPER + ALT + h" = {
+          title = "Resize Window Left";
+          category = "Window Management";
+          keywords = ["resize" "shrink" "left"];
+          action = "hl.dsp.window.resize({ x = -50, y = 0, relative = true })";
+        };
+        "SUPER + ALT + j" = {
+          title = "Resize Window Down";
+          category = "Window Management";
+          keywords = ["resize" "grow" "down"];
+          action = "hl.dsp.window.resize({ x = 0, y = 50, relative = true })";
+        };
+        "SUPER + ALT + k" = {
+          title = "Resize Window Up";
+          category = "Window Management";
+          keywords = ["resize" "shrink" "up"];
+          action = "hl.dsp.window.resize({ x = 0, y = -50, relative = true })";
+        };
+        "SUPER + ALT + l" = {
+          title = "Resize Window Right";
+          category = "Window Management";
+          keywords = ["resize" "grow" "right"];
+          action = "hl.dsp.window.resize({ x = 50, y = 0, relative = true })";
+        };
+
+        # Move/resize windows with mainMod + LMB and dragging
+        "SUPER + mouse:272" = {
+          title = "Drag Window with Mouse";
+          category = "Window Management";
+          keywords = ["mouse" "drag" "move"];
+          opts = {mouse = true;};
+          action = "hl.dsp.window.drag()";
+        };
+        "SUPER + SHIFT + mouse:272" = {
+          title = "Resize Window with Mouse";
+          category = "Window Management";
+          keywords = ["mouse" "resize"];
+          opts = {mouse = true;};
+          action = "hl.dsp.window.resize()";
+        };
+
+        # Laptop multimedia keys for volume and LCD brightness
+        "XF86AudioRaiseVolume" = {
+          title = "Raise Volume";
+          category = "Media";
+          keywords = ["volume" "audio" "up" "louder"];
+          opts = {
+            locked = true;
+            repeating = true;
+          };
+          exec = "${pkgs.wireplumber}/bin/wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+";
+        };
+        "XF86AudioLowerVolume" = {
+          title = "Lower Volume";
+          category = "Media";
+          keywords = ["volume" "audio" "down" "quieter"];
+          opts = {
+            locked = true;
+            repeating = true;
+          };
+          exec = "${pkgs.wireplumber}/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
+        };
+        "XF86AudioMute" = {
+          title = "Toggle Audio Mute";
+          category = "Media";
+          keywords = ["volume" "audio" "mute"];
+          opts = {
+            locked = true;
+            repeating = true;
+          };
+          exec = "${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
+        };
+        "XF86AudioMicMute" = {
+          title = "Toggle Microphone Mute";
+          category = "Media";
+          keywords = ["microphone" "mic" "mute"];
+          opts = {
+            locked = true;
+            repeating = true;
+          };
+          exec = "${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
+        };
+        "XF86MonBrightnessUp" = {
+          title = "Increase Brightness";
+          category = "Media";
+          keywords = ["brightness" "backlight" "up"];
+          opts = {
+            locked = true;
+            repeating = true;
+          };
+          exec = "${getExe pkgs.brightnessctl} -e4 -n2 set 5%+";
+        };
+        "XF86MonBrightnessDown" = {
+          title = "Decrease Brightness";
+          category = "Media";
+          keywords = ["brightness" "backlight" "down"];
+          opts = {
+            locked = true;
+            repeating = true;
+          };
+          exec = "${getExe pkgs.brightnessctl} -e4 -n2 set 5%-";
+        };
+      }
+      // lib.optionalAttrs config.modules.desktop.extensions.rofi.enable {
+        "SUPER + SHIFT + C" = {
+          title = "Clipboard History";
+          category = "Applications";
+          keywords = ["clipboard" "cliphist" "paste" "history"];
+          exec = "${pkgs.cliphist}/bin/cliphist list | ${config.programs.rofi.finalPackage}/bin/rofi -dmenu | ${pkgs.cliphist}/bin/cliphist decode | wl-copy";
+        };
+      }
+      // lib.optionalAttrs config.modules.desktop.tools.ocr.enable {
+        "SUPER + CTRL + PRINT" = {
+          title = "OCR Region";
+          category = "Screenshots";
+          keywords = ["ocr" "text" "extract" "screenshot"];
+          exec = "${getExe config.modules.desktop.tools.ocr.package}";
+        };
+      }
+      // lib.optionalAttrs config.modules.desktop.tools.satty.enable {
+        "SUPER + SHIFT + PRINT" = {
+          title = "Annotated Screenshot (Satty)";
+          category = "Screenshots";
+          keywords = ["screenshot" "annotate" "redact" "satty"];
+          exec = "${getExe config.modules.desktop.tools.satty.package}";
+        };
+      }
+      // lib.optionalAttrs config.modules.desktop.tools.screen-recorder.enable {
+        "ALT + PRINT" = {
+          title = "Toggle Screen Recording";
+          category = "Screenshots";
+          keywords = ["record" "video" "screen" "capture"];
+          exec = "${getExe config.modules.desktop.tools.screen-recorder.package}";
+        };
+      };
+
+    wayland.windowManager.hyprland = let
       mkBind = key: action: {
         _args = [
           key
@@ -244,12 +816,6 @@ in {
           opts
         ];
       };
-
-      mkExec = key: cmd:
-        mkBind key "hl.dsp.exec_cmd(${lib.generators.toLua {} cmd})";
-
-      mkExecOpts = key: cmd: opts:
-        mkBindOpts key "hl.dsp.exec_cmd(${lib.generators.toLua {} cmd})" opts;
     in {
       enable = true;
 
@@ -634,143 +1200,7 @@ in {
           }
         ];
 
-        bind =
-          [
-            # ghostty terminal shortcuts
-            (mkBind "SUPER + slash" ''hl.dsp.global(":LOGO+slash")'')
-
-            # Focus
-            (mkBind "SUPER + h" ''hl.dsp.focus({ direction = "left" })'')
-            (mkBind "SUPER + j" ''hl.dsp.focus({ direction = "down" })'')
-            (mkBind "SUPER + k" ''hl.dsp.focus({ direction = "up" })'')
-            (mkBind "SUPER + l" ''hl.dsp.focus({ direction = "right" })'')
-
-            # Move
-            (mkBind "SUPER + SHIFT + h" ''hl.dsp.window.move({ direction = "left" })'')
-            (mkBind "SUPER + SHIFT + j" ''hl.dsp.window.move({ direction = "down" })'')
-            (mkBind "SUPER + SHIFT + k" ''hl.dsp.window.move({ direction = "up" })'')
-            (mkBind "SUPER + SHIFT + l" ''hl.dsp.window.move({ direction = "right" })'')
-
-            # Switch to workspace
-            (mkBind "SUPER + 1" "hl.dsp.focus({ workspace = 1 })")
-            (mkBind "SUPER + 2" "hl.dsp.focus({ workspace = 2 })")
-            (mkBind "SUPER + 3" "hl.dsp.focus({ workspace = 3 })")
-            (mkBind "SUPER + 4" "hl.dsp.focus({ workspace = 4 })")
-            (mkBind "SUPER + 5" "hl.dsp.focus({ workspace = 5 })")
-            (mkBind "SUPER + 6" "hl.dsp.focus({ workspace = 6 })")
-            (mkBind "SUPER + 7" "hl.dsp.focus({ workspace = 7 })")
-            (mkBind "SUPER + 8" "hl.dsp.focus({ workspace = 8 })")
-            (mkBind "SUPER + 9" "hl.dsp.focus({ workspace = 9 })")
-            (mkBind "SUPER + 0" "hl.dsp.focus({ workspace = 10 })")
-
-            # Move container to workspace silently
-            (mkBind "SUPER + SHIFT + 1" "hl.dsp.window.move({ workspace = 1, silent = true })")
-            (mkBind "SUPER + SHIFT + 2" "hl.dsp.window.move({ workspace = 2, silent = true })")
-            (mkBind "SUPER + SHIFT + 3" "hl.dsp.window.move({ workspace = 3, silent = true })")
-            (mkBind "SUPER + SHIFT + 4" "hl.dsp.window.move({ workspace = 4, silent = true })")
-            (mkBind "SUPER + SHIFT + 5" "hl.dsp.window.move({ workspace = 5, silent = true })")
-            (mkBind "SUPER + SHIFT + 6" "hl.dsp.window.move({ workspace = 6, silent = true })")
-            (mkBind "SUPER + SHIFT + 7" "hl.dsp.window.move({ workspace = 7, silent = true })")
-            (mkBind "SUPER + SHIFT + 8" "hl.dsp.window.move({ workspace = 8, silent = true })")
-            (mkBind "SUPER + SHIFT + 9" "hl.dsp.window.move({ workspace = 9, silent = true })")
-            (mkBind "SUPER + SHIFT + 0" "hl.dsp.window.move({ workspace = 10, silent = true })")
-
-            # Control tiling
-            (mkBind "SUPER + S" ''hl.dsp.layout("togglesplit")'')
-            (mkBind "SUPER + P" "hl.dsp.window.pseudo()")
-            (mkBind "SUPER + V" ''hl.dsp.window.float({ action = "toggle" })'')
-            (mkExec "SUPER + ALT + O" "${hyprland-sticky-popout}")
-
-            # Quake terminal & scratchpad
-            (mkExec "SUPER + grave" "${hyprland-quake-terminal}")
-            (mkBind "SUPER + SHIFT + grave" ''hl.dsp.workspace.toggle_special("scratchpad")'')
-            (mkBind "SUPER + CTRL + SHIFT + grave" ''hl.dsp.window.move({ workspace = "special:scratchpad", silent = true })'')
-
-            # Screenshots
-            (mkExec "PRINT" "${getExe pkgs.hyprshot} -m region")
-            (mkExec "SHIFT + PRINT" "${getExe pkgs.hyprshot} -m window")
-            (mkExec "CTRL + PRINT" "${getExe pkgs.hyprshot} -m output")
-
-            # Color picker
-            (mkExec "SUPER + PRINT" "${getExe pkgs.hyprpicker} -a")
-
-            # clipboard
-            (mkExec "SUPER + SHIFT + C" "${pkgs.cliphist}/bin/cliphist list | ${config.programs.rofi.finalPackage}/bin/rofi -dmenu | ${pkgs.cliphist}/bin/cliphist decode | wl-copy")
-
-            # Start default apps
-            (mkExec "SUPER + return" terminal)
-            (mkExec "SUPER + SHIFT + F" fileManager)
-            (mkExec "SUPER + B" browser)
-            (mkExec "SUPER + M" "${webapp} gmail.com")
-            (mkExec "SUPER + N" "${terminal} -e nvim")
-            (mkExec "SUPER + T" "${terminal} -e btop")
-            (mkExec "SUPER + SHIFT + D" "${terminal} -e lazydocker")
-            (mkExec "SUPER + G" messenger)
-            (mkExec "SUPER + O" "logseq")
-            (mkExec "SUPER + SHIFT + V" passwordManager)
-            (mkExec "SUPER + E" "${webapp} calendar.google.com")
-
-            # fullscreen
-            (mkBind "SUPER + F" "hl.dsp.window.fullscreen()")
-
-            # kill app
-            (mkBind "SUPER + SHIFT + q" "hl.dsp.window.close()")
-
-            # lock screen
-            (mkExec "SUPER + SHIFT + X" "${getExe pkgs.hyprlock}")
-
-            # shortcut help
-            (mkExec "SUPER + SHIFT + Slash" "${getExe hyprland-help-keybinds}")
-
-            # resize windows
-            (mkBind "SUPER + R" ''hl.dsp.submap("resize")'')
-            (mkBind "SUPER + ALT + h" "hl.dsp.window.resize({ x = -50, y = 0, relative = true })")
-            (mkBind "SUPER + ALT + j" "hl.dsp.window.resize({ x = 0, y = 50, relative = true })")
-            (mkBind "SUPER + ALT + k" "hl.dsp.window.resize({ x = 0, y = -50, relative = true })")
-            (mkBind "SUPER + ALT + l" "hl.dsp.window.resize({ x = 50, y = 0, relative = true })")
-
-            # Move/resize windows with mainMod + LMB/RMB and dragging
-            (mkBindOpts "SUPER + mouse:272" "hl.dsp.window.drag()" {mouse = true;})
-            (mkBindOpts "SUPER + SHIFT + mouse:272" "hl.dsp.window.resize()" {mouse = true;})
-
-            # Laptop multimedia keys for volume and LCD brightness
-            (mkExecOpts "XF86AudioRaiseVolume" "${pkgs.wireplumber}/bin/wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+" {
-              locked = true;
-              repeating = true;
-            })
-            (mkExecOpts "XF86AudioLowerVolume" "${pkgs.wireplumber}/bin/wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-" {
-              locked = true;
-              repeating = true;
-            })
-            (mkExecOpts "XF86AudioMute" "${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" {
-              locked = true;
-              repeating = true;
-            })
-            (mkExecOpts "XF86AudioMicMute" "${pkgs.wireplumber}/bin/wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle" {
-              locked = true;
-              repeating = true;
-            })
-            (mkExecOpts "XF86MonBrightnessUp" "${getExe pkgs.brightnessctl} -e4 -n2 set 5%+" {
-              locked = true;
-              repeating = true;
-            })
-            (mkExecOpts "XF86MonBrightnessDown" "${getExe pkgs.brightnessctl} -e4 -n2 set 5%-" {
-              locked = true;
-              repeating = true;
-            })
-          ]
-          ++ lib.optionals config.modules.desktop.tools.ocr.enable [
-            # Region OCR
-            (mkExec "SUPER + CTRL + PRINT" "${getExe config.modules.desktop.tools.ocr.package}")
-          ]
-          ++ lib.optionals config.modules.desktop.tools.satty.enable [
-            # Annotated & redacted region screenshot (satty)
-            (mkExec "SUPER + SHIFT + PRINT" "${getExe config.modules.desktop.tools.satty.package}")
-          ]
-          ++ lib.optionals config.modules.desktop.tools.screen-recorder.enable [
-            # Lightweight GPU screen recording toggle
-            (mkExec "ALT + PRINT" "${getExe config.modules.desktop.tools.screen-recorder.package}")
-          ];
+        bind = lib.mapAttrsToList compileBind cfg.keybindings;
       };
 
       submaps.resize.settings.bind = [

@@ -95,23 +95,24 @@ in {
           ];
         }
       ];
+    };
 
-      # Keybindings for push-to-talk press and release
-      bind = [
-        {
-          _args = [
-            cfg.wayland.key-binding
-            (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} "${handy-push-to-talk}/bin/handy-push-to-talk --start"})")
-          ];
-        }
-        {
-          _args = [
-            cfg.wayland.key-binding
-            (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} "${handy-push-to-talk}/bin/handy-push-to-talk --stop"})")
-            {release = true;}
-          ];
-        }
-      ];
+    # Keybindings for push-to-talk press and release
+    modules.desktop.window-managers.hyprland.keybindings = {
+      "${cfg.wayland.key-binding}" = {
+        title = "Handy Push-to-Talk";
+        category = "Voice";
+        keywords = ["handy" "dictation" "voice" "ptt"];
+        exec = "${handy-push-to-talk}/bin/handy-push-to-talk --start";
+      };
+      "${cfg.wayland.key-binding}:release" = {
+        key = cfg.wayland.key-binding;
+        title = "Handy Push-to-Talk (Release)";
+        category = "Voice";
+        hidden = true;
+        opts = {release = true;};
+        exec = "${handy-push-to-talk}/bin/handy-push-to-talk --stop";
+      };
     };
   };
 }

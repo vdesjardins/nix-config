@@ -167,26 +167,48 @@ in {
       };
     };
 
-    wayland.windowManager = {
-      hyprland = let
-        rofi = config.programs.rofi.finalPackage;
-        mkExec = key: cmd: {
-          _args = [
-            key
-            (lib.generators.mkLuaInline "hl.dsp.exec_cmd(${lib.generators.toLua {} cmd})")
-          ];
-        };
-      in {
-        settings.bind = [
-          (mkExec "SUPER + SPACE" "${rofi}/bin/rofi -show drun -matching fuzzy")
-          (mkExec "SUPER + X" "${rofi}/bin/rofi -show run -matching fuzzy")
-          (mkExec "SUPER + W" "${rofi}/bin/rofi -show window -matching fuzzy")
-          (mkExec "SUPER + C" "${rofi}/bin/rofi -show ssh -matching fuzzy")
-          (mkExec "SUPER + M" "${rofi}/bin/rofi -show window -matching fuzzy")
-          (mkExec "SUPER + SHIFT + O" "${rofi}/bin/rofi -show combi")
-        ];
+    modules.desktop.window-managers.hyprland.keybindings = let
+      rofi = config.programs.rofi.finalPackage;
+    in {
+      "SUPER + SPACE" = {
+        title = "Launch Application";
+        category = "Applications";
+        keywords = ["launcher" "drun" "rofi" "apps"];
+        exec = "${rofi}/bin/rofi -show drun -matching fuzzy";
       };
+      "SUPER + X" = {
+        title = "Run Command";
+        category = "Applications";
+        keywords = ["run" "command" "rofi"];
+        exec = "${rofi}/bin/rofi -show run -matching fuzzy";
+      };
+      "SUPER + W" = {
+        title = "Show Windows";
+        category = "Navigation";
+        keywords = ["window" "switcher" "rofi"];
+        exec = "${rofi}/bin/rofi -show window -matching fuzzy";
+      };
+      "SUPER + C" = {
+        title = "SSH Connections";
+        category = "Applications";
+        keywords = ["ssh" "remote" "rofi"];
+        exec = "${rofi}/bin/rofi -show ssh -matching fuzzy";
+      };
+      "SUPER + M" = lib.mkDefault {
+        title = "Show Windows";
+        category = "Navigation";
+        keywords = ["window" "switcher" "rofi"];
+        exec = "${rofi}/bin/rofi -show window -matching fuzzy";
+      };
+      "SUPER + SHIFT + O" = {
+        title = "Combi Launcher";
+        category = "Applications";
+        keywords = ["combi" "launcher" "rofi"];
+        exec = "${rofi}/bin/rofi -show combi";
+      };
+    };
 
+    wayland.windowManager = {
       sway = {
         config = let
           swayCfg = config.wayland.windowManager.sway.config;
