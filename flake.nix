@@ -212,10 +212,24 @@
         ))
       ];
 
-    devShells = forAllSupportedSystems (system: {
+    devShells = forAllSupportedSystems (system: let
+      flakeReleaseUpdater = pkgs.${system}.python3.withPackages (ps: [
+        ps.google-re2
+        ps.hypothesis
+        ps.jsonschema
+        ps.pytest
+        ps.tree-sitter
+      ]);
+    in {
       default = pkgs.${system}.mkShell {
         inherit (self.checks.${system}.pre-commit-check) shellHook;
-        packages = [pkgs.${system}.nix-update];
+        packages = [
+          flakeReleaseUpdater
+          pkgs.${system}.nix-update
+          pkgs.${system}.nushell
+        ];
+        TREE_SITTER_NIX_GRAMMAR = "${pkgs.${system}.tree-sitter-grammars.tree-sitter-nix}/parser";
+        FLAKE_RELEASE_UPDATER = "${flakeReleaseUpdater}/bin/python3";
       };
     });
 
