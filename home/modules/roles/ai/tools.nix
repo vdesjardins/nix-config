@@ -414,7 +414,18 @@ in {
           };
           pstack = mkOption {
             type = types.listOf types.str;
-            default = ["why" "benchmark-checklist" "how" "unslop" "bro"];
+            default = [
+              "why"
+              "benchmark-checklist"
+              "how"
+              "unslop"
+              "bro"
+              "teach"
+              "technical-writing"
+              "blast-radius"
+              "tdd"
+              "correct"
+            ];
             description = "Selected pstack skills; required companions are included automatically";
           };
           addy = mkOption {

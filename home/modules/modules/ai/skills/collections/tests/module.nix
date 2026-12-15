@@ -15,6 +15,9 @@
   optionalSkill = extend {
     roles.ai.tools.skills.collections.selections.pstack = ["why" "benchmark-checklist" "how"];
   };
+  pstackCompanions = extend {
+    modules.ai.skills.collections.selections = lib.mkForce {pstack = ["teach"];};
+  };
   noAgents = extend {
     modules.ai.agents = lib.genAttrs ["pi" "claude-code" "codex" "antigravity" "opencode"] (_: {enable = lib.mkForce false;});
   };
@@ -22,7 +25,21 @@
   present = c: name: builtins.hasAttr (prefix + name) c.home.file;
 in {
   resolver = import ./resolve.nix {inherit lib;};
-  selected = present cfg "diagnosing-bugs" && present cfg "grilling" && present cfg "writing-for-agents";
+  selected =
+    present cfg "diagnosing-bugs"
+    && present cfg "grilling"
+    && present cfg "writing-for-agents"
+    && present cfg "teach"
+    && present cfg "technical-writing"
+    && present cfg "blast-radius"
+    && present cfg "tdd"
+    && present cfg "correct";
+  pstackCompanionExpansion =
+    present pstackCompanions "teach"
+    && present pstackCompanions "how"
+    && present pstackCompanions "why"
+    && present pstackCompanions "unslop"
+    && !(present pstackCompanions "tdd");
   moduleDisabled = !(present disabled "diagnosing-bugs");
   piDisabled = !(present noPi "diagnosing-bugs");
   codexDisabled = !(builtins.hasAttr ".agents/skills/diagnosing-bugs" noCodex.home.file);
