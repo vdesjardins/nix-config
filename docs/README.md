@@ -4,6 +4,13 @@ This directory contains comprehensive documentation for the nix-config project.
 
 ## Documentation Index
 
+### [Flake Stable-Release Input Updates](./FLAKE_RELEASE_UPDATES.md)
+
+Operator policy, `# nix-update:` annotation examples, CLI dry-run/apply usage,
+unified Dagu workflow integration, failure recovery, and the controlled Pi
+update plan. See also [FLAKE_RELEASE_UPDATES_SPEC.md](./FLAKE_RELEASE_UPDATES_SPEC.md)
+for the low-level implementation contract and JSON schemas.
+
 ### [KeePassXC Integration Setup Guide](./KEEPASSXC-SETUP-GUIDE.md)
 
 Complete setup guide for integrating KeePassXC with your nix-config system.
