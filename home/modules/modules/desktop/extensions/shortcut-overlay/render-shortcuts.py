@@ -13,7 +13,7 @@ def sanitize_meta(text: str) -> str:
     return text.replace("\x00", " ").replace("\x1f", " ").replace("\n", " ").replace("\r", " ")
 
 
-def build_rows(catalog: dict) -> list[str]:
+def build_rows(catalog: dict) -> tuple[list[str], list[dict | None]]:
     entries = catalog.get("entries", [])
     category_order = catalog.get("categoryOrder", [])
 
@@ -25,7 +25,7 @@ def build_rows(catalog: dict) -> list[str]:
         grouped[category].append(entry)
 
     if not grouped:
-        return []
+        return [], []
 
     ordered_categories: list[str] = []
     seen: set[str] = set()
@@ -46,11 +46,13 @@ def build_rows(catalog: dict) -> list[str]:
     key_width = max(max_key_len, 16)
 
     rows: list[str] = []
+    row_entries: list[dict | None] = []
     for cat in ordered_categories:
         cat_escaped = html.escape(cat, quote=False)
         rows.append(
             f"<span weight='bold' foreground='#7AA2F7'>── {cat_escaped} ──</span>\x00nonselectable\x1ftrue"
         )
+        row_entries.append(None)
 
         cat_entries = sorted(
             grouped[cat],
@@ -74,8 +76,45 @@ def build_rows(catalog: dict) -> list[str]:
                 f"\x00meta\x1f{meta}"
             )
             rows.append(row)
+            row_entries.append(entry)
 
-    return rows
+    return rows, row_entries
+
+
+def select_entry(row_entries: list[dict | None], raw_index: str) -> dict | None:
+    """Map a 0-based Rofi -format i index back to its catalog entry, ignoring headers and invalid indices."""
+    text = raw_index.strip()
+    if not text:
+        return None
+    try:
+        idx = int(text)
+    except ValueError:
+        return None
+    if 0 <= idx < len(row_entries):
+        return row_entries[idx]
+    return None
+
+
+def execute_entry(entry: dict) -> bool:
+    """Spawn the selected entry's exec argv or shell command detached from the overlay process."""
+    exec_argv = entry.get("exec")
+    shell_cmd = entry.get("shell")
+
+    if isinstance(exec_argv, list) and exec_argv:
+        cmd = [str(arg) for arg in exec_argv]
+    elif isinstance(shell_cmd, str) and shell_cmd:
+        cmd = ["sh", "-c", shell_cmd]
+    else:
+        return False
+
+    subprocess.Popen(
+        cmd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    return True
 
 
 def main() -> int:
@@ -94,7 +133,7 @@ def main() -> int:
     with open(args.catalog, encoding="utf-8") as f:
         catalog = json.load(f)
 
-    rows = build_rows(catalog)
+    rows, row_entries = build_rows(catalog)
     payload = "\n".join(rows) + ("\n" if rows else "")
 
     if args.dump:
@@ -113,14 +152,21 @@ def main() -> int:
         "fuzzy",
         "-no-custom",
         "-no-show-icons",
+        "-format",
+        "i",
         "-p",
         args.prompt,
     ]
     if args.theme_str:
         cmd.extend(["-theme-str", args.theme_str])
 
-    # Discovery-only v1: ignore selection and normal Esc/Enter exit codes.
-    subprocess.run(cmd, input=payload, text=True, check=False, stdout=subprocess.DEVNULL)
+    result = subprocess.run(cmd, input=payload, text=True, check=False, stdout=subprocess.PIPE)
+    if result.returncode != 0:
+        return 0
+
+    entry = select_entry(row_entries, result.stdout)
+    if entry is not None:
+        execute_entry(entry)
     return 0
 
 

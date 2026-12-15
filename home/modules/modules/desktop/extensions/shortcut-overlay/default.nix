@@ -33,45 +33,96 @@
         --theme-str ${lib.escapeShellArg cfg.themeStr}
     '';
 
+  niriBin = getExe pkgs.niri;
+  overlayTrigger = "Mod+Shift+Slash";
+
+  compileNiriAction = actionAttrs: let
+    actionNames = lib.filter (k: k != "_props") (lib.attrNames actionAttrs);
+  in
+    if actionNames == []
+    then {}
+    else let
+      actionName = builtins.head actionNames;
+      actionVal = actionAttrs.${actionName};
+      isExcluded =
+        cfg.safetyFilter.enable
+        && lib.elem actionName cfg.safetyFilter.excludedActions;
+    in
+      if isExcluded
+      then {}
+      else if actionName == "spawn"
+      then
+        if builtins.isList actionVal
+        then {exec = map toString actionVal;}
+        else if builtins.isString actionVal
+        then {exec = [actionVal];}
+        else {}
+      else if actionName == "spawn-sh"
+      then
+        if builtins.isString actionVal
+        then {shell = actionVal;}
+        else {}
+      else let
+        rawArgs =
+          if actionVal == null || actionVal == {}
+          then []
+          else if builtins.isList actionVal
+          then map toString actionVal
+          else if builtins.isString actionVal || builtins.isInt actionVal || builtins.isFloat actionVal
+          then [(toString actionVal)]
+          else if builtins.isAttrs actionVal && (actionVal ? _args) && builtins.isList actionVal._args
+          then map toString actionVal._args
+          else [];
+        cliArgs =
+          if rawArgs != [] && lib.hasPrefix "-" (builtins.head rawArgs)
+          then ["--"] ++ rawArgs
+          else rawArgs;
+      in {
+        exec = [niriBin "msg" "action" actionName] ++ cliArgs;
+      };
+
   # Convert declarative Niri registry entries into catalog entries.
-  # Note: deliberately avoids reading `bind.action` so overriding
-  # `Mod+Shift+Slash.action` with the generated launcher cannot recurse.
-  niriRegistryEntries =
-    lib.mapAttrsToList (key: bind: {
+  # Note: deliberately avoids reading `bind.action` for `overlayTrigger` so
+  # overriding `Mod+Shift+Slash.action` with the generated launcher cannot
+  # recurse or self-relaunch.
+  niriRegistryEntries = lib.mapAttrsToList (key: bind:
+    {
       inherit key;
       title =
         if bind.title != null
         then bind.title
         else key;
       inherit (bind) category keywords hidden;
-    })
-    niriCfg.keybindings;
+    }
+    // lib.optionalAttrs (key != overlayTrigger && (bind.executable or true)) (compileNiriAction bind.action))
+  niriCfg.keybindings;
 
   # Fallback for any unmigrated raw binds in wayland.windowManager.niri.settings.binds.
   rawNiriBinds =
     lib.filterAttrs (key: _: !(niriCfg.keybindings ? ${key}))
     config.wayland.windowManager.niri.settings.binds;
 
-  niriFallbackEntries =
-    lib.mapAttrsToList (key: bind: let
-      props = bind._props or {};
-      hasExplicitTitle = props ? hotkey-overlay-title;
-      rawTitle = props.hotkey-overlay-title or null;
-      actionNames = lib.filter (k: k != "_props") (lib.attrNames bind);
-      inferredTitle =
-        if hasExplicitTitle && rawTitle != null
-        then rawTitle
-        else if actionNames != []
-        then builtins.head actionNames
-        else key;
-    in {
+  niriFallbackEntries = lib.mapAttrsToList (key: bind: let
+    props = bind._props or {};
+    hasExplicitTitle = props ? hotkey-overlay-title;
+    rawTitle = props.hotkey-overlay-title or null;
+    actionNames = lib.filter (k: k != "_props") (lib.attrNames bind);
+    inferredTitle =
+      if hasExplicitTitle && rawTitle != null
+      then rawTitle
+      else if actionNames != []
+      then builtins.head actionNames
+      else key;
+  in
+    {
       inherit key;
       title = inferredTitle;
       category = "Other";
       keywords = actionNames;
       hidden = hasExplicitTitle && rawTitle == null;
-    })
-    rawNiriBinds;
+    }
+    // lib.optionalAttrs (key != overlayTrigger) (compileNiriAction bind))
+  rawNiriBinds;
 
   niriOverlayBin = mkOverlayLauncher {
     name = "niri-shortcut-overlay";
@@ -111,6 +162,20 @@ in {
       type = str;
       default = "window { width: 70%; } listview { lines: 18; }";
       description = "Rofi -theme-str override for responsive sizing across landscape and portrait outputs.";
+    };
+
+    safetyFilter = {
+      enable = mkEnableOption "excluding destructive or context-sensitive actions from execute-on-select";
+
+      excludedActions = mkOption {
+        type = listOf str;
+        default = [
+          "close-window"
+          "quit"
+          "power-off-monitors"
+        ];
+        description = "Action names omitted from execute-on-select when safetyFilter.enable is true.";
+      };
     };
 
     rendererPackage = mkOption {

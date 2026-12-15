@@ -32,6 +32,11 @@
         default = false;
         description = "Whether to hide this shortcut from the hotkey overlay.";
       };
+      executable = mkOption {
+        type = bool;
+        default = true;
+        description = "Whether this shortcut can be executed when selected in the shortcut overlay.";
+      };
       props = mkOption {
         type = attrs;
         default = {};
