@@ -22,7 +22,7 @@ steps:
   - name: prepare_repo
     run: |
       set -euo pipefail
-      rm -f /var/lib/dagu/validate-issues.txt /var/lib/dagu/update-packages-issues.txt /var/lib/dagu/ai-assisted /var/lib/dagu/commit-msg.txt /var/lib/dagu/last-update-result.json
+      rm -f /var/lib/dagu/validate-issues.txt /var/lib/dagu/update-packages-issues.txt /var/lib/dagu/ai-assisted /var/lib/dagu/commit-msg.txt /var/lib/dagu/last-update-result.json /var/lib/dagu/last-update-result.json.tmp /var/lib/dagu/flake-release-update.json /var/lib/dagu/flake-release-update.json.tmp /var/lib/dagu/flake-release-update-summary.txt /var/lib/dagu/flake-release-update-stderr.log /var/lib/dagu/lock-failure-diagnostic.txt /var/lib/dagu/changed-files.txt /var/lib/dagu/pr-body.md
       if [ ! -d /var/lib/nix-auto-update/repo/.git ]; then
         mkdir -p /var/lib/nix-auto-update
         git clone https://github.com/vdesjardins/nix-config.git /var/lib/nix-auto-update/repo
@@ -33,7 +33,7 @@ steps:
       git fetch origin main
       git checkout -f -B chore/nix-update origin/main
 
-  - name: update_flake
+  - name: update_flake_releases
     depends:
       - prepare_repo
     preconditions:
@@ -42,7 +42,61 @@ steps:
     continue_on:
       skipped: true
     working_dir: /var/lib/nix-auto-update/repo
-    run: nix flake update
+    run: |
+      set -euo pipefail
+      umask 077
+      TMP_JSON=/var/lib/dagu/flake-release-update.json.tmp
+      OUT_JSON=/var/lib/dagu/flake-release-update.json
+      RAW_ERR=/var/lib/dagu/flake-release-update-stderr.log
+      SUMMARY_TXT=/var/lib/dagu/flake-release-update-summary.txt
+
+      rc=0
+      nix develop -c bash -c '
+        ./infra.nu flake-release-update apply \
+          --flake-root /var/lib/nix-auto-update/repo \
+          --format json \
+          --token-env GH_TOKEN \
+          > "$1" 2> "$2"
+      ' _ "$TMP_JSON" "$RAW_ERR" || rc=$?
+
+      if [ "$rc" -ne 0 ]; then
+        echo "flake-release-update apply failed with exit code $rc (raw diagnostics saved to $RAW_ERR)" >&2
+        exit "$rc"
+      fi
+
+      nix develop -c env PYTHONPATH=scripts/flake-release-updater \
+        python3 -P -s -m flake_release_updater.workflow_report \
+        --validate-only \
+        --update-flake-enabled "true" \
+        --release-report "$TMP_JSON" \
+        --agent-summary-out "$SUMMARY_TXT"
+
+      mv -f "$TMP_JSON" "$OUT_JSON"
+      cat "$SUMMARY_TXT"
+
+  - name: update_flake
+    depends:
+      - update_flake_releases
+    preconditions:
+      - condition: "${UPDATE_FLAKE}"
+        expected: "true"
+    continue_on:
+      skipped: true
+    working_dir: /var/lib/nix-auto-update/repo
+    run: |
+      set -euo pipefail
+      rc=0
+      nix flake update || rc=$?
+      if [ "$rc" -ne 0 ]; then
+        if [ -s /var/lib/dagu/flake-release-update.json ]; then
+          nix develop -c env PYTHONPATH=scripts/flake-release-updater \
+            python3 -P -s -m flake_release_updater.workflow_report \
+            --lock-failure-diagnostic \
+            --release-report /var/lib/dagu/flake-release-update.json \
+            | tee /var/lib/dagu/lock-failure-diagnostic.txt >&2 || true
+        fi
+        exit "$rc"
+      fi
 
   - name: update_packages
     depends:
@@ -68,7 +122,9 @@ steps:
       - update_packages
     working_dir: /var/lib/nix-auto-update/repo
     run: |
-      if [ -n "$(git status --porcelain)" ] || [ -s /var/lib/dagu/update-packages-issues.txt ]; then
+      set -euo pipefail
+      STATUS=$(git status --porcelain)
+      if [ -n "$STATUS" ] || [ -s /var/lib/dagu/update-packages-issues.txt ]; then
         echo "true"
       else
         echo "false"
@@ -179,6 +235,7 @@ steps:
       thinking: "${PI_THINKING}"
       prompt: |
         Inspect the current git diff (`git diff --stat` and `git diff` on key files) in this Nix config repo and write a Conventional Commit message.
+        If `/var/lib/dagu/flake-release-update-summary.txt` exists, inspect it to summarize stable release ref advancements separately from lock-only and package updates.
         Rules:
         - First line MUST match: type(scope): description (e.g. chore(nix): update flake inputs and packages).
         - Valid types: build, bump, chore, ci, docs, feat, fix, perf, refactor, revert, style, test.
@@ -196,17 +253,28 @@ steps:
     working_dir: /var/lib/nix-auto-update/repo
     run: |
       set -euo pipefail
-      git add -A
       MSG=$(cat /var/lib/dagu/commit-msg.txt 2>/dev/null || true)
-      FIRST=$(printf '%s\n' "$MSG" | head -n 1)
+      FIRST="${MSG%%$'\n'*}"
       if ! printf '%s\n' "$FIRST" | grep -qE '^(build|bump|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^)]+\))?!?: .+'; then
         MSG="chore(nix): update flake inputs and packages"
         FIRST="$MSG"
       fi
+      printf '%s\n' "$MSG" > /var/lib/dagu/commit-msg.txt
 
-      git -c user.name="falcon-bot" -c user.email="falcon-bot@kube-stack.org" commit -m "$MSG"
-      gh auth setup-git
-      git push --force -u origin chore/nix-update
+      WORKTREE_STATUS=$(git status --porcelain)
+      if [ -n "$WORKTREE_STATUS" ]; then
+        git add -A
+        git diff --cached --name-only > /var/lib/dagu/changed-files.txt
+        git -c user.name="falcon-bot" -c user.email="falcon-bot@kube-stack.org" commit -m "$MSG"
+      else
+        AHEAD=$(git rev-list --count origin/main..HEAD)
+        if [ "$AHEAD" -eq 0 ]; then
+          echo "No staged changes and no local commits ahead of origin/main to publish." >&2
+          exit 1
+        fi
+        git diff-tree --no-commit-id --name-only -r HEAD > /var/lib/dagu/changed-files.txt
+      fi
+      COMMIT_SHA=$(git rev-parse HEAD)
 
       AI_ASSISTED="false"
       SUMMARY="Clean update passed all checks"
@@ -215,18 +283,42 @@ steps:
         SUMMARY="AI-assisted update passed all checks"
       fi
 
-      PR_BODY=$(printf 'Automated Nix flake & package update from `falcon`.\n\n- **Status**: %s\n- **Cache**: Built closures pinned on Harmonia (`https://cache.kube-stack.org`)\n\n```\n%s\n```' "$SUMMARY" "$MSG")
-      STATE=$(gh pr view chore/nix-update --json state -q .state 2>/dev/null || echo "")
-      if [ "$STATE" = "OPEN" ]; then
-        gh pr edit chore/nix-update --title "$FIRST" --body "$PR_BODY"
-        PR_URL=$(gh pr view chore/nix-update --json url -q .url)
+      # Validate and render PR body BEFORE pushing to remote
+      nix develop -c env PYTHONPATH=scripts/flake-release-updater \
+        python3 -P -s -m flake_release_updater.workflow_report \
+        --update-flake-enabled "${UPDATE_FLAKE}" \
+        --release-report /var/lib/dagu/flake-release-update.json \
+        --flake-path /var/lib/nix-auto-update/repo/flake.nix \
+        --summary "$SUMMARY" \
+        --ai-assisted "$AI_ASSISTED" \
+        --commit-msg-file /var/lib/dagu/commit-msg.txt \
+        --changed-files-file /var/lib/dagu/changed-files.txt \
+        --pr-body-out /var/lib/dagu/pr-body.md
+
+      gh auth setup-git
+      git push --force -u origin chore/nix-update
+
+      EXISTING_PR_URL=$(gh pr list --head chore/nix-update --state open --json url -q '.[0].url // ""')
+      if [ -n "$EXISTING_PR_URL" ]; then
+        gh pr edit chore/nix-update --title "$FIRST" --body-file /var/lib/dagu/pr-body.md
+        PR_URL="$EXISTING_PR_URL"
       else
-        PR_URL=$(gh pr create --base main --head chore/nix-update --title "$FIRST" --body "$PR_BODY")
+        PR_URL=$(gh pr create --base main --head chore/nix-update --title "$FIRST" --body-file /var/lib/dagu/pr-body.md)
       fi
 
-      PR_URL="$PR_URL" SUMMARY="$SUMMARY" AI_ASSISTED="$AI_ASSISTED" \
-        nu -c '{status: "pr_ready", pr_url: $env.PR_URL, summary: $env.SUMMARY, ai_assisted: ($env.AI_ASSISTED == "true")} | to json --raw' \
-        > /var/lib/dagu/last-update-result.json
+      nix develop -c env PYTHONPATH=scripts/flake-release-updater \
+        python3 -P -s -m flake_release_updater.workflow_report \
+        --update-flake-enabled "${UPDATE_FLAKE}" \
+        --release-report /var/lib/dagu/flake-release-update.json \
+        --flake-path /var/lib/nix-auto-update/repo/flake.nix \
+        --status "pr_ready" \
+        --pr-url "$PR_URL" \
+        --commit-sha "$COMMIT_SHA" \
+        --summary "$SUMMARY" \
+        --ai-assisted "$AI_ASSISTED" \
+        --commit-msg-file /var/lib/dagu/commit-msg.txt \
+        --changed-files-file /var/lib/dagu/changed-files.txt \
+        --result-json-out /var/lib/dagu/last-update-result.json
 
   - name: notify_discord
     depends:
@@ -245,7 +337,11 @@ steps:
 handler_on:
   failure:
     run: |
-      PAYLOAD=$(nu -c '{content: "**Nix Update Failed on `falcon`**\n- **Dagu:** https://dagu.kube-stack.org"} | to json --raw')
+      DIAG=""
+      if [ -s /var/lib/dagu/lock-failure-diagnostic.txt ]; then
+        DIAG=$(cat /var/lib/dagu/lock-failure-diagnostic.txt)
+      fi
+      PAYLOAD=$(DIAG="$DIAG" nu -c '{content: (if ($env.DIAG | is-empty) { "**Nix Update Failed on `falcon`**\n- **Dagu:** https://dagu.kube-stack.org" } else { $"**Nix Update Failed on `falcon`**\n- **Detail:** ($env.DIAG | str trim)\n- **Dagu:** https://dagu.kube-stack.org" })} | to json --raw')
       curl -sfS -X POST -H 'Content-Type: application/json' -d "$PAYLOAD" "$DISCORD_WEBHOOK"
 
 ---
@@ -281,6 +377,7 @@ steps:
         Follow AGENTS.md strictly. Do not run apply targets or git push.
         Read /var/lib/dagu/validate-issues.txt for build/lint errors, deprecation warnings, or package update failures.
         Diagnose and fix the root cause so prek run -a and all x86_64-linux builds pass.
+        Do NOT guess, invent, or rewrite unsupported or ambiguous release refs in `flake.nix`.
         If UPDATE_PACKAGES ERRORS are present, also tune infra.nu or the failing package's update configuration/derivation so future `./infra.nu nix-update` runs succeed cleanly.
         Verify only the specific failing package or check rather than rebuilding full closures.
 

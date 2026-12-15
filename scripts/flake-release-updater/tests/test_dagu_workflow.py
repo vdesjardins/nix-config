@@ -1,0 +1,582 @@
+"""Workflow and report tests for the Dagu nix-update integration (nix-dsm.7)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from flake_release_updater import workflow_report
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+DAG_PATH = REPO_ROOT / "hosts" / "modules" / "linux" / "shared" / "dagu" / "dags" / "nix-update.yaml"
+DAGU_NIX_PATH = REPO_ROOT / "hosts" / "modules" / "linux" / "shared" / "dagu" / "default.nix"
+
+
+def _load_dag_docs() -> list[dict[str, Any]]:
+    """Parse multi-document YAML using Nushell's built-in YAML parser."""
+    cmd = [
+        "nu",
+        "-c",
+        f'open --raw "{DAG_PATH}" | split row "\\n---\\n" | each {{ from yaml }} | to json',
+    ]
+    proc = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    docs = json.loads(proc.stdout)
+    assert isinstance(docs, list) and len(docs) == 2
+    return docs
+
+
+def _step_map(dag: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {step["name"]: step for step in dag["steps"]}
+
+
+def _simulate_dag(
+    dag: dict[str, Any],
+    *,
+    params: dict[str, str],
+    step_outcomes: dict[str, str],
+    has_changes: bool = True,
+) -> tuple[dict[str, str], bool]:
+    """Simulate Dagu execution semantics (depends, preconditions, continue_on).
+
+    step_outcomes maps step name -> 'success' | 'failure' (default: 'success').
+    Returns (status_by_step, dag_failed).
+    """
+    env = dict(params)
+    statuses: dict[str, str] = {}
+    dag_failed = False
+
+    for step in dag["steps"]:
+        name = step["name"]
+        deps = step.get("depends") or []
+
+        blocked = False
+        for dep in deps:
+            dep_status = statuses.get(dep)
+            dep_continue = _step_map(dag)[dep].get("continue_on") or {}
+            if dep_status == "failure" and not dep_continue.get("failure", False):
+                blocked = True
+                break
+            if dep_status == "skipped" and not dep_continue.get("skipped", False):
+                blocked = True
+                break
+            if dep_status == "not_run":
+                blocked = True
+                break
+
+        if blocked:
+            statuses[name] = "not_run"
+            continue
+
+        preconditions_met = True
+        for cond in step.get("preconditions") or []:
+            expr = cond["condition"]
+            expected = cond.get("expected")
+            if expected is not None:
+                rendered = expr
+                for k, v in env.items():
+                    rendered = rendered.replace(f"${{{k}}}", v)
+                if rendered != expected:
+                    preconditions_met = False
+                    break
+            elif "validate-issues.txt" in expr:
+                if step_outcomes.get("_has_validate_issues") != "true":
+                    preconditions_met = False
+                    break
+
+        if not preconditions_met:
+            statuses[name] = "skipped"
+            continue
+
+        outcome = step_outcomes.get(name, "success")
+        statuses[name] = outcome
+        if name == "check_changes" and outcome == "success":
+            env["HAS_CHANGES"] = "true" if has_changes else "false"
+
+        if outcome == "failure":
+            cont = step.get("continue_on") or {}
+            if not cont.get("failure", False):
+                dag_failed = True
+                # Remaining steps do not run once a fatal step fails
+                for rem in dag["steps"]:
+                    if rem["name"] not in statuses:
+                        statuses[rem["name"]] = "not_run"
+                break
+
+    return statuses, dag_failed
+
+
+def test_dag_structure_ordering_and_gating() -> None:
+    main_dag, fix_dag = _load_dag_docs()
+    steps = _step_map(main_dag)
+
+    assert fix_dag["name"] == "fix-and-validate"
+    assert "update_flake_releases" in steps
+    assert steps["update_flake_releases"]["depends"] == ["prepare_repo"]
+    assert steps["update_flake"]["depends"] == ["update_flake_releases"]
+    assert steps["update_packages"]["depends"] == ["update_flake"]
+
+    # Gated on UPDATE_FLAKE and never swallows failures
+    for step_name in ("update_flake_releases", "update_flake"):
+        step = steps[step_name]
+        assert step["preconditions"] == [{"condition": "${UPDATE_FLAKE}", "expected": "true"}]
+        cont = step.get("continue_on") or {}
+        assert cont.get("skipped") is True
+        assert not cont.get("failure", False), f"{step_name} must not swallow failures"
+
+    # Artifact cleanup on next run
+    prepare_run = steps["prepare_repo"]["run"]
+    for artifact in (
+        "/var/lib/dagu/flake-release-update.json",
+        "/var/lib/dagu/flake-release-update.json.tmp",
+        "/var/lib/dagu/flake-release-update-summary.txt",
+        "/var/lib/dagu/flake-release-update-stderr.log",
+        "/var/lib/dagu/lock-failure-diagnostic.txt",
+        "/var/lib/dagu/changed-files.txt",
+        "/var/lib/dagu/pr-body.md",
+        "/var/lib/dagu/last-update-result.json",
+        "/var/lib/dagu/last-update-result.json.tmp",
+    ):
+        assert artifact in prepare_run
+
+    # Secret reuse verified against default.nix; no token printing
+    dagu_nix = DAGU_NIX_PATH.read_text(encoding="utf-8")
+    assert "GH_TOKEN=$GITHUB_PAT" in dagu_nix
+    rel_run = steps["update_flake_releases"]["run"]
+    assert "--token-env GH_TOKEN" in rel_run
+    assert "$GH_TOKEN" not in rel_run
+    assert "${GH_TOKEN}" not in rel_run
+    # Redirect happens inside nix develop -c bash -c so devShell stdout cannot corrupt JSON
+    assert "nix develop -c bash -c" in rel_run
+    assert "--validate-only" in rel_run
+
+    # Fail-before-push, safe PR query, and SIGPIPE-free first-line extraction
+    commit_run = steps["commit_and_pr"]["run"]
+    assert commit_run.index("--pr-body-out") < commit_run.index("git push --force")
+    assert "gh pr list --head chore/nix-update --state open" in commit_run
+    assert 'FIRST="${MSG%%$\'\\n\'*}"' in commit_run
+    assert "head -n 1" not in commit_run
+
+    # check_changes fails closed on git status error
+    check_run = steps["check_changes"]["run"]
+    assert "set -euo pipefail" in check_run
+    assert "STATUS=$(git status --porcelain)" in check_run
+
+    # AI repair guardrail
+    pi_fix_prompt = _step_map(fix_dag)["pi_fix"]["with"]["prompt"]
+    assert "unsupported or ambiguous release refs" in pi_fix_prompt
+
+
+def test_dag_simulation_pi_release_and_lock_success() -> None:
+    main_dag, _ = _load_dag_docs()
+    statuses, failed = _simulate_dag(
+        main_dag,
+        params={"UPDATE_FLAKE": "true", "UPDATE_PACKAGES": "true"},
+        step_outcomes={},
+        has_changes=True,
+    )
+    assert not failed
+    assert statuses["update_flake_releases"] == "success"
+    assert statuses["update_flake"] == "success"
+    assert statuses["update_packages"] == "success"
+    assert statuses["commit_and_pr"] == "success"
+    assert statuses["notify_discord"] == "success"
+
+
+def test_dag_simulation_update_flake_false_package_only() -> None:
+    main_dag, _ = _load_dag_docs()
+    statuses, failed = _simulate_dag(
+        main_dag,
+        params={"UPDATE_FLAKE": "false", "UPDATE_PACKAGES": "true"},
+        step_outcomes={},
+        has_changes=True,
+    )
+    assert not failed
+    assert statuses["update_flake_releases"] == "skipped"
+    assert statuses["update_flake"] == "skipped"
+    assert statuses["update_packages"] == "success"
+    assert statuses["commit_and_pr"] == "success"
+
+
+def test_dag_simulation_update_packages_false() -> None:
+    main_dag, _ = _load_dag_docs()
+    statuses, failed = _simulate_dag(
+        main_dag,
+        params={"UPDATE_FLAKE": "true", "UPDATE_PACKAGES": "false"},
+        step_outcomes={},
+        has_changes=True,
+    )
+    assert not failed
+    assert statuses["update_flake_releases"] == "success"
+    assert statuses["update_flake"] == "success"
+    assert statuses["update_packages"] == "skipped"
+    assert statuses["commit_and_pr"] == "success"
+
+
+def test_dag_simulation_noop_skips_pr() -> None:
+    main_dag, _ = _load_dag_docs()
+    statuses, failed = _simulate_dag(
+        main_dag,
+        params={"UPDATE_FLAKE": "true", "UPDATE_PACKAGES": "true"},
+        step_outcomes={},
+        has_changes=False,
+    )
+    assert not failed
+    assert statuses["update_flake_releases"] == "success"
+    assert statuses["check_changes"] == "success"
+    assert statuses["validate"] == "skipped"
+    assert statuses["commit_and_pr"] == "not_run"
+
+
+@pytest.mark.parametrize("failing_step", ["update_flake_releases", "update_flake"])
+def test_dag_simulation_fatal_failures_block_downstream_and_ai_fix(failing_step: str) -> None:
+    main_dag, _ = _load_dag_docs()
+    statuses, failed = _simulate_dag(
+        main_dag,
+        params={"UPDATE_FLAKE": "true", "UPDATE_PACKAGES": "true"},
+        step_outcomes={failing_step: "failure"},
+        has_changes=True,
+    )
+    assert failed is True
+    assert statuses[failing_step] == "failure"
+    assert statuses["validate"] == "not_run"
+    assert statuses["pi_fix_1"] == "not_run"
+    assert statuses["commit_and_pr"] == "not_run"
+    assert statuses["notify_discord"] == "not_run"
+
+
+def test_workflow_report_separates_release_and_lock_package_changes(tmp_path: Path) -> None:
+    release_report = tmp_path / "flake-release-update.json"
+    release_report.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "mode": "apply",
+                "flake_path": "/repo/flake.nix",
+                "flake_sha256": "abc123",
+                "summary": {
+                    "total": 3,
+                    "updates": 1,
+                    "up_to_date": 1,
+                    "skipped": 1,
+                    "errors": 0,
+                },
+                "entries": [
+                    {
+                        "input_name": "pi",
+                        "status": "updated",
+                        "reason": "updated v1.7.0 -> v1.8.0",
+                        "current_ref": "v1.7.0",
+                        "target_ref": "v1.8.0",
+                    },
+                    {
+                        "input_name": "nixpkgs",
+                        "status": "branch_or_non_semver",
+                        "reason": "branch-tracked input",
+                        "current_ref": "nixos-unstable",
+                    },
+                    {
+                        "input_name": "other",
+                        "status": "up_to_date",
+                        "reason": "already latest",
+                        "current_ref": "v2.0.0",
+                    },
+                ],
+                "errors": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    commit_msg = tmp_path / "commit-msg.txt"
+    commit_msg.write_text("chore(nix): update pi to v1.8.0 and refresh locks\n", encoding="utf-8")
+    changed_files = tmp_path / "changed-files.txt"
+    changed_files.write_text("flake.nix\nflake.lock\npackages/foo/default.nix\n", encoding="utf-8")
+
+    pr_body_out = tmp_path / "pr-body.md"
+    result_json_out = tmp_path / "last-update-result.json"
+
+    rc = workflow_report.main(
+        [
+            "--release-report",
+            str(release_report),
+            "--status",
+            "pr_ready",
+            "--pr-url",
+            "https://github.com/vdesjardins/nix-config/pull/999",
+            "--summary",
+            "Clean update passed all checks",
+            "--ai-assisted",
+            "false",
+            "--commit-msg-file",
+            str(commit_msg),
+            "--changed-files-file",
+            str(changed_files),
+            "--pr-body-out",
+            str(pr_body_out),
+            "--result-json-out",
+            str(result_json_out),
+        ]
+    )
+    assert rc == 0
+
+    pr_body = pr_body_out.read_text(encoding="utf-8")
+    assert "### Release Input Changes" in pr_body
+    assert "`pi`: `v1.7.0` -> `v1.8.0`" in pr_body
+    assert "`nixpkgs` (`branch_or_non_semver`)" in pr_body
+    assert "### Lock & Package Changes" in pr_body
+    assert "- `flake.lock`" in pr_body
+    assert "- `packages/foo/default.nix`" in pr_body
+    # flake.nix is tracked under Release Input Changes, not Lock & Package Changes
+    assert "- `flake.nix`" not in pr_body
+
+    result = json.loads(result_json_out.read_text(encoding="utf-8"))
+    assert result["status"] == "pr_ready"
+    assert result["pr_url"] == "https://github.com/vdesjardins/nix-config/pull/999"
+    assert result["ai_assisted"] is False
+    assert result["release_updates"]["ran"] is True
+    assert result["release_updates"]["updated"] == [
+        {"input_name": "pi", "current_ref": "v1.7.0", "target_ref": "v1.8.0"}
+    ]
+    assert result["lock_and_package_files"] == ["flake.lock", "packages/foo/default.nix"]
+
+
+def test_workflow_report_when_update_flake_skipped(tmp_path: Path) -> None:
+    commit_msg = tmp_path / "commit-msg.txt"
+    commit_msg.write_text("chore(packages): update foo\n", encoding="utf-8")
+    changed_files = tmp_path / "changed-files.txt"
+    changed_files.write_text("packages/foo/default.nix\n", encoding="utf-8")
+    pr_body_out = tmp_path / "pr-body.md"
+    result_json_out = tmp_path / "last-update-result.json"
+
+    rc = workflow_report.main(
+        [
+            "--update-flake-enabled",
+            "false",
+            "--release-report",
+            str(tmp_path / "nonexistent.json"),
+            "--summary",
+            "Clean update passed all checks",
+            "--commit-msg-file",
+            str(commit_msg),
+            "--changed-files-file",
+            str(changed_files),
+            "--pr-body-out",
+            str(pr_body_out),
+            "--result-json-out",
+            str(result_json_out),
+        ]
+    )
+    assert rc == 0
+    assert "Skipped (`UPDATE_FLAKE=false`)." in pr_body_out.read_text(encoding="utf-8")
+    result = json.loads(result_json_out.read_text(encoding="utf-8"))
+    assert result["release_updates"]["ran"] is False
+    assert result["release_updates"]["updated"] == []
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        None,  # missing file
+        "",  # empty file
+        "pre-commit installed at .pre-commit-config.yaml\n{}",  # devShell stdout contamination
+        "{}",  # missing schema_version / mode / summary
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "mode": "plan",
+                "summary": {"total": 1, "updates": 1, "up_to_date": 0, "skipped": 0, "errors": 0},
+                "entries": [{"input_name": "pi", "status": "update_planned", "reason": "planned"}],
+                "errors": [],
+            }
+        ),
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "mode": "apply",
+                "summary": {"total": 1, "updates": 0, "up_to_date": 0, "skipped": 0, "errors": 1},
+                "entries": [{"input_name": "pi", "status": "error", "reason": "api error"}],
+                "errors": [{"code": "api_error", "input_name": "pi", "message": "503"}],
+            }
+        ),
+    ],
+)
+def test_workflow_report_rejects_invalid_or_missing_apply_report_when_enabled(
+    tmp_path: Path, payload: str | None
+) -> None:
+    report_path = tmp_path / "flake-release-update.json"
+    if payload is not None:
+        report_path.write_text(payload, encoding="utf-8")
+
+    rc = workflow_report.main(
+        [
+            "--update-flake-enabled",
+            "true",
+            "--validate-only",
+            "--release-report",
+            str(report_path),
+        ]
+    )
+    assert rc == 1
+
+
+def test_lock_failure_diagnostic_reports_partial_update(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    report_path = tmp_path / "flake-release-update.json"
+    report_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "mode": "apply",
+                "summary": {"total": 1, "updates": 1, "up_to_date": 0, "skipped": 0, "errors": 0},
+                "entries": [
+                    {
+                        "input_name": "pi",
+                        "status": "updated",
+                        "reason": "updated",
+                        "current_ref": "v1.7.0",
+                        "target_ref": "v1.8.0",
+                    }
+                ],
+                "errors": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    rc = workflow_report.main(["--lock-failure-diagnostic", "--release-report", str(report_path)])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "PARTIAL UPDATE FAILURE" in out
+    assert "pi (v1.7.0 -> v1.8.0)" in out
+
+
+def test_reconciles_reverted_flake_edit_and_escapes_markdown(tmp_path: Path) -> None:
+    report_path = tmp_path / "flake-release-update.json"
+    report_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "mode": "apply",
+                "summary": {"total": 1, "updates": 1, "up_to_date": 0, "skipped": 0, "errors": 0},
+                "entries": [
+                    {
+                        "input_name": "pi",
+                        "status": "updated",
+                        "reason": "updated",
+                        "current_ref": "v1.7.0",
+                        "target_ref": "v1.8.0",
+                    }
+                ],
+                "errors": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    # Final flake.nix reverted back to v1.7.0 during repair
+    flake_path = tmp_path / "flake.nix"
+    flake_path.write_text('inputs.pi.url = "github:earendil-works/pi/v1.7.0";\n', encoding="utf-8")
+
+    commit_msg = tmp_path / "commit-msg.txt"
+    commit_msg.write_text("chore(nix): update\n\n```\ncode block in msg\n```\n", encoding="utf-8")
+    changed_files = tmp_path / "changed-files.txt"
+    changed_files.write_text("flake.nix\npackages/a`b/default.nix\n", encoding="utf-8")
+    pr_body_out = tmp_path / "pr-body.md"
+    result_json_out = tmp_path / "last-update-result.json"
+    agent_summary_out = tmp_path / "agent-summary.txt"
+
+    rc = workflow_report.main(
+        [
+            "--update-flake-enabled",
+            "true",
+            "--release-report",
+            str(report_path),
+            "--flake-path",
+            str(flake_path),
+            "--summary",
+            "AI-assisted update passed all checks",
+            "--ai-assisted",
+            "true",
+            "--commit-msg-file",
+            str(commit_msg),
+            "--changed-files-file",
+            str(changed_files),
+            "--agent-summary-out",
+            str(agent_summary_out),
+            "--pr-body-out",
+            str(pr_body_out),
+            "--result-json-out",
+            str(result_json_out),
+        ]
+    )
+    assert rc == 0
+    pr_body = pr_body_out.read_text(encoding="utf-8")
+    assert "Reverted / modified after repair" in pr_body
+    assert "- `flake.nix`" in pr_body
+    assert "``packages/a`b/default.nix``" in pr_body
+    # Outer fence must be longer than ``` inside commit message
+    assert "\n````\nchore(nix): update" in pr_body
+    result = json.loads(result_json_out.read_text(encoding="utf-8"))
+    assert len(result["release_updates"]["reverted_or_modified"]) == 1
+    assert "flake.nix" in result["lock_and_package_files"]
+
+
+def test_inner_redirect_isolates_devshell_stdout_and_secret_stderr(tmp_path: Path) -> None:
+    """Simulate a devShell wrapper that emits a stdout banner and a secret marker on stderr."""
+    out_json = tmp_path / "out.json"
+    raw_err = tmp_path / "raw.err"
+    agent_summary = tmp_path / "summary.txt"
+    secret_marker = "SYNTHETIC_SECRET_TOKEN_DO_NOT_LEAK"
+
+    valid_report = json.dumps(
+        {
+            "schema_version": "1.0",
+            "mode": "apply",
+            "summary": {"total": 1, "updates": 1, "up_to_date": 0, "skipped": 0, "errors": 0},
+            "entries": [
+                {
+                    "input_name": "pi",
+                    "status": "updated",
+                    "reason": "updated",
+                    "current_ref": "v1.7.0",
+                    "target_ref": "v1.8.0",
+                }
+            ],
+            "errors": [],
+        }
+    )
+
+    # Outer shell prints a devShell banner to stdout, inner command redirects its own stdout/stderr
+    cmd = [
+        "bash",
+        "-c",
+        (
+            'echo "pre-commit installed at .pre-commit-config.yaml"; '
+            'printf "%s" "$3" > "$1"; '
+            'printf "debug: %s\\n" "$4" > "$2"'
+        ),
+        "_",
+        str(out_json),
+        str(raw_err),
+        valid_report,
+        secret_marker,
+    ]
+    proc = subprocess.run(cmd, check=True, capture_output=True, text=True)
+    assert "pre-commit installed" in proc.stdout
+
+    rc = workflow_report.main(
+        [
+            "--update-flake-enabled",
+            "true",
+            "--validate-only",
+            "--release-report",
+            str(out_json),
+            "--agent-summary-out",
+            str(agent_summary),
+        ]
+    )
+    assert rc == 0
+    summary_text = agent_summary.read_text(encoding="utf-8")
+    assert "pi: v1.7.0 -> v1.8.0" in summary_text
+    assert secret_marker not in summary_text
+
