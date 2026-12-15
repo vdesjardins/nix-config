@@ -66,5 +66,9 @@ in {
         fi
       '';
     };
+
+    modules.ai.tools.diagnose-crash.agents.codex = {
+      command = "codex";
+    };
   };
 }

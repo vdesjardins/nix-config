@@ -232,6 +232,12 @@ in {
       description = "Enable Beads - Dolt-backed graph issue tracker for AI coding agents";
     };
 
+    diagnose-crash.enable = mkOption {
+      type = types.bool;
+      default = pkgs.stdenv.hostPlatform.isLinux;
+      description = "Enable diagnose-crash - on-demand coredumpctl crash diagnosis CLI backed by coding agents";
+    };
+
     parallel = {
       enable = mkOption {
         type = types.bool;
@@ -549,6 +555,7 @@ in {
           openshell.enable = cfg.openshell.enable;
           graphify.enable = cfg.graphify.enable;
           beads.enable = cfg.beads.enable;
+          diagnose-crash.enable = cfg.diagnose-crash.enable;
           officecli = {
             enable = cfg.officecli.enable;
             skills.enable = cfg.skills.officecli.enable;

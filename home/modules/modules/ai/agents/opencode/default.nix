@@ -298,6 +298,11 @@ in {
       yocr = "opencode2 run --auto";
     };
 
+    modules.ai.tools.diagnose-crash.agents.opencode = {
+      command = "opencode2";
+      promptArgs = ["--prompt"];
+    };
+
     home.packages = lib.optionals pkgs.stdenv.hostPlatform.isLinux [pkgs.libnotify];
   };
 }

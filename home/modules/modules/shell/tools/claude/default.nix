@@ -16,5 +16,9 @@ in {
     programs.claude-code = {
       enable = true;
     };
+
+    modules.ai.tools.diagnose-crash.agents.claude = {
+      command = lib.mkDefault "claude";
+    };
   };
 }
