@@ -10,6 +10,7 @@
 
   cfg = config.modules.desktop.extensions.shortcut-overlay;
   niriCfg = config.modules.desktop.window-managers.niri;
+  hyprlandCfg = config.modules.desktop.window-managers.hyprland;
 
   rendererScript = pkgs.writers.writePython3Bin "shortcut-overlay-render" {
     flakeIgnore = ["E501"];
@@ -34,7 +35,89 @@
     '';
 
   niriBin = getExe pkgs.niri;
+  hyprctlBin = "${pkgs.hyprland}/bin/hyprctl";
   overlayTrigger = "Mod+Shift+Slash";
+  hyprlandOverlayTrigger = "SUPER + SHIFT + Slash";
+
+  hyprlandDirectionMap = {
+    left = "l";
+    right = "r";
+    up = "u";
+    down = "d";
+  };
+
+  isHyprlandActionExcluded = actionNames:
+    cfg.safetyFilter.enable
+    && lib.any (name: lib.elem name cfg.safetyFilter.excludedActions) actionNames;
+
+  compileHyprlandLuaAction = actionStr: let
+    focusDir = builtins.match ''hl\.dsp\.focus\([{] direction = "([a-z]+)" [}]\)'' actionStr;
+    moveDir = builtins.match ''hl\.dsp\.window\.move\([{] direction = "([a-z]+)" [}]\)'' actionStr;
+    focusWs = builtins.match ''hl\.dsp\.focus\([{] workspace = ([0-9]+) [}]\)'' actionStr;
+    moveWsSilent = builtins.match ''hl\.dsp\.window\.move\([{] workspace = "?([^",}]+)"?, silent = true [}]\)'' actionStr;
+    layoutCmd = builtins.match ''hl\.dsp\.layout\("([^"]+)"\)'' actionStr;
+    toggleSpecial = builtins.match ''hl\.dsp\.workspace\.toggle_special\("([^"]+)"\)'' actionStr;
+    submapCmd = builtins.match ''hl\.dsp\.submap\("([^"]+)"\)'' actionStr;
+    resizeRel = builtins.match ''hl\.dsp\.window\.resize\([{] x = (-?[0-9]+), y = (-?[0-9]+), relative = true [}]\)'' actionStr;
+  in
+    if focusDir != null && (hyprlandDirectionMap ? ${builtins.head focusDir})
+    then ["movefocus" hyprlandDirectionMap.${builtins.head focusDir}]
+    else if moveDir != null && (hyprlandDirectionMap ? ${builtins.head moveDir})
+    then ["movewindow" hyprlandDirectionMap.${builtins.head moveDir}]
+    else if focusWs != null
+    then ["workspace" (builtins.head focusWs)]
+    else if moveWsSilent != null
+    then ["movetoworkspacesilent" (builtins.head moveWsSilent)]
+    else if layoutCmd != null
+    then [(builtins.head layoutCmd)]
+    else if actionStr == "hl.dsp.window.pseudo()"
+    then ["pseudo"]
+    else if actionStr == ''hl.dsp.window.float({ action = "toggle" })''
+    then ["togglefloating"]
+    else if toggleSpecial != null
+    then ["togglespecialworkspace" (builtins.head toggleSpecial)]
+    else if actionStr == "hl.dsp.window.fullscreen()"
+    then ["fullscreen"]
+    else if actionStr == "hl.dsp.window.center()"
+    then ["centerwindow"]
+    else if actionStr == "hl.dsp.window.close()"
+    then ["killactive"]
+    else if submapCmd != null
+    then ["submap" (builtins.head submapCmd)]
+    else if resizeRel != null
+    then ["resizeactive" "${builtins.elemAt resizeRel 0} ${builtins.elemAt resizeRel 1}"]
+    else null;
+
+  compileHyprlandAction = bind:
+    if bind.exec != null
+    then let
+      execExcluded =
+        (lib.hasInfix "hyprctl dispatch exit" bind.exec && isHyprlandActionExcluded ["exit" "quit"])
+        || (lib.hasInfix "compositor-dpms off" bind.exec && isHyprlandActionExcluded ["dpms" "power-off-monitors"]);
+    in
+      if execExcluded
+      then {}
+      else {shell = bind.exec;}
+    else if bind.action != null
+    then let
+      dispatchArgs = compileHyprlandLuaAction bind.action;
+      dispatcher =
+        if dispatchArgs != null
+        then builtins.head dispatchArgs
+        else "";
+      actionExcluded =
+        dispatchArgs
+        != null
+        && isHyprlandActionExcluded (
+          [dispatcher]
+          ++ lib.optional (dispatcher == "killactive") "close-window"
+          ++ lib.optional (dispatcher == "exit") "quit"
+        );
+    in
+      if dispatchArgs == null || actionExcluded
+      then {}
+      else {exec = [hyprctlBin "dispatch"] ++ dispatchArgs;}
+    else {};
 
   compileNiriAction = actionAttrs: let
     actionNames = lib.filter (k: k != "_props") (lib.attrNames actionAttrs);
@@ -129,6 +212,33 @@
     prompt = "Niri Shortcuts";
     entries = niriRegistryEntries ++ niriFallbackEntries;
   };
+
+  # Convert declarative Hyprland registry entries into catalog entries.
+  # Note: deliberately avoids reading `bind.exec`/`bind.action` for
+  # `hyprlandOverlayTrigger` so overriding `"SUPER + SHIFT + Slash".exec` with
+  # the generated launcher cannot recurse or self-relaunch.
+  hyprlandRegistryEntries = lib.mapAttrsToList (name: bind: let
+    key =
+      if bind.key != null
+      then bind.key
+      else name;
+  in
+    {
+      inherit key;
+      title =
+        if bind.title != null
+        then bind.title
+        else key;
+      inherit (bind) category keywords hidden;
+    }
+    // lib.optionalAttrs (name != hyprlandOverlayTrigger && key != hyprlandOverlayTrigger && (bind.executable or true)) (compileHyprlandAction bind))
+  hyprlandCfg.keybindings;
+
+  hyprlandOverlayBin = mkOverlayLauncher {
+    name = "hyprland-shortcut-overlay";
+    prompt = "Hyprland Shortcuts";
+    entries = hyprlandRegistryEntries;
+  };
 in {
   options.modules.desktop.extensions.shortcut-overlay = {
     enable = mkEnableOption "searchable Rofi shortcut overlay";
@@ -188,10 +298,15 @@ in {
   };
 
   config = mkIf cfg.enable {
-    home.packages = lib.mkIf niriCfg.enable [niriOverlayBin];
+    home.packages =
+      lib.optional niriCfg.enable niriOverlayBin
+      ++ lib.optional hyprlandCfg.enable hyprlandOverlayBin;
 
     modules.desktop.window-managers.niri.keybindings."Mod+Shift+Slash".action = lib.mkForce {
       spawn = [(getExe niriOverlayBin)];
     };
+
+    modules.desktop.window-managers.hyprland.keybindings."SUPER + SHIFT + Slash".exec =
+      lib.mkForce (getExe hyprlandOverlayBin);
   };
 }

@@ -31,6 +31,15 @@
     ];
   };
 
+  withHyprlandDisabled = base.extendModules {
+    modules = [
+      {
+        modules.desktop.extensions.shortcut-overlay.enable = lib.mkForce true;
+        modules.desktop.window-managers.hyprland.enable = lib.mkForce false;
+      }
+    ];
+  };
+
   withCustomLauncher = base.extendModules {
     modules = [
       {
@@ -45,8 +54,13 @@
   withRawFallbackBind = base.extendModules {
     modules = [
       {
-        modules.desktop.extensions.shortcut-overlay.enable = lib.mkForce true;
-        modules.desktop.window-managers.niri.keybindings."Mod+B".executable = lib.mkForce false;
+        modules.desktop = {
+          extensions.shortcut-overlay.enable = lib.mkForce true;
+          window-managers = {
+            niri.keybindings."Mod+B".executable = lib.mkForce false;
+            hyprland.keybindings."SUPER + B".executable = lib.mkForce false;
+          };
+        };
         wayland.windowManager.niri.settings.binds = {
           "Mod+F9" = {
             _props.hotkey-overlay-title = "Raw Unmigrated Bind";
@@ -74,6 +88,8 @@
 
   niriBinds = home: home.config.wayland.windowManager.niri.settings.binds;
   niriKeybindings = home: home.config.modules.desktop.window-managers.niri.keybindings;
+  hyprlandKeybindings = home: home.config.modules.desktop.window-managers.hyprland.keybindings;
+  hyprlandLua = home: home.config.xdg.configFile."hypr/hyprland.lua".text;
   hasPackageNamed = name: home:
     lib.any (pkg: (pkg.pname or pkg.name or "") == name) home.config.home.packages;
 
@@ -81,6 +97,8 @@
 
   niriOverlayPkg = lib.findFirst (pkg: (pkg.pname or pkg.name or "") == "niri-shortcut-overlay") null withRawFallbackBind.config.home.packages;
   niriSafetyOverlayPkg = lib.findFirst (pkg: (pkg.pname or pkg.name or "") == "niri-shortcut-overlay") null withSafetyFilterEnabled.config.home.packages;
+  hyprlandOverlayPkg = lib.findFirst (pkg: (pkg.pname or pkg.name or "") == "hyprland-shortcut-overlay") null withRawFallbackBind.config.home.packages;
+  hyprlandSafetyOverlayPkg = lib.findFirst (pkg: (pkg.pname or pkg.name or "") == "hyprland-shortcut-overlay") null withSafetyFilterEnabled.config.home.packages;
 
   fixtureCatalog = pkgs.writeText "fixture-shortcuts.json" (builtins.toJSON {
     categoryOrder = [
@@ -143,7 +161,26 @@ in {
       && reg.action.show-hotkey-overlay == {};
 
     niriDisabledOmitsNiriLauncherPackage =
-      !(hasPackageNamed "niri-shortcut-overlay" withNiriDisabled);
+      !(hasPackageNamed "niri-shortcut-overlay" withNiriDisabled)
+      && hasPackageNamed "hyprland-shortcut-overlay" withNiriDisabled;
+
+    enabledOverridesHyprlandShowShortcuts = let
+      reg = (hyprlandKeybindings withOverlayEnabled)."SUPER + SHIFT + Slash";
+    in
+      hasPackageNamed "hyprland-shortcut-overlay" withOverlayEnabled
+      && lib.hasSuffix "/bin/hyprland-shortcut-overlay" reg.exec
+      && lib.hasInfix "/bin/hyprland-shortcut-overlay" (hyprlandLua withOverlayEnabled);
+
+    disabledPreservesHyprlandFallbackOverlay = let
+      reg = (hyprlandKeybindings withOverlayDisabled)."SUPER + SHIFT + Slash";
+    in
+      !(hasPackageNamed "hyprland-shortcut-overlay" withOverlayDisabled)
+      && lib.hasSuffix "/bin/hyprland-help-keybinds" reg.exec
+      && lib.hasInfix "/bin/hyprland-help-keybinds" (hyprlandLua withOverlayDisabled);
+
+    hyprlandDisabledOmitsHyprlandLauncherPackage =
+      !(hasPackageNamed "hyprland-shortcut-overlay" withHyprlandDisabled)
+      && hasPackageNamed "niri-shortcut-overlay" withHyprlandDisabled;
 
     launcherPackageOverrideRespected =
       withCustomLauncher.config.modules.desktop.extensions.shortcut-overlay.launcherPackage == pkgs.rofi;
@@ -357,6 +394,61 @@ in {
       safety_by_key = {e["key"]: e for e in safety_catalog["entries"]}
       assert "exec" not in safety_by_key["Mod+Shift+Q"] and "shell" not in safety_by_key["Mod+Shift+Q"]
       assert safety_by_key["Mod+Return"]["exec"] == ["ghostty"]
+      PY
+
+      # Verify Hyprland catalog generation, action compilation, and safety filter
+      hypr_wrapper_text="$(cat ${hyprlandOverlayPkg}/bin/hyprland-shortcut-overlay)"
+      hypr_catalog_path="$(printf '%s\n' "$hypr_wrapper_text" | sed -n 's/.*--catalog \([^ ]*\) \\/\1/p')"
+      test -f "$hypr_catalog_path"
+
+      hypr_safety_wrapper_text="$(cat ${hyprlandSafetyOverlayPkg}/bin/hyprland-shortcut-overlay)"
+      hypr_safety_catalog_path="$(printf '%s\n' "$hypr_safety_wrapper_text" | sed -n 's/.*--catalog \([^ ]*\) \\/\1/p')"
+      test -f "$hypr_safety_catalog_path"
+
+      ${rendererBin} --catalog "$hypr_catalog_path" --dump > "$TMPDIR/hyprland.out"
+      python3 - "$TMPDIR/hyprland.out" "$hypr_catalog_path" "$hypr_safety_catalog_path" <<'PY'
+      import json, pathlib, sys
+
+      text = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+      assert "Show Keybindings Help" in text, "Expected SUPER + SHIFT + Slash title in Hyprland catalog"
+      assert "Open Terminal" in text, "Expected Open Terminal in Hyprland catalog"
+
+      catalog = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
+      by_key = {e["key"]: e for e in catalog["entries"]}
+
+      # exec -> shell string
+      assert by_key["SUPER + return"]["shell"] == "ghostty"
+
+      # Native Hyprland Lua actions -> hyprctl dispatch exec
+      focus_exec = by_key["SUPER + h"]["exec"]
+      assert focus_exec[0].endswith("/bin/hyprctl") and focus_exec[1:] == ["dispatch", "movefocus", "l"]
+
+      ws1_exec = by_key["SUPER + 1"]["exec"]
+      assert ws1_exec[0].endswith("/bin/hyprctl") and ws1_exec[1:] == ["dispatch", "workspace", "1"]
+
+      move_ws1_exec = by_key["SUPER + SHIFT + 1"]["exec"]
+      assert move_ws1_exec[0].endswith("/bin/hyprctl") and move_ws1_exec[1:] == ["dispatch", "movetoworkspacesilent", "1"]
+
+      # Mouse/unmapped actions omit exec/shell
+      assert "exec" not in by_key["SUPER + mouse:272"] and "shell" not in by_key["SUPER + mouse:272"]
+
+      # Self-trigger SUPER + SHIFT + Slash omits exec/shell to avoid recursion/self-relaunch
+      assert "exec" not in by_key["SUPER + SHIFT + Slash"] and "shell" not in by_key["SUPER + SHIFT + Slash"]
+
+      # Per-binding executable = false omits exec/shell
+      assert "exec" not in by_key["SUPER + B"] and "shell" not in by_key["SUPER + B"]
+
+      # Safety filter is disabled by default -> close/exit ARE executable by default
+      close_exec = by_key["SUPER + SHIFT + q"]["exec"]
+      assert close_exec[0].endswith("/bin/hyprctl") and close_exec[1:] == ["dispatch", "killactive"]
+      assert "dispatch exit" in by_key["SUPER + SHIFT + E"]["shell"]
+
+      # Safety filter enabled -> close/exit omit exec/shell, safe actions remain executable
+      safety_catalog = json.loads(pathlib.Path(sys.argv[3]).read_text(encoding="utf-8"))
+      safety_by_key = {e["key"]: e for e in safety_catalog["entries"]}
+      assert "exec" not in safety_by_key["SUPER + SHIFT + q"] and "shell" not in safety_by_key["SUPER + SHIFT + q"]
+      assert "exec" not in safety_by_key["SUPER + SHIFT + E"] and "shell" not in safety_by_key["SUPER + SHIFT + E"]
+      assert safety_by_key["SUPER + return"]["shell"] == "ghostty"
       PY
 
       touch "$out"

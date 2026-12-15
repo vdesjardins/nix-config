@@ -31,6 +31,11 @@
         default = false;
         description = "Whether to hide this shortcut from the shortcut overlay.";
       };
+      executable = mkOption {
+        type = bool;
+        default = true;
+        description = "Whether this shortcut can be executed when selected in the shortcut overlay.";
+      };
       key = mkOption {
         type = nullOr str;
         default = null;
@@ -755,11 +760,11 @@ in {
         };
 
         # Shortcut help
-        "SUPER + SHIFT + Slash" = lib.mkDefault {
-          title = "Show Keybindings Help";
-          category = "Session";
-          keywords = ["help" "shortcuts" "keybinds" "overlay"];
-          exec = "${getExe hyprland-help-keybinds}";
+        "SUPER + SHIFT + Slash" = {
+          title = lib.mkDefault "Show Keybindings Help";
+          category = lib.mkDefault "Session";
+          keywords = lib.mkDefault ["help" "shortcuts" "keybinds" "overlay"];
+          exec = lib.mkDefault "${getExe hyprland-help-keybinds}";
         };
 
         # Resize windows
