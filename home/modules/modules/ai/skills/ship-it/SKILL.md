@@ -1,0 +1,95 @@
+---
+name: ship-it
+description: Use when taking a finished task or feature branch all the way from commit and PR creation through merge, cleanup, and ticket update — orchestrates land-it followed by wrap-up.
+---
+
+# Ship It
+
+## Overview
+
+Invoking `ship-it` authorizes the complete end-to-end delivery workflow for the
+current task branch without an extra approval prompt between phases:
+
+1. **Phase 1 — Land (`land-it`)**: curate `AGENTS.md`/docs, split work into
+   focused conventional commits, rebase onto the freshly fetched target branch,
+   re-validate, push safely, and create or update the pull request.
+2. **Phase 2 — Wrap Up (`wrap-up`)**: wait for required remote checks and merge
+   prerequisites on the exact pushed head commit, merge the PR without
+   bypassing protections, confirm `MERGED`, clean up the local worktree and
+   branch, and update any linked ticket.
+
+Honor explicit user limits (for example, “stop before merging” or “local only”
+— in those cases, stop at the requested boundary or use `land-it` directly).
+
+## Phase 1: Land the Branch (`land-it`)
+
+Load and follow the `land-it` skill in full:
+
+1. Curate `AGENTS.md` and directly relevant documentation.
+2. Commit disjoint changes in focused conventional commits.
+3. Run the full rebase onto the freshly fetched target branch
+   (`<remote>/<base>`) and rerun required affected validation afterward.
+4. Push safely (using explicit `--force-with-lease` when history was rewritten)
+   and create or update the pull request.
+
+### Phase 1 Gate
+
+Before starting Phase 2, record:
+
+- **PR number and URL**
+- **Target base branch** (`<remote>/<base>`)
+- **Verified pushed `HEAD` SHA**
+
+**Stop immediately if Phase 1 does not complete cleanly** (dirty worktree
+conflict, rebase conflict, unexpected remote divergence, failing post-rebase
+validation, rejected push lease, or PR creation failure). Report the exact
+blocker and do **not** run `wrap-up`.
+
+## Phase 2: Wrap Up the PR (`wrap-up`)
+
+Once Phase 1 succeeds with a pushed branch and an open (or already merged) PR,
+load and follow the `wrap-up` skill in full, targeting the PR from Phase 1:
+
+1. Run `wrap-up`'s check-wait helper against the PR so required remote checks
+   and merge prerequisites are verified on the exact pushed head commit.
+2. Merge using the repository's allowed strategy with `--match-head-commit`
+   (never `--admin`) and confirm `state` is `MERGED`.
+3. Only after `MERGED` is confirmed, remove the linked git worktree (if in one)
+   and delete the local branch.
+4. Update any linked ticket or issue tracker with what was done and the merged
+   PR URL.
+
+### Phase 2 Gate
+
+**Stop immediately if `wrap-up` reports a blocker, timeout, error, or a PR that
+remains `OPEN` in a merge queue.** Leave the local worktree and branch intact
+and report the exact status.
+
+## Final Summary
+
+Provide one concise summary covering the full run:
+
+- **Land**: commits/rebase summary and PR URL (created or updated).
+- **Merge**: verified head SHA, check summary, merge method, and `MERGED`
+  confirmation (or exact blocker/timeout/error if stopped).
+- **Cleanup**: worktree removal and local/remote branch deletion status (or the
+  exact cleanup command if the active session cannot leave the worktree).
+- **Ticket**: updated ticket/issue ID or URL, or why no ticket update was
+  needed.
+
+## Quick Reference
+
+| Phase | Delegated Skill | Gate to Continue |
+| ----- | --------------- | ---------------- |
+| 1. Land | `land-it` | Post-rebase checks green, branch pushed safely, PR open/updated |
+| 2. Wrap Up | `wrap-up` | Required checks green on pushed head SHA, PR confirmed `MERGED` |
+| 3. Cleanup & Ticket | `wrap-up` | Worktree/branch cleaned up only after `MERGED`; linked ticket updated |
+
+## Guardrails
+
+- **No silent fallthrough:** Never start `wrap-up` if `land-it` failed or
+  stopped on conflicts, divergence, or failing validation.
+- **No protection bypass:** Never pass `--admin` or force-merge around required
+  checks or reviews.
+- **No premature cleanup:** Never remove the worktree or delete the local
+  branch until `gh pr view` confirms `state == MERGED`.
