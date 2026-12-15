@@ -1,5 +1,5 @@
 {lib, ...}: let
-  inherit (builtins) pathExists readDir isString toString;
+  inherit (builtins) pathExists readDir isString;
   inherit (lib.attrsets) collect nameValuePair filterAttrs mapAttrs';
   inherit (lib.strings) hasPrefix hasSuffix removeSuffix;
   inherit (lib.trivial) id;

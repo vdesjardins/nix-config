@@ -7,7 +7,6 @@
   inherit (lib) mkIf;
   inherit (lib.options) mkEnableOption mkOption;
   inherit (lib.types) int str;
-  inherit (builtins) toString;
 
   cfg = config.modules.desktop.extensions.swayidle;
 
@@ -65,7 +64,7 @@ in {
           command = let
             delta = toString (cfg.lockTimeout - cfg.notifyTimeout);
           in
-            builtins.toString (
+            toString (
               pkgs.writeShellScript "swayidle-notify-command"
               ''
                 ${pkgs.libnotify}/bin/notify-send "Going to sleep in ${delta} seconds" -t 5000

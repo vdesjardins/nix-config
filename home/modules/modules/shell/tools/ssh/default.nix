@@ -1,6 +1,5 @@
 {
   config,
-  pkgs,
   lib,
   ...
 }: let
@@ -34,7 +33,7 @@ in {
         ControlPath = "~/.ssh/controlmasters/%r@%h:%p";
 
         UserKnownHostsFile =
-          builtins.toString (mkOutOfStoreSymlink "${configDirectory}/shell/tools/ssh/config/known_hosts");
+          toString (mkOutOfStoreSymlink "${configDirectory}/shell/tools/ssh/config/known_hosts");
       };
     };
   };

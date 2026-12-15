@@ -3,7 +3,7 @@
   lib,
   stdenv,
 }:
-stdenv.mkDerivation rec {
+stdenv.mkDerivation {
   pname = "parallel-agent-skills";
   version = "0.13.2-unstable-2026-12-09";
 

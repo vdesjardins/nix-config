@@ -7,7 +7,7 @@
   name = "skillspector-local-skills";
   description = "Run SkillSpector on modified local skills under packages/";
   files = "^packages/[^/]+/(files/|SKILL\\.md|references/|scripts/|agents/|assets/)";
-  entry = builtins.toString (
+  entry = toString (
     pkgs.writers.writePython3 "skillspector-local-skills" {
       flakeIgnore = ["E501" "W503"];
     } ''

@@ -5,8 +5,7 @@
   ...
 }: let
   inherit (lib) mkIf mkMerge;
-  inherit (lib.options) mkEnableOption mkOption;
-  inherit (lib.types) str;
+  inherit (lib.options) mkEnableOption;
 
   agentSockPath = config.xdg.configHome + "/yubikey-agent/yubikey-agent.sock";
   cfg = config.modules.shell.tools.yubikey-agent;
