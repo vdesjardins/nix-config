@@ -19,6 +19,11 @@ pre-commit configuration; these are authoritative for formatting and linting.
 Prefer targeted validation of affected packages and configurations. A build does
 not prove runtime integration works; report what was actually tested.
 
+New modules and custom scripts/CLIs must include automated tests in
+`<module>/tests/default.nix` (automatically discovered by the flake; see
+`checks/README.md`), covering both Nix module assertions (enable/disable
+independence) and runtime or unit behavior.
+
 When changing skill assets or skill validation, test the installed layout with
 Home Manager/Nix-store file and directory symlinks as well as regular source
 files. Assert actual content inspection and fail-closed unsafe-link handling in
@@ -59,6 +64,11 @@ isolated fixtures; building the configuration alone does not exercise activation
   the target module's `enable`; let the owning module gate side effects. Only
   guard on a target's `enable` for always-active sinks (`home.packages`,
   `systemd.user.services`).
+- Do not hardcode knowledge of sibling tools or agents inside a consumer module
+  or its scripts. Declare an explicit registration option on the consumer module
+  (e.g., `agents.<name> = { command; promptArgs; }`) and have each provider
+  module register itself unconditionally inside its own `lib.mkIf cfg.enable`
+  block, so disabling a provider cleanly unregisters it.
 
 ## Bootstrap Guides
 
