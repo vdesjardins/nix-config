@@ -83,6 +83,7 @@ in {
       dunst.enable = true;
       waybar.enable = true;
       rofi.enable = true;
+      shortcut-overlay.enable = lib.mkDefault true;
       swaylock.enable = true;
       xdg-portal.enable = true;
     };
