@@ -263,6 +263,10 @@
               alejandra.enable = true;
               editorconfig-checker.enable = true;
               eslint.enable = true;
+              nixf-tidy = import ./checks/nixf-tidy.nix {
+                inherit lib;
+                pkgs = pkgs.${system};
+              };
               prettier.enable = true;
               statix.enable = true;
               stylua.enable = true;
@@ -274,7 +278,7 @@
                 name = "check-hidden-unicode";
                 description = "Detect Unicode bidi controls (Trojan Source) and invisible smuggling characters";
                 types = ["text"];
-                entry = builtins.toString (pkgs.${system}.writers.writePython3 "check-hidden-unicode" {} ''
+                entry = toString (pkgs.${system}.writers.writePython3 "check-hidden-unicode" {} ''
                   import sys
 
                   BIDI = set(range(0x202A, 0x202F)) | set(range(0x2066, 0x206A))
