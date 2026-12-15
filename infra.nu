@@ -1,6 +1,7 @@
 #!/usr/bin/env nu
 
 const EXPERIMENTAL_FEATURES = "nix-command flakes ca-derivations"
+const REPO_ROOT = (path self | path dirname)
 
 def "main hm apply" [] {
     main hm generate
@@ -79,6 +80,36 @@ def "main nix-update" [
 	if ($failed | is-not-empty) {
 		error make {msg: $"Package updates failed: ($failed | str join ', ')"}
 	}
+}
+
+# discover, plan (dry-run), or apply stable-release upgrades for GitHub flake inputs
+def --wrapped "main flake-release-update" [
+	...args: string
+] {
+	let python_bin = ($env.FLAKE_RELEASE_UPDATER? | default "python3")
+	let python_available = if ($python_bin | str contains "/") {
+		($python_bin | path exists)
+	} else {
+		(which $python_bin | is-not-empty)
+	}
+	if not $python_available {
+		print -e $"error: '($python_bin)' not found. Run via 'nix develop -c ./infra.nu flake-release-update ...'."
+		exit 1
+	}
+
+	let updater_dir = ($REPO_ROOT | path join "scripts" "flake-release-updater")
+	if not ($updater_dir | path exists) {
+		print -e $"error: flake-release-updater directory not found at ($updater_dir)"
+		exit 1
+	}
+
+	with-env {
+		PYTHONPATH: $updater_dir
+		FLAKE_RELEASE_UPDATER_DEFAULT_ROOT: $REPO_ROOT
+	} {
+		^$python_bin -P -s -m flake_release_updater ...$args
+	}
+	exit $env.LAST_EXIT_CODE
 }
 
 def main [] {}
