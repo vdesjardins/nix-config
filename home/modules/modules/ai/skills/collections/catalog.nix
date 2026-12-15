@@ -24,6 +24,20 @@
     bro.path = "skills/bro";
     why.path = "skills/why";
     benchmark-checklist.path = "skills/benchmark-checklist";
+    teach = {
+      path = "skills/teach";
+      requires = ["how" "why" "unslop"];
+    };
+    technical-writing = {
+      path = "skills/technical-writing";
+      requires = ["unslop"];
+    };
+    blast-radius = {
+      path = "skills/blast-radius";
+      requires = ["how" "why" "unslop"];
+    };
+    tdd.path = "skills/tdd";
+    correct.path = "skills/correct";
   };
 
   addy = {
