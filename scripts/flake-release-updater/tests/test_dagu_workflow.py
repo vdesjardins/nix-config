@@ -700,3 +700,11 @@ def test_dag_validate_and_revalidate_diagnostics_and_fail_fast_ordering() -> Non
     assert "nix log" in pi_fix_prompt
     assert "ATTEMPT > 1" in pi_fix_prompt
 
+
+def test_dag_explicitly_uses_bash_shell() -> None:
+    """Both DAGs must explicitly use bash so globs like validate-step-*.log do not fail under zsh."""
+    main_dag, fix_dag = _load_dag_docs()
+    assert main_dag.get("shell") == "bash"
+    assert fix_dag.get("shell") == "bash"
+
+
