@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic worktree preparation and agent dispatch helper.
 
-Replaces fragile inline shell/jq/quoting in the dispatch skill with a
+Replaces fragile inline shell/jq/quoting in the dispatch workflow with a
 stdlib-only CLI that resolves multiplexer, worktree path, branch slug,
 git state, .envrc approval gating, and safe argv construction.
 
