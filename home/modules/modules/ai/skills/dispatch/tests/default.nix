@@ -1,0 +1,75 @@
+{
+  flake,
+  lib,
+  pkgs,
+  system,
+  ...
+}: let
+  homeName =
+    if system == "x86_64-linux"
+    then "vince@v"
+    else "inf10906@FCV4TW0H2P";
+  home = flake.homeConfigurations.${homeName};
+  cfg = home.config;
+  extend = settings: (home.extendModules {modules = [settings];}).config;
+  disabled = extend {modules.ai.skills.dispatch.enable = lib.mkForce false;};
+  noAntigravity = extend {modules.ai.agents.antigravity.enable = lib.mkForce false;};
+  noCodex = extend {modules.ai.agents.codex.enable = lib.mkForce false;};
+  noClaude = extend {modules.ai.agents.claude-code.enable = lib.mkForce false;};
+  skillSource = cfg.home.file.".pi/agent/skills/dispatch".source;
+in {
+  systems = ["x86_64-linux" "aarch64-darwin"];
+
+  assertions = {
+    enabledByDefaultInRole =
+      cfg.modules.ai.skills.dispatch.enable
+      && builtins.hasAttr ".pi/agent/skills/dispatch" cfg.home.file
+      && builtins.hasAttr "opencode/skill/dispatch" cfg.xdg.configFile;
+
+    disabledRemovesContributions =
+      !(builtins.hasAttr ".pi/agent/skills/dispatch" disabled.home.file)
+      && !(builtins.hasAttr ".gemini/antigravity-cli/skills/dispatch" disabled.home.file)
+      && !(builtins.hasAttr ".agents/skills/dispatch" disabled.home.file)
+      && !(builtins.hasAttr ".claude/skills/dispatch" disabled.home.file)
+      && !(builtins.hasAttr "opencode/skill/dispatch" disabled.xdg.configFile);
+
+    agentGating =
+      !(builtins.hasAttr ".gemini/antigravity-cli/skills/dispatch" noAntigravity.home.file)
+      && !(builtins.hasAttr ".agents/skills/dispatch" noCodex.home.file)
+      && !(builtins.hasAttr ".claude/skills/dispatch" noClaude.home.file);
+  };
+
+  checks.skill-assets = pkgs.runCommand "dispatch-skill-assets" {} ''
+    test -f "${skillSource}/SKILL.md"
+    test -x "${skillSource}/scripts/dispatch_worktree.py"
+    test ! -e "${skillSource}/default.nix"
+    test ! -e "${skillSource}/tests"
+
+    grep -q '^name: dispatch$' "${skillSource}/SKILL.md"
+    grep -q 'scripts/dispatch_worktree.py' "${skillSource}/SKILL.md"
+
+    # Verify installed symlink layout resolves SKILL.md and helper cleanly
+    mkdir -p "$TMPDIR/installed"
+    ln -s "${skillSource}" "$TMPDIR/installed/dispatch"
+    test -f "$TMPDIR/installed/dispatch/SKILL.md"
+    test -x "$TMPDIR/installed/dispatch/scripts/dispatch_worktree.py"
+
+    touch "$out"
+  '';
+
+  checks.unit-tests =
+    pkgs.runCommand "dispatch-worktree-unit-tests"
+    {
+      nativeBuildInputs = [
+        pkgs.git
+        pkgs.python3
+      ];
+    }
+    ''
+      export HOME="$TMPDIR/home"
+      export DISPATCH_SCRIPT_PATH="${skillSource}/scripts/dispatch_worktree.py"
+      mkdir -p "$HOME"
+      python3 -m unittest discover -s "${./.}" -p 'test_*.py' -v
+      touch "$out"
+    '';
+}

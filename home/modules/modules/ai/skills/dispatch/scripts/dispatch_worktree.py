@@ -1,0 +1,593 @@
+#!/usr/bin/env python3
+"""Deterministic worktree preparation and agent dispatch helper.
+
+Replaces fragile inline shell/jq/quoting in the dispatch skill with a
+stdlib-only CLI that resolves multiplexer, worktree path, branch slug,
+git state, .envrc approval gating, and safe argv construction.
+
+Exit codes:
+  0 - Success (or --dry-run succeeded)
+  2 - Usage, validation, or configuration error
+  3 - Human approval gate required (e.g., untrusted .envrc)
+  4 - External command / runtime failure (git, direnv, rex, herdr-app)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+EXIT_OK = 0
+EXIT_USAGE = 2
+EXIT_APPROVAL_REQUIRED = 3
+EXIT_RUNTIME = 4
+
+
+class DispatchError(Exception):
+    """Structured error carrying a deterministic exit code and metadata."""
+
+    def __init__(
+        self,
+        message: str,
+        exit_code: int,
+        extra: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.message = message
+        self.exit_code = exit_code
+        self.extra = extra or {}
+
+
+def sanitize_slug(name: str) -> str:
+    """Convert a branch or work item name into a safe worktree folder slug."""
+    raw = name.strip()
+    if not raw:
+        raise DispatchError("Branch/worktree name must not be empty.", EXIT_USAGE)
+
+    slug = raw.replace("/", "-").lower()
+    slug = re.sub(r"[^a-z0-9._-]+", "-", slug)
+    slug = re.sub(r"-{2,}", "-", slug)
+    slug = slug.strip("-.")
+
+    if not slug or slug in {".", ".."}:
+        raise DispatchError(
+            f"Name {name!r} does not produce a valid worktree slug.",
+            EXIT_USAGE,
+        )
+    return slug
+
+
+def detect_multiplexer(
+    requested: str,
+    env: dict[str, str] | None = None,
+) -> str:
+    """Detect or validate the target terminal multiplexer."""
+    if requested in {"rex", "herdr-app"}:
+        return requested
+    if requested != "auto":
+        raise DispatchError(
+            f"Unsupported multiplexer {requested!r}; expected auto, rex, or herdr-app.",
+            EXIT_USAGE,
+        )
+
+    environ = os.environ if env is None else env
+    has_rex = bool(environ.get("REX_BLOCK") or environ.get("REX_BIN_DIR"))
+    has_herdr = bool(
+        environ.get("HC_TERMINAL_SOCKET") or environ.get("HERDR_ENV") == "1"
+    )
+
+    if has_rex and has_herdr:
+        raise DispatchError(
+            "Ambiguous multiplexer environment: both rex and herdr-app are detected. "
+            "Ask the user or specify --multiplexer rex|herdr-app.",
+            EXIT_USAGE,
+        )
+    if has_rex:
+        return "rex"
+    if has_herdr:
+        return "herdr-app"
+
+    raise DispatchError(
+        "No supported multiplexer detected in environment. "
+        "Ask the user or specify --multiplexer rex|herdr-app.",
+        EXIT_USAGE,
+    )
+
+
+def resolve_worktrees_root(env: dict[str, str] | None = None) -> Path:
+    """Resolve worktrees root from herdr-app settings.json or default."""
+    environ = os.environ if env is None else env
+    home = Path(environ.get("HOME") or str(Path.home()))
+    default_root = home / ".herdr" / "worktrees"
+
+    herdr_home_raw = environ.get("HERDR_APP_HOME")
+    herdr_home = (
+        Path(herdr_home_raw) if herdr_home_raw else home / ".config" / "herdr-app"
+    )
+    settings_path = herdr_home / "settings.json"
+
+    if not settings_path.exists():
+        return default_root
+
+    try:
+        raw_text = settings_path.read_text(encoding="utf-8")
+        data = json.loads(raw_text)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise DispatchError(
+            f"Malformed settings.json at {settings_path}: {exc}",
+            EXIT_USAGE,
+        ) from exc
+
+    if not isinstance(data, dict):
+        raise DispatchError(
+            f"Malformed settings.json at {settings_path}: root must be a JSON object.",
+            EXIT_USAGE,
+        )
+
+    worktrees_cfg = data.get("worktrees")
+    if worktrees_cfg is None:
+        return default_root
+    if not isinstance(worktrees_cfg, dict):
+        raise DispatchError(
+            f"Malformed settings.json at {settings_path}: 'worktrees' must be an object.",
+            EXIT_USAGE,
+        )
+
+    directory = worktrees_cfg.get("directory")
+    if directory is None or directory == "":
+        return default_root
+    if not isinstance(directory, str):
+        raise DispatchError(
+            f"Malformed settings.json at {settings_path}: 'worktrees.directory' must be a string.",
+            EXIT_USAGE,
+        )
+
+    if directory == "~":
+        return home
+    if directory.startswith("~/"):
+        return home / directory[2:]
+    return Path(directory)
+
+
+def run_cmd(
+    argv: list[str],
+    *,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Run an external command without a shell."""
+    try:
+        return subprocess.run(
+            argv,
+            cwd=str(cwd) if cwd is not None else None,
+            env=env,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        raise DispatchError(
+            f"Required executable not found: {argv[0]}",
+            EXIT_RUNTIME,
+        ) from exc
+    except OSError as exc:
+        raise DispatchError(
+            f"Failed to execute {argv[0]}: {exc}",
+            EXIT_RUNTIME,
+        ) from exc
+
+
+def resolve_repo_root(repo: Path, env: dict[str, str] | None = None) -> Path:
+    """Resolve the top-level Git repository directory."""
+    if not repo.exists():
+        raise DispatchError(
+            f"Target repository path does not exist: {repo}", EXIT_USAGE
+        )
+
+    proc = run_cmd(["git", "-C", str(repo), "rev-parse", "--show-toplevel"], env=env)
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        raise DispatchError(
+            f"Target path is not a Git repository ({repo}): {detail}",
+            EXIT_USAGE,
+        )
+    return Path(proc.stdout.strip())
+
+
+def branch_exists(
+    repo_root: Path, branch: str, env: dict[str, str] | None = None
+) -> bool:
+    """Return True if a local Git branch exists."""
+    proc = run_cmd(
+        [
+            "git",
+            "-C",
+            str(repo_root),
+            "show-ref",
+            "--verify",
+            "--quiet",
+            f"refs/heads/{branch}",
+        ],
+        env=env,
+    )
+    return proc.returncode == 0
+
+
+def build_launch_command(
+    *,
+    multiplexer: str,
+    name: str,
+    worktree_path: Path,
+    agent: str,
+    agent_args: list[str],
+    task: str,
+    focus: bool,
+    use_direnv: bool,
+) -> list[str]:
+    """Build safe argv for rex or herdr-app without shell interpolation."""
+    wt_str = str(worktree_path)
+
+    if multiplexer == "rex":
+        focus_arg = "--focus=true" if focus else "--focus=false"
+        cmd = [
+            "rex",
+            "window",
+            "new",
+            name,
+            "--cwd",
+            wt_str,
+            focus_arg,
+            "--json",
+            "--",
+        ]
+        if use_direnv:
+            cmd.extend(["direnv", "exec", wt_str])
+        cmd.append(agent)
+        cmd.extend(agent_args)
+        cmd.append(task)
+        return cmd
+
+    if multiplexer == "herdr-app":
+        focus_val = "true" if focus else "false"
+        if use_direnv:
+            argv_payload = json.dumps(
+                ["direnv", "exec", wt_str, agent, *agent_args, task]
+            )
+            return [
+                "herdr-app",
+                "do",
+                "space.new",
+                "--name",
+                name,
+                "--folder",
+                wt_str,
+                "--argv",
+                argv_payload,
+                "--focus",
+                focus_val,
+            ]
+
+        argv_payload = json.dumps([agent, *agent_args])
+        return [
+            "herdr-app",
+            "do",
+            "space.new",
+            "--name",
+            name,
+            "--folder",
+            wt_str,
+            "--argv",
+            argv_payload,
+            "--task",
+            task,
+            "--focus",
+            focus_val,
+        ]
+
+    raise DispatchError(f"Unsupported multiplexer: {multiplexer}", EXIT_USAGE)
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse CLI arguments."""
+    parser = argparse.ArgumentParser(
+        description="Prepare an isolated Git worktree and dispatch a coding agent."
+    )
+    parser.add_argument(
+        "--name",
+        required=True,
+        help="Branch, worktree, and window/space name (e.g., gh-42, eng-123).",
+    )
+    parser.add_argument(
+        "--task",
+        required=True,
+        help="Task description or issue URL to pass to the coding agent.",
+    )
+    parser.add_argument(
+        "--repo",
+        default=".",
+        help="Target Git repository path (default: current directory).",
+    )
+    parser.add_argument(
+        "--agent",
+        default="pi",
+        help="Coding agent executable to launch (default: pi).",
+    )
+    parser.add_argument(
+        "--agent-arg",
+        dest="agent_args",
+        action="append",
+        default=[],
+        help="Additional argument passed to the agent before the task (repeatable).",
+    )
+    parser.add_argument(
+        "--multiplexer",
+        default="auto",
+        choices=["auto", "rex", "herdr-app"],
+        help="Terminal multiplexer to use (default: auto).",
+    )
+    parser.add_argument(
+        "--focus",
+        action="store_true",
+        help="Switch focus to the newly created window/space.",
+    )
+    parser.add_argument(
+        "--allow-envrc",
+        action="store_true",
+        help="Approve .envrc in the new worktree after human/agent review.",
+    )
+    parser.add_argument(
+        "--skip-pull",
+        action="store_true",
+        help="Skip 'git pull --ff-only' on the target repository.",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Resolve paths and launch command without mutating git or launching.",
+    )
+    return parser.parse_args(argv)
+
+
+def dispatch(
+    args: argparse.Namespace, env: dict[str, str] | None = None
+) -> dict[str, Any]:
+    """Execute the dispatch workflow and return a structured result dict."""
+    result: dict[str, Any] = {
+        "ok": False,
+        "exit_code": EXIT_OK,
+        "dry_run": bool(args.dry_run),
+        "multiplexer": None,
+        "repo_root": None,
+        "repo_name": None,
+        "branch": None,
+        "slug": None,
+        "worktree_path": None,
+        "worktree_created": False,
+        "envrc_present": False,
+        "envrc_path": None,
+        "use_direnv": False,
+        "needs_envrc_approval": False,
+        "command": None,
+        "launch_output": None,
+        "error": None,
+    }
+
+    task = args.task.strip()
+    if not task:
+        raise DispatchError("Task description must not be empty.", EXIT_USAGE, result)
+
+    branch = args.name.strip()
+    slug = sanitize_slug(branch)
+    result["branch"] = branch
+    result["slug"] = slug
+
+    multiplexer = detect_multiplexer(args.multiplexer, env=env)
+    result["multiplexer"] = multiplexer
+
+    repo_root = resolve_repo_root(Path(args.repo), env=env)
+    repo_name = repo_root.name
+    result["repo_root"] = str(repo_root)
+    result["repo_name"] = repo_name
+
+    worktrees_root = resolve_worktrees_root(env=env)
+    repo_wt_dir = (worktrees_root / repo_name).resolve()
+    worktree_path = (repo_wt_dir / slug).resolve()
+    try:
+        worktree_path.relative_to(repo_wt_dir)
+    except ValueError as exc:
+        raise DispatchError(
+            f"Resolved worktree path {worktree_path} escapes {repo_wt_dir}.",
+            EXIT_USAGE,
+            result,
+        ) from exc
+
+    result["worktree_path"] = str(worktree_path)
+
+    if args.dry_run:
+        envrc_candidate = worktree_path / ".envrc"
+        if not envrc_candidate.is_file():
+            repo_envrc = repo_root / ".envrc"
+            envrc_present = repo_envrc.is_file()
+        else:
+            envrc_present = True
+        result["envrc_present"] = envrc_present
+        result["envrc_path"] = str(envrc_candidate) if envrc_present else None
+        use_direnv = envrc_present and bool(args.allow_envrc)
+        result["use_direnv"] = use_direnv
+        result["needs_envrc_approval"] = envrc_present and not bool(args.allow_envrc)
+        result["command"] = build_launch_command(
+            multiplexer=multiplexer,
+            name=branch,
+            worktree_path=worktree_path,
+            agent=args.agent,
+            agent_args=list(args.agent_args),
+            task=task,
+            focus=bool(args.focus),
+            use_direnv=use_direnv,
+        )
+        result["ok"] = True
+        result["exit_code"] = EXIT_OK
+        return result
+
+    if not args.skip_pull:
+        pull_proc = run_cmd(["git", "-C", str(repo_root), "pull", "--ff-only"], env=env)
+        if pull_proc.returncode != 0:
+            detail = (pull_proc.stderr or pull_proc.stdout).strip()
+            raise DispatchError(
+                f"git pull --ff-only failed: {detail}",
+                EXIT_RUNTIME,
+                result,
+            )
+
+    if worktree_path.exists():
+        wt_check = run_cmd(
+            ["git", "-C", str(worktree_path), "rev-parse", "--show-toplevel"],
+            env=env,
+        )
+        if (
+            wt_check.returncode == 0
+            and Path(wt_check.stdout.strip()).resolve() == worktree_path
+        ):
+            result["worktree_created"] = False
+        else:
+            raise DispatchError(
+                f"Worktree destination already exists and is not a valid worktree: {worktree_path}",
+                EXIT_RUNTIME,
+                result,
+            )
+    else:
+        worktree_path.parent.mkdir(parents=True, exist_ok=True)
+        if branch_exists(repo_root, branch, env=env):
+            wt_cmd = [
+                "git",
+                "-C",
+                str(repo_root),
+                "worktree",
+                "add",
+                str(worktree_path),
+                branch,
+            ]
+        else:
+            wt_cmd = [
+                "git",
+                "-C",
+                str(repo_root),
+                "worktree",
+                "add",
+                "-b",
+                branch,
+                str(worktree_path),
+            ]
+        wt_proc = run_cmd(wt_cmd, env=env)
+        if wt_proc.returncode != 0:
+            detail = (wt_proc.stderr or wt_proc.stdout).strip()
+            raise DispatchError(
+                f"git worktree add failed: {detail}",
+                EXIT_RUNTIME,
+                result,
+            )
+        result["worktree_created"] = True
+
+    envrc_path = worktree_path / ".envrc"
+    envrc_present = envrc_path.is_file()
+    result["envrc_present"] = envrc_present
+    result["envrc_path"] = str(envrc_path) if envrc_present else None
+
+    use_direnv = False
+    if envrc_present:
+        if not args.allow_envrc:
+            result["needs_envrc_approval"] = True
+            raise DispatchError(
+                f"Untrusted .envrc found at {envrc_path}. Review it and its sourced "
+                "scripts, then re-run with --allow-envrc to approve.",
+                EXIT_APPROVAL_REQUIRED,
+                result,
+            )
+
+        allow_proc = run_cmd(["direnv", "allow", str(worktree_path)], env=env)
+        if allow_proc.returncode != 0:
+            detail = (allow_proc.stderr or allow_proc.stdout).strip()
+            raise DispatchError(
+                f"direnv allow failed: {detail}",
+                EXIT_RUNTIME,
+                result,
+            )
+
+        exec_proc = run_cmd(["direnv", "exec", str(worktree_path), "true"], env=env)
+        if exec_proc.returncode != 0:
+            detail = (exec_proc.stderr or exec_proc.stdout).strip()
+            raise DispatchError(
+                f"direnv exec verification failed: {detail}",
+                EXIT_RUNTIME,
+                result,
+            )
+        use_direnv = True
+
+    result["use_direnv"] = use_direnv
+    cmd = build_launch_command(
+        multiplexer=multiplexer,
+        name=branch,
+        worktree_path=worktree_path,
+        agent=args.agent,
+        agent_args=list(args.agent_args),
+        task=task,
+        focus=bool(args.focus),
+        use_direnv=use_direnv,
+    )
+    result["command"] = cmd
+
+    launch_proc = run_cmd(cmd, env=env)
+    if launch_proc.returncode != 0:
+        detail = (launch_proc.stderr or launch_proc.stdout).strip()
+        raise DispatchError(
+            f"{multiplexer} launch failed (exit {launch_proc.returncode}): {detail}",
+            EXIT_RUNTIME,
+            result,
+        )
+
+    stdout_text = launch_proc.stdout.strip()
+    if stdout_text:
+        try:
+            result["launch_output"] = json.loads(stdout_text)
+        except json.JSONDecodeError:
+            result["launch_output"] = stdout_text
+
+    result["ok"] = True
+    result["exit_code"] = EXIT_OK
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint."""
+    try:
+        args = parse_args(argv)
+    except SystemExit as exc:
+        code = exc.code if isinstance(exc.code, int) else EXIT_USAGE
+        return code
+
+    try:
+        result = dispatch(args)
+        print(json.dumps(result, indent=2))
+        return EXIT_OK
+    except DispatchError as exc:
+        payload: dict[str, Any] = {
+            "ok": False,
+            "exit_code": exc.exit_code,
+            "error": exc.message,
+        }
+        payload.update(exc.extra)
+        payload["ok"] = False
+        payload["exit_code"] = exc.exit_code
+        payload["error"] = exc.message
+        print(json.dumps(payload, indent=2))
+        return exc.exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
