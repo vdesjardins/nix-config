@@ -6,15 +6,13 @@
   inherit (lib) mkIf;
   inherit (lib.options) mkEnableOption;
 
+  inherit (import ../../../../../../lib/skill-source.nix {inherit lib;}) mkSkillSource;
+
   cfg = config.modules.ai.skills.dispatch;
 
-  skillSource = builtins.path {
+  skillSource = mkSkillSource {
     path = ./.;
     name = "skill-dispatch";
-    filter = path: _type: let
-      rel = lib.removePrefix (toString ./. + "/") (toString path);
-    in
-      rel != "default.nix" && rel != "tests" && !(lib.hasPrefix "tests/" rel);
   };
 in {
   options.modules.ai.skills.dispatch = {
