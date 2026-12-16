@@ -267,6 +267,9 @@
                 inherit lib;
                 pkgs = pkgs.${system};
               };
+              module-independence = import ./checks/module-independence.nix {
+                pkgs = pkgs.${system};
+              };
               prettier.enable = true;
               statix.enable = true;
               stylua.enable = true;
