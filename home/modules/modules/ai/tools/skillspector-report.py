@@ -22,10 +22,14 @@ def visible(recommendation, threshold):
     return recommendation in {"UNKNOWN", "DO_NOT_INSTALL"} or (recommendation == "CAUTION" and threshold == "CAUTION")
 
 
-def summarize(report, root, block, partial, threshold):
+def summarize(report, root, block, threshold):
     severity, aggregate = verdict(report)
     lines = set()
-    coverage = report.get("analysis_completeness", {}).get("is_complete") is False
+    completeness = report.get("analysis_completeness", {})
+    coverage = completeness.get("is_complete") is False
+    # coverage_percent counts only *fully* inspected files. A single partially
+    # inspected document can therefore be 0% and still have a valid verdict.
+    failed = report.get("execution_successful") is False or completeness.get("entirely_uninspected_files", 0) > 0
     multi = report.get("multi_skill") is True
     children = report["skills"] if multi else [report]
     if not isinstance(children, list):
@@ -35,22 +39,24 @@ def summarize(report, root, block, partial, threshold):
             coverage = True
             continue
         path = child.get("path") if multi else None
-        label = json.dumps(f"{root}/{path}" if isinstance(path, str) and path else root + " (unattributed)")
+        label = json.dumps(f"{root}/{path}" if isinstance(path, str) and path else root)
         if "error" in child or child.get("execution_successful") is False:
+            failed = True
             lines.add(f"SkillSpector: {label} scan failed")
             continue
         level, rec = verdict(child)
         if visible(rec, threshold):
             lines.add(f"SkillSpector: {label} [{level}] {rec}")
     if coverage:
-        with partial.open("a") as scopes:
-            print(json.dumps(root), file=scopes)
+        lines.add(f"SkillSpector: incomplete inspection of {json.dumps(root)}")
     if not lines and visible(aggregate, threshold) and not (coverage and aggregate == "CAUTION"):
         lines.add(f"SkillSpector: {json.dumps(root)} (unattributed) [{severity}] {aggregate}")
     for line in sorted(lines):
         print(line, file=sys.stderr)
+    if failed:
+        return 1
     if block and aggregate not in {"SAFE", "CAUTION"}:
-        print(f"SkillSpector: blocked activation for {json.dumps(root)} ({aggregate})", file=sys.stderr)
+        print(f"SkillSpector: blocked build for {json.dumps(root)} ({aggregate})", file=sys.stderr)
         return 1
     return 0
 
@@ -69,6 +75,6 @@ if __name__ == "__main__":
         report = json.loads(path.read_bytes())
         if debug == "1":
             print(json.dumps(report, sort_keys=True), file=sys.stderr)
-        sys.exit(summarize(report, root, policy == "1", path.with_name("partial"), threshold))
+        sys.exit(summarize(report, root, policy == "1", threshold))
     except (OSError, ValueError, KeyError, AttributeError, TypeError):
-        sys.exit(f"SkillSpector: {json.dumps(root)} missing or malformed JSON report; activation blocked")
+        sys.exit(f"SkillSpector: {json.dumps(root)} missing or malformed JSON report; build blocked")
