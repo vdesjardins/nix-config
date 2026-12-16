@@ -48,6 +48,9 @@ isolated fixtures; building the configuration alone does not exercise activation
   automatically discovered by `flake.nix`.
 - Ensure new files are visible to the flake source: stage them in Git repositories;
   in Jj repositories, verify they are tracked by the working change.
+- Extract substantial non-Nix code (e.g., Python, shell, JS/TS scripts) into
+  standalone files rather than embedding them inline in `.nix` files, so they
+  get proper syntax highlighting and pre-commit linting/formatting.
 
 ## Module Independence
 
