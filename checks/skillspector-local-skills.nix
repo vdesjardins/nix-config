@@ -5,19 +5,22 @@
 }: {
   enable = true;
   name = "skillspector-local-skills";
-  description = "Run SkillSpector on modified local skills under packages/";
-  files = "^packages/[^/]+/(files/|SKILL\\.md|references/|scripts/|agents/|assets/)";
+  description = "Run SkillSpector on modified local skills in the repository";
+  files = "(^|/)(SKILL\\.md|(files|references|scripts|agents|assets)/)";
   entry = toString (
     pkgs.writers.writePython3 "skillspector-local-skills" {
       flakeIgnore = ["E501" "W503"];
     } ''
       import json
+      import os
       from pathlib import Path
+      import shutil
       import subprocess
       import sys
       import tempfile
 
       scanner = "${lib.getExe skillspector}"
+      repo_root = Path.cwd().resolve()
       skill_roots = set()
       for raw in sys.argv[1:]:
           p = Path(raw).resolve()
@@ -26,25 +29,35 @@
               if (cur / "SKILL.md").is_file():
                   skill_roots.add(cur)
                   break
-              if cur.name == "packages":
+              if cur == repo_root:
                   break
               cur = cur.parent
+
+      env = os.environ.copy()
+      env.pop("PYTHONPATH", None)
 
       failed = False
       for root in sorted(skill_roots):
           with tempfile.TemporaryDirectory() as tmp:
+              scan_dir = Path(tmp) / "skill"
+              shutil.copytree(
+                  root,
+                  scan_dir,
+                  ignore=shutil.ignore_patterns("default.nix", "package.nix", "tests"),
+              )
               report_path = Path(tmp) / "report.json"
               proc = subprocess.run(
                   [
                       scanner,
                       "scan",
-                      str(root),
+                      str(scan_dir),
                       "--no-llm",
                       "--format",
                       "json",
                       "--output",
                       str(report_path),
                   ],
+                  env=env,
                   stdout=subprocess.DEVNULL,
                   stderr=subprocess.PIPE,
                   text=True,
