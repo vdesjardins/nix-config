@@ -5,13 +5,13 @@
 }:
 stdenv.mkDerivation {
   pname = "skill-agent-browser";
-  version = "0.45.0";
+  version = "0.45.1";
 
   src = fetchFromGitHub {
     owner = "vercel-labs";
     repo = "agent-browser";
-    rev = "v0.45.0";
-    hash = "sha256-KS1GdQJS08DVbnzSGN2py28Sgey6E7ohkBPZU4q6rho=";
+    rev = "v0.45.1";
+    hash = "sha256-sPJfYU7CjBs7uht/Ss2wLUjhLUXYbyR5STBf1lSZ0K4=";
   };
 
   sourceRoot = "source/skills/agent-browser";

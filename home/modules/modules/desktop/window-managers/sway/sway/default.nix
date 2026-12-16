@@ -4,7 +4,8 @@
   lib,
   ...
 }:
-with lib; let
+with lib;
+let
   mod = "Mod4";
 
   terminal = "wezterm";

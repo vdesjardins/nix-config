@@ -71,7 +71,7 @@ class CommandRunner(Protocol):
 
 
 def default_runner(args: list[str]) -> CommandResult:
-    proc = subprocess.run(args, capture_output=True, text=True, check=False)
+    proc = subprocess.run(args, shell=False, capture_output=True, text=True, check=False)
     return CommandResult(proc.returncode, proc.stdout, proc.stderr)
 
 

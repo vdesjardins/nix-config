@@ -59,10 +59,10 @@
   ];
   skillFiles = base:
     lib.listToAttrs (map (item:
-      lib.nameValuePair "${base}/${item.name}" {
-        source = "${bundle}/skills/${item.name}";
-      })
-    selected);
+        lib.nameValuePair "${base}/${item.name}" {
+          source = "${bundle}/skills/${item.name}";
+        })
+      selected);
 in {
   options.modules.ai.skills.collections = {
     enable = lib.mkEnableOption "curated portable engineering skill collections";

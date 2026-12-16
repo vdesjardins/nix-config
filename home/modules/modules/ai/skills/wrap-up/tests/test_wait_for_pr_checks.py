@@ -74,7 +74,7 @@ class FakeClock:
 
 
 class SequencedRunner:
-    """Deterministic mock for `gh` CLI calls."""
+    """Deterministic mock for GitHub CLI calls."""
 
     def __init__(self, responses: list[MOD.CommandResult]) -> None:
         self._responses = list(responses)

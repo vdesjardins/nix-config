@@ -4,23 +4,23 @@
   discover = root: let
     walk = relative: directory:
       lib.concatLists (lib.mapAttrsToList (name: kind: let
-        path = directory + "/${name}";
-        next =
-          if relative == ""
-          then name
-          else "${relative}/${name}";
-      in
-        if kind != "directory" || lib.hasPrefix "." name || name == "node_modules"
-        then []
-        else if name == "tests" && builtins.pathExists (path + "/default.nix")
-        then [
-          {
-            inherit relative;
-            file = path + "/default.nix";
-          }
-        ]
-        else walk next path)
-      (builtins.readDir directory));
+          path = directory + "/${name}";
+          next =
+            if relative == ""
+            then name
+            else "${relative}/${name}";
+        in
+          if kind != "directory" || lib.hasPrefix "." name || name == "node_modules"
+          then []
+          else if name == "tests" && builtins.pathExists (path + "/default.nix")
+          then [
+            {
+              inherit relative;
+              file = path + "/default.nix";
+            }
+          ]
+          else walk next path)
+        (builtins.readDir directory));
   in
     walk "" root;
 
@@ -47,9 +47,10 @@
         assertions = suite.spec.assertions or {};
         extraChecks = suite.spec.checks or {};
         failures = lib.attrNames (lib.filterAttrs (_: passed: passed != true) assertions);
-        assertionCheck = assert lib.assertMsg (lib.all builtins.isBool (lib.attrValues assertions)) "${suite.name}: assertions must be booleans";
-        assert lib.assertMsg (failures == []) "${suite.name}: failed assertions: ${lib.concatStringsSep ", " failures}";
-          pkgs.writeText "${suite.name}-assertions.json" (builtins.toJSON assertions);
+        assertionCheck =
+          assert lib.assertMsg (lib.all builtins.isBool (lib.attrValues assertions)) "${suite.name}: assertions must be booleans";
+          assert lib.assertMsg (failures == []) "${suite.name}: failed assertions: ${lib.concatStringsSep ", " failures}";
+            pkgs.writeText "${suite.name}-assertions.json" (builtins.toJSON assertions);
         unknown = builtins.filter (key: !(builtins.elem key ["systems" "assertions" "checks"])) (lib.attrNames suite.spec);
       in
         assert lib.assertMsg (unknown == []) "${suite.name}: unknown suite fields: ${lib.concatStringsSep ", " unknown}";

@@ -5,7 +5,7 @@
 }:
 buildNpmPackage rec {
   pname = "mcp-server-sequential-thinking";
-  version = "172e0d52ae4add9ce7bbade3bfa842fce34157ce";
+  version = "2.8.0-unstable-2026-12-11";
 
   src = fetchFromGitHub {
     owner = "modelcontextprotocol";

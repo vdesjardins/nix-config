@@ -136,10 +136,10 @@ in {
 
     home.file = mkIf cfg.installSkill (
       lib.listToAttrs (map (target:
-        lib.nameValuePair target.path {
-          source = herdrSkill;
-        })
-      skillTargets)
+          lib.nameValuePair target.path {
+            source = herdrSkill;
+          })
+        skillTargets)
     );
 
     xdg.configFile =

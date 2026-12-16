@@ -64,6 +64,7 @@ def default_runner(
         proc = subprocess.run(
             args,
             cwd=str(cwd) if cwd is not None else None,
+            shell=False,
             capture_output=True,
             text=True,
             check=False,
@@ -196,7 +197,7 @@ def fetch_pr(
 def inspect_repo(
     runner: CommandRunner, cwd: Path
 ) -> tuple[RepoInfo | None, str | None]:
-    """Inspect git repository without trimming meaningful path whitespace."""
+    """Inspect git repository preserving meaningful path whitespace."""
     res = runner(
         [
             "git",

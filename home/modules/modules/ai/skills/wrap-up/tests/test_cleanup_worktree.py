@@ -30,6 +30,7 @@ def git(cwd: Path, *args: str) -> str:
     proc = subprocess.run(
         ["git", *args],
         cwd=str(cwd),
+        shell=False,
         capture_output=True,
         text=True,
         check=True,
@@ -69,7 +70,7 @@ def make_pr_json(
 def make_hybrid_runner(
     gh_result: MOD.CommandResult,
 ) -> MOD.CommandRunner:
-    """Mock `gh` commands while executing real `git` commands."""
+    """Mock GitHub CLI commands while executing real Git commands."""
 
     def runner(
         args: list[str], cwd: str | Path | None = None
@@ -247,15 +248,15 @@ class CleanupWorktreeTests(unittest.TestCase):
         repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree(
             merge_into_main=True
         )
-        (repo_dir / ".gitignore").write_text(".env\n", encoding="utf-8")
+        (repo_dir / ".gitignore").write_text("fixture.cache\n", encoding="utf-8")
         git(repo_dir, "add", ".gitignore")
-        git(repo_dir, "commit", "-m", "ignore env")
-        (wt_dir / ".gitignore").write_text(".env\n", encoding="utf-8")
-        # Put an ignored .env file in the worktree (tracked .gitignore is clean if we use .git/info/exclude)
+        git(repo_dir, "commit", "-m", "ignore fixture cache")
+        (wt_dir / ".gitignore").write_text("fixture.cache\n", encoding="utf-8")
+        # Use a harmless ignored file; no real credentials are needed to test cleanup.
         (wt_dir / ".gitignore").unlink()
         exclude = repo_dir / ".git" / "info" / "exclude"
-        exclude.write_text(".env\n", encoding="utf-8")
-        (wt_dir / ".env").write_text("SECRET=1\n", encoding="utf-8")
+        exclude.write_text("fixture.cache\n", encoding="utf-8")
+        (wt_dir / "fixture.cache").write_text("fixture data\n", encoding="utf-8")
 
         runner = make_hybrid_runner(
             MOD.CommandResult(

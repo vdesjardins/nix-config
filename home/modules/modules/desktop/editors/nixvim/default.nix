@@ -90,7 +90,11 @@ in {
 
       inherit (cfg) colorschemes;
 
-      package = inputs.neovim-nightly.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      # Match the Lua interpreter used by host vimPlugins (notably LuaSnip's
+      # jsregexp dependency), avoiding two LuaJIT builds in the wrapper env.
+      package = inputs.neovim-nightly.packages.${pkgs.stdenv.hostPlatform.system}.default.override {
+        inherit (pkgs) luajit;
+      };
 
       # Use the host's pkgs (with overlays) so nixvim doesn't create its own
       # pkgs instance that lacks our overlays (e.g. claude-code 2.1.92).

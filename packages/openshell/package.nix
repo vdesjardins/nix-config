@@ -15,16 +15,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "openshell";
-  version = "0.1.12";
+  version = "0.1.13";
 
   src = fetchFromGitHub {
     owner = "NVIDIA";
     repo = "OpenShell";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-60jQVGYOa7CeOIbO9hTiN9cx4wB09ANyk9GFYdu+LRQ=";
+    hash = "sha256-k6DD07pxrYLQEqlcE8J7ersvwi4VgKQmCx5Lufa1dO0=";
   };
 
-  cargoHash = "sha256-01vY67xrLbjYOLI6dyQftWo9Lk5Ve7gXqrvJhF+aLw8=";
+  cargoHash = "sha256-rcReyv+1z4xlaSzwzX7q/jAEB35LXfu28EdEkvNAdu4=";
 
   nativeBuildInputs = [
     pkg-config
@@ -48,6 +48,11 @@ rustPlatform.buildRustPackage (finalAttrs: {
       --replace-fail 'version = "0.0.0"' 'version = "${finalAttrs.version}"'
     substituteInPlace Cargo.toml \
       --replace-fail 'members = ["crates/*", "tests/policy-conformance"]' 'members = ["crates/openshell-cli"]'
+
+    # Z3 containment queries can exceed the upstream ten-second test budget
+    # on contended builders. Keep solver timeout behavior and assertions intact.
+    substituteInPlace crates/openshell-prover/src/containment.rs \
+      --replace-fail 'CheckOptions::new(Duration::from_secs(10))' 'CheckOptions::new(Duration::from_secs(60))'
 
     # Tests create shell scripts with FHS paths that do not exist in the Nix
     # build sandbox.

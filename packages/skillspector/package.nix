@@ -24,7 +24,7 @@
 in
   python313Packages.buildPythonApplication {
     pname = "skillspector";
-    version = "2.13.9";
+    version = "2.14.0";
     pyproject = true;
 
     src = fetchFromGitHub {

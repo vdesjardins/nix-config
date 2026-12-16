@@ -91,11 +91,12 @@ in {
       })
       extensions);
 
-    nativeMessagingHosts = lib.lists.concatMap (e:
-      if hasAttr "nativeMessagingHost" e
-      then [e.nativeMessagingHost]
-      else [])
-    extensions;
+    nativeMessagingHosts =
+      lib.lists.concatMap (e:
+        if hasAttr "nativeMessagingHost" e
+        then [e.nativeMessagingHost]
+        else [])
+      extensions;
   in {
     programs.firefox = {
       inherit (cfg) enable;

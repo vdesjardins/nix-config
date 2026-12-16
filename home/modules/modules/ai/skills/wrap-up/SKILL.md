@@ -51,8 +51,8 @@ different provider without a configured CLI, stop and report the gap.
 
      Omit `--delete-branch` so local branch/worktree deletion is always gated
      by Step 2's cleanliness and active-worktree safeguards (rely on GitHub's
-     "Automatically delete head branches" setting or delete the remote branch
-     separately after merge confirmation). Use `--squash` or `--merge` instead
+     repository setting for automatic head-branch deletion or delete the remote
+     branch separately after merge confirmation). Use `--squash` or `--merge` instead
      of `--rebase` if required by repo settings. For merge-queue branches, omit
      the strategy flag so `gh pr merge` enqueues the PR normally. **Never pass
      `--admin`** or disable branch protections.
