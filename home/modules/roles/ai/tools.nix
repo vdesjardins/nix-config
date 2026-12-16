@@ -425,6 +425,9 @@ in {
               "blast-radius"
               "tdd"
               "correct"
+              "sharpen"
+              "reframe"
+              "in-your-own-words"
             ];
             description = "Selected pstack skills; required companions are included automatically";
           };
