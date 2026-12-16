@@ -27,7 +27,8 @@ independence) and runtime or unit behavior.
 When changing skill assets or skill validation, test the installed layout with
 Home Manager/Nix-store file and directory symlinks as well as regular source
 files. Assert actual content inspection and fail-closed unsafe-link handling in
-isolated fixtures; building the configuration alone does not exercise activation.
+isolated fixtures using the build-time checks in `checks/skillspector/tests`.
+Home Manager activation does not scan skills.
 
 ## Boundaries
 

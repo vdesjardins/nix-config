@@ -78,6 +78,11 @@ run by that Linux CI job. Existing package `passthru.tests` discovery is unchang
   build-time resource validation, and Pi's actual skill loader. Supported on
   x86-64 Linux (`vince@v`) and Apple Silicon macOS (`inf10906@FCV4TW0H2P`). These
   are integration fixtures, not every user's configuration.
+- SkillSpector: `checks/skillspector/tests` exercises the same scanner builder
+  used by `make hm/generate`, including collection directories, file-composed
+  skills, shared aliases, unsafe links, and the absence of activation scans.
+  Inspect `result/home-path/share/skillspector/report.txt` after a build for
+  verdicts and partial-inspection notices; activation does not retry them.
 - The discovery runner: entrypoint selection, skipping unsupported suites and
   nested fixtures, registration of script checks, and rejection of failed or
   non-boolean assertions.
