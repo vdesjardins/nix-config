@@ -465,6 +465,11 @@ in {
             "intl.accept_languages" = "en-CA,en-US,en,fr-CA,fr";
 
             "browser.policies.loglevel" = "debug";
+
+            # Prevent bare Alt key press/release (e.g. leaked from compositor
+            # Alt+<key> bindings such as Alt+Space for Hex dictation) from
+            # focusing the menu bar and stealing focus from active text inputs.
+            "ui.key.menuAccessKeyFocuses" = false;
           };
         };
       };
