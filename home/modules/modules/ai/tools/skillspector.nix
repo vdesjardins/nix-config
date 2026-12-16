@@ -22,70 +22,68 @@
     ".pi/agent/skills"
   ];
 
-  # Collect enabled home.file entries under configured skill roots and
-  # deduplicate by content-addressed store path so each unique skill is
-  # scanned once at Nix build time and cached in /nix/store.
-  skillEntries = lib.filter (
-    file:
-      file.enable
-      && lib.any (dir: file.target == dir || lib.hasPrefix "${dir}/" file.target) skillDirs
-  ) (builtins.attrValues config.home.file);
-
-  uniqueSkills = lib.attrValues (
-    lib.foldl' (
-      acc: file: let
-        src = config.lib.file.sourceStorePath file;
-        key = builtins.unsafeDiscardStringContext (toString src);
-      in
-        if acc ? ${key}
-        then acc
-        else
-          acc
-          // {
-            ${key} = {
-              inherit src;
-              label = file.target;
-              safeName = lib.strings.sanitizeDerivationName (baseNameOf file.target);
-            };
-          }
-    ) {}
-    skillEntries
-  );
+  # Group files by installed skill, not by source file. A declaration at the
+  # root represents an entire collection. Identical layouts across agent roots
+  # share a check, including skills composed of several home.file entries.
+  files = lib.filter (file: file.enable) (builtins.attrValues config.home.file);
+  layouts = lib.concatMap (root: let
+    entries = lib.filter (file: file.target == root || lib.hasPrefix (root + "/") file.target) files;
+    collection = lib.any (file: file.target == root) entries;
+    labelFor = file:
+      if collection
+      then root
+      else root + "/" + builtins.head (lib.splitString "/" (lib.removePrefix (root + "/") file.target));
+    groups = lib.groupBy labelFor entries;
+  in
+    lib.mapAttrsToList (label: members: {
+      inherit label collection;
+      mcpOnlyPlugin = label == ".claude/skills/claude-code-home-manager";
+      entries =
+        map (file: {
+          target =
+            if file.target == label
+            then ""
+            else lib.removePrefix (label + "/") file.target;
+          source = toString (config.lib.file.sourceStorePath file);
+        })
+        members;
+    })
+    groups)
+  skillDirs;
+  uniqueSkills = lib.attrValues (lib.foldl' (acc: layout: let
+    key = builtins.hashString "sha256" (builtins.toJSON (removeAttrs layout ["label"]));
+  in
+    acc // {${key} = acc.${key} or layout;}) {}
+  layouts);
 
   baseFlags =
     lib.filter (arg: arg != "--max-skills" && !(lib.hasPrefix "--max-skills=" arg) && builtins.match "[0-9]+" arg == null) cfg.extraArgs
     ++ lib.optional cfg.failOnFindings "--fail-on-findings";
 
   mkSkillCheck = item:
-    pkgs.runCommand "skillspector-${item.safeName}" {} ''
-      set -euo pipefail
-      _work="$TMPDIR/work"
-      mkdir -p "$_work"
-      cp -rL ${item.src} "$_work/skill"
-      chmod -R u+w "$_work/skill"
-      if [[ -d "$_work/skill" && -f "$_work/skill/SKILL.md" ]]; then
-        _status=0
-        ${lib.getExe cfg.package} scan "$_work/skill" ${lib.escapeShellArgs baseFlags} --format json --output "$_work/report.json" > /dev/null 2>"$_work/stderr" || _status=$?
-        if [[ $_status != 0 ]]; then
-          printf 'SkillSpector: scanner exited %s for %q; build blocked (enable verboseReports for diagnostics)\n' "$_status" ${lib.escapeShellArg item.label} >&2
-        fi
-        _report_status=0
-        ${lib.getExe pkgs.python3} ${./skillspector-report.py} "$_work/report.json" ${lib.escapeShellArg item.label} ${
+    pkgs.runCommand "skillspector-${lib.strings.sanitizeDerivationName (baseNameOf item.label)}" {
+      manifest = builtins.toJSON item;
+      passAsFile = ["manifest"];
+      target = item.label;
+      collection =
+        if item.collection
+        then "1"
+        else "0";
+      python = lib.getExe pkgs.python3;
+      stage = ./skillspector-stage.py;
+      scanner = lib.getExe cfg.package;
+      reporter = ./skillspector-report.py;
+      block =
         if cfg.failOnUnsafe
         then "1"
-        else "0"
-      } ${
+        else "0";
+      verbose =
         if cfg.verboseReports
         then "1"
-        else "0"
-      } ${cfg.reportThreshold} 2> "$out" || _report_status=$?
-        if [[ $_report_status != 0 || $_status != 0 ]]; then
-          cat "$out" >&2
-          exit 1
-        fi
-      else
-        : > "$out"
-      fi
+        else "0";
+      threshold = cfg.reportThreshold;
+    } ''
+      bash ${./skillspector-build.sh} ${lib.escapeShellArgs baseFlags}
     '';
 
   skillChecks = map mkSkillCheck uniqueSkills;
@@ -96,6 +94,12 @@
     ${lib.concatMapStringsSep "\n" (check: "cat ${check} >> \"$out/share/skillspector/report.txt\"") skillChecks}
   '';
 in {
+  imports = [
+    (lib.mkRenamedOptionModule
+      ["modules" "ai" "tools" "skillspector" "scanOnActivation"]
+      ["modules" "ai" "tools" "skillspector" "scanOnBuild"])
+  ];
+
   options.modules.ai.tools.skillspector = {
     enable = mkEnableOption "NVIDIA SkillSpector - security scanner for AI agent skills";
 
@@ -105,7 +109,7 @@ in {
       description = "The skillspector package to use";
     };
 
-    scanOnActivation = mkOption {
+    scanOnBuild = mkOption {
       type = types.bool;
       default = true;
       description = "Scan generated Home Manager skills (cached per skill at Nix build time) before linking them into $HOME";
@@ -114,19 +118,19 @@ in {
     failOnUnsafe = mkOption {
       type = types.bool;
       default = true;
-      description = "Abort Home Manager build/activation if SkillSpector recommendation is neither SAFE nor CAUTION";
+      description = "Abort the Home Manager build if SkillSpector recommendation is neither SAFE nor CAUTION";
     };
 
     failOnFindings = mkOption {
       type = types.bool;
       default = false;
-      description = "Abort Home Manager build/activation if SkillSpector reports any active findings";
+      description = "Abort the Home Manager build if SkillSpector reports any active findings";
     };
 
     reportThreshold = mkOption {
       type = types.enum ["CAUTION" "DO_NOT_INSTALL"];
       default = "CAUTION";
-      description = "Lowest skill recommendation to display; does not change activation blocking";
+      description = "Lowest skill recommendation to display; does not change build blocking";
     };
 
     verboseReports = mkEnableOption "print full SkillSpector JSON reports to stderr (may contain private skill contents)";
@@ -141,6 +145,6 @@ in {
   config = mkIf cfg.enable {
     home.packages =
       [cfg.package]
-      ++ lib.optional cfg.scanOnActivation skillspectorReport;
+      ++ lib.optional cfg.scanOnBuild skillspectorReport;
   };
 }

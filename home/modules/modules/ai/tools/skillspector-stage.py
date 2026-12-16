@@ -1,9 +1,4 @@
-"""Materialize declared immutable skill sources, never execute their contents.
-
-The caller supplies generated home-files plus an evaluation-time source manifest.
-Only directories and regular files are copied; links must resolve inside an
-explicit source. The CLI requires Nix store sources. Tests use isolated roots.
-"""
+"""Stage immutable declared Home Manager sources for a build-time skill scan."""
 
 import json
 import os
@@ -53,8 +48,6 @@ def materialize(source, destination, roots):
         if not any(canonical == root or root in canonical.parents for root in roots):
             raise UnsafeSource(f"outside declared sources: {path}")
         metadata = canonical.lstat()
-        if output == Path(destination) and not stat.S_ISDIR(metadata.st_mode):
-            raise UnsafeSource(f"skill root is not a directory: {path}")
         identity = (metadata.st_dev, metadata.st_ino)
         if stat.S_ISDIR(metadata.st_mode):
             if identity in ancestors:
@@ -87,12 +80,46 @@ def materialize(source, destination, roots):
     copy(Path(source), Path(destination), frozenset())
 
 
+def stage(layout, destination):
+    entries = layout["entries"]
+    roots = [Path(entry["source"]) for entry in entries]
+    if any(not str(path).startswith("/nix/store/") or ".." in path.parts for path in roots):
+        raise UnsafeSource("expected immutable Nix store sources")
+
+    base = destination if layout["collection"] else destination / "skill"
+    for entry in entries:
+        target = Path(entry["target"])
+        if target.is_absolute() or ".." in target.parts:
+            raise UnsafeSource(f"invalid skill target: {target}")
+        output = base / target
+        output.parent.mkdir(parents=True, exist_ok=True)
+        materialize(entry["source"], output, roots)
+
+    skills = list(destination.iterdir())
+    if not skills:
+        raise UnsafeSource("empty skill collection")
+    for skill in skills:
+        if (skill / "SKILL.md").is_file():
+            continue
+        # Home Manager places its MCP-only Claude personal plugin in skills/.
+        # Recognize only the metadata-only layout, never skip extra payloads.
+        if layout.get("mcpOnlyPlugin"):
+            files = {p.relative_to(skill).as_posix() for p in skill.rglob("*")}
+            if files == {".mcp.json", ".claude-plugin", ".claude-plugin/plugin.json"}:
+                metadata = json.loads((skill / ".claude-plugin/plugin.json").read_bytes())
+                if isinstance(metadata, dict) and metadata.keys() == {"name"}:
+                    skill.rename(destination.parent / "mcp-plugin")
+                    continue
+        raise UnsafeSource(f"missing SKILL.md: {skill.name}")
+
+
 def main():
-    source, destination, manifest, generation = sys.argv[1:]
-    roots = json.loads(Path(manifest).read_text()) + [generation]
-    if any(not str(root).startswith("/nix/store/") or ".." in Path(root).parts for root in roots):
-        raise UnsafeSource("activation sources must be immutable Nix store paths")
-    materialize(source, destination, roots)
+    manifest, destination = sys.argv[1:]
+    layout = json.loads(Path(manifest).read_text())
+    try:
+        stage(layout, Path(destination))
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise UnsafeSource(f"{layout['label']}: {exc}") from exc
 
 
 if __name__ == "__main__":
