@@ -6,6 +6,7 @@
 }: let
   runner = import ../module-tests.nix {inherit lib;};
   nixfTidyHook = import ../nixf-tidy.nix {inherit lib pkgs;};
+  moduleIndependenceHook = import ../module-independence.nix {inherit pkgs;};
   run = flake:
     runner.mkChecks {
       root = ./fixtures;
@@ -23,6 +24,8 @@ in {
     rejectsFailedAssertions = rejects {failFixture = true;};
     rejectsNonBooleanAssertions = rejects {badType = true;};
     nixfTidyHookEnabled = nixfTidyHook.enable && nixfTidyHook.name == "nixf-tidy";
+    moduleIndependenceHookEnabled =
+      moduleIndependenceHook.enable && moduleIndependenceHook.name == "module-independence";
   };
   checks = {
     fixture-script = valid.module-basic-check-script;
@@ -49,6 +52,218 @@ in {
         exit 1
       fi
       grep -q "sema-unused-def-let" unused.err
+
+      touch "$out"
+    '';
+    module-independence-hook = pkgs.runCommand "module-independence-hook-test" {} ''
+      mkdir -p home/modules/modules/shell/demo
+      cat > home/modules/modules/shell/demo/default.nix <<'EOF'
+      {config, lib, ...}: let
+        cfg = config.modules.shell.demo;
+        homeDir = config.modules.home.configDirectory;
+        agents = config.modules.ai.agents;
+      in {
+        options.modules.shell.demo.enable = lib.mkEnableOption "demo";
+        config = lib.mkIf cfg.enable {
+          programs.demo.enable = config.programs.zsh.enable && homeDir != "" && agents != {};
+        };
+      }
+      EOF
+      ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/default.nix
+
+      cat > home/modules/modules/shell/demo/bad-generated-file.nix <<'EOF'
+      {config, ...}: {
+        a = config.xdg.configFile."foo".text;
+        b = config.home.file.".bar".source;
+      }
+      EOF
+      if ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/bad-generated-file.nix 2> gen.err; then
+        echo "Expected module-independence hook to fail on generated file reads" >&2
+        exit 1
+      fi
+      grep -q ":2: \[IMPLICIT_GENERATED_FILE_READ\]" gen.err
+      grep -q ":3: \[IMPLICIT_GENERATED_FILE_READ\]" gen.err
+
+      cat > home/modules/modules/shell/demo/bad-cross-module.nix <<'EOF'
+      {config, ...}: {
+        enableZsh = config.modules.shell.zsh.enable;
+      }
+      EOF
+      if ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/bad-cross-module.nix 2> cross.err; then
+        echo "Expected module-independence hook to fail on undeclared cross-module read" >&2
+        exit 1
+      fi
+      grep -q ":2: \[CROSS_MODULE_CONFIG_READ\]" cross.err
+
+      mkdir -p home/modules/modules/shell/zoxide
+      cat > home/modules/modules/shell/zoxide/default.nix <<'EOF'
+      {config, ...}: {
+        enableZsh = config.modules.shell.zsh.enable;
+      }
+      EOF
+      ${moduleIndependenceHook.entry} home/modules/modules/shell/zoxide/default.nix
+
+      if ${moduleIndependenceHook.entry} --no-grandfather home/modules/modules/shell/zoxide/default.nix 2> nogf.err; then
+        echo "Expected --no-grandfather to flag grandfathered violation" >&2
+        exit 1
+      fi
+      grep -q ":2: \[CROSS_MODULE_CONFIG_READ\]" nogf.err
+
+      cat > home/modules/modules/shell/zoxide/default.nix <<'EOF'
+      {config, ...}: {
+        enableZsh = config.modules.shell.zsh.enable;
+        badNewRead = config.modules.desktop.terminal.ghostty.enable;
+      }
+      EOF
+      if ${moduleIndependenceHook.entry} home/modules/modules/shell/zoxide/default.nix 2> newviol.err; then
+        echo "Expected new non-grandfathered read in grandfathered file to fail" >&2
+        exit 1
+      fi
+      grep -q ":3: \[CROSS_MODULE_CONFIG_READ\]" newviol.err
+
+      # Finding 1: grandfather count limit & descendant rejection
+      cat > home/modules/modules/shell/zoxide/default.nix <<'EOF'
+      {config, ...}: {
+        first = config.modules.shell.zsh.enable;
+        second = config.modules.shell.zsh.enable;
+      }
+      EOF
+      if ${moduleIndependenceHook.entry} home/modules/modules/shell/zoxide/default.nix 2> count.err; then
+        echo "Expected second occurrence of grandfathered read to fail" >&2
+        exit 1
+      fi
+      grep -q ":3: \[CROSS_MODULE_CONFIG_READ\]" count.err
+
+      mkdir -p home/modules/modules/ai/tools
+      cat > home/modules/modules/ai/tools/skillspector.nix <<'EOF'
+      {config, ...}: {
+        bad = config.xdg.configFile."unrelated".text;
+      }
+      EOF
+      if ${moduleIndependenceHook.entry} home/modules/modules/ai/tools/skillspector.nix 2> skill.err; then
+        echo "Expected unused xdg.configFile allowance in skillspector to fail" >&2
+        exit 1
+      fi
+      grep -q ":2: \[IMPLICIT_GENERATED_FILE_READ\]" skill.err
+
+      # Finding 2: unrelated local attrset cannot grant sibling namespace ownership
+      cat > home/modules/modules/shell/demo/local-options.nix <<'EOF'
+      {config, ...}: let
+        unused = { options.modules.other = {}; };
+      in {
+        x = config.modules.other.foo;
+      }
+      EOF
+      if ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/local-options.nix 2> localopt.err; then
+        echo "Expected unrelated local options.modules.* attrset not to grant ownership" >&2
+        exit 1
+      fi
+      grep -q ":4: \[CROSS_MODULE_CONFIG_READ\]" localopt.err
+
+      # Finding 3: equivalent static Nix reads (parens, ?, inherit, let-alias)
+      cat > home/modules/modules/shell/demo/indirect.nix <<'EOF'
+      {config, ...}: let
+        m = config.modules;
+        inherit (config.home) file;
+      in {
+        a = (config.xdg).configFile;
+        b = config ? home.file;
+        c = m.other.enable;
+        d = file;
+      }
+      EOF
+      if ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/indirect.nix 2> indirect.err; then
+        echo "Expected indirect static Nix reads to fail" >&2
+        exit 1
+      fi
+      grep -q ":3: \[IMPLICIT_GENERATED_FILE_READ\]" indirect.err
+      grep -q ":5: \[IMPLICIT_GENERATED_FILE_READ\]" indirect.err
+      grep -q ":6: \[IMPLICIT_GENERATED_FILE_READ\]" indirect.err
+      grep -q ":7: \[CROSS_MODULE_CONFIG_READ\]" indirect.err
+
+      # Finding 4: component boundaries & dynamic segments
+      cat > home/modules/modules/shell/demo/boundaries.nix <<'EOF'
+      {config, ...}: {
+        a = config.modules.''${"other"}.home.foo;
+        b = config.modules."ai.agents".private;
+      }
+      EOF
+      if ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/boundaries.nix 2> bound.err; then
+        echo "Expected dynamic/dotted component boundary tricks to fail" >&2
+        exit 1
+      fi
+      grep -q ":2: \[CROSS_MODULE_CONFIG_READ\]" bound.err
+      grep -q ":3: \[CROSS_MODULE_CONFIG_READ\]" bound.err
+
+      # Finding 5: shared AI interface allows registry & <provider>.enable, rejects provider settings
+      cat > home/modules/modules/shell/demo/ai-ok.nix <<'EOF'
+      {config, ...}: {
+        a = config.modules.ai.agents;
+        b = config.modules.ai.agents.claude-code.enable;
+      }
+      EOF
+      ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/ai-ok.nix
+
+      cat > home/modules/modules/shell/demo/ai-bad.nix <<'EOF'
+      {config, ...}: {
+        a = config.modules.ai.agents.claude-code.settings;
+      }
+      EOF
+      if ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/ai-bad.nix 2> aibad.err; then
+        echo "Expected provider-private AI agent setting read to fail" >&2
+        exit 1
+      fi
+      grep -q ":2: \[CROSS_MODULE_CONFIG_READ\]" aibad.err
+
+      # Finding 6: fail closed on unknown namespace and symlinks
+      cat > outside.nix <<'EOF'
+      {config, ...}: { x = config.modules.shell.zsh.enable; }
+      EOF
+      if ${moduleIndependenceHook.entry} outside.nix 2> outside.err; then
+        echo "Expected file outside modules root without --namespace to fail closed" >&2
+        exit 1
+      fi
+      grep -q "\[UNKNOWN_NAMESPACE\]" outside.err
+
+      ln -s ../zoxide/default.nix home/modules/modules/shell/demo/symlink.nix
+      if ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/symlink.nix 2> symlink.err; then
+        echo "Expected symlinked module file to fail closed" >&2
+        exit 1
+      fi
+      grep -q "\[UNSUPPORTED_SYMLINK\]" symlink.err
+
+      # Finding 7: shadowed `config` does not cause false positives
+      cat > home/modules/modules/shell/demo/shadow.nix <<'EOF'
+      {config, ...}: let
+        localVal = let config = { home.file = 1; }; in config.home.file;
+        fn = { config }: config.home.file;
+      in {
+        inherit localVal fn;
+      }
+      EOF
+      ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/shadow.nix
+
+      # Finding 8: malformed Nix file fails closed with PARSE_ERROR
+      cat > home/modules/modules/shell/demo/broken.nix <<'EOF'
+      {config, ...}: {
+      EOF
+      if ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/broken.nix 2> parse.err; then
+        echo "Expected malformed Nix file to fail with PARSE_ERROR" >&2
+        exit 1
+      fi
+      grep -q "\[PARSE_ERROR\]" parse.err
+
+      # Finding 9: literal `::` filename is not split as a namespace directive
+      cat > 'home/modules/modules/shell/demo/a::modules.other.nix' <<'EOF'
+      {config, ...}: {
+        x = config.modules.other.foo;
+      }
+      EOF
+      if ${moduleIndependenceHook.entry} 'home/modules/modules/shell/demo/a::modules.other.nix' 2> colon.err; then
+        echo "Expected literal :: filename not to override namespace" >&2
+        exit 1
+      fi
+      grep -q ":2: \[CROSS_MODULE_CONFIG_READ\]" colon.err
 
       touch "$out"
     '';
