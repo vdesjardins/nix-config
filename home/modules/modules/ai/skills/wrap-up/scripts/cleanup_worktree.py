@@ -12,9 +12,8 @@ Deterministic stdlib-only helper for Step 2 of wrap-up:
   5. Checks `git status --porcelain --untracked-files=all --ignored=matching` on
      the checkout being modified, blocking on uncommitted changes or ignored
      local files (unless `--allow-ignored` is passed).
-  6. Protects both the physical process CWD and `--cwd` against removing an
-     active worktree, emitting a safe re-invocation command when inside it.
-  7. Safely removes the linked worktree and deletes the local branch (`git branch -d`,
+  6. Runs mutations from the primary checkout, including when invoked inside
+     the linked worktree. Safely removes the linked worktree and deletes the local branch (`git branch -d`,
      falling back to CAS `git update-ref -d refs/heads/<branch> <headRefOid>`
      only after `MERGED` and `headRefOid` match are confirmed).
 
@@ -22,8 +21,7 @@ Exit codes:
   0: Cleanup completed (`cleaned`), already clean (`already_clean`), or
      dry-run succeeded (`dry_run`).
   2: Blocked by non-transient state (PR not MERGED, OID/branch mismatch, dirty
-     worktree, ignored files in worktree, locked worktree, bare repo, CWD inside
-     linked worktree requiring manual cleanup, or branch checked out elsewhere).
+     worktree, ignored files in worktree, locked worktree, bare repo, or branch checked out elsewhere).
   4: CLI/API/git/OS error (e.g. missing `gh`/`git`, API failure, invalid JSON,
      not a git repo).
 """
@@ -94,7 +92,7 @@ class RepoInfo:
 
 @dataclass
 class CleanupOutcome:
-    status: str  # "cleaned" | "already_clean" | "dry_run" | "blocked" | "manual_cleanup_required" | "error"
+    status: str  # "cleaned" | "already_clean" | "dry_run" | "blocked" | "error"
     reason: str
     message: str
     exit_code: int
@@ -114,7 +112,6 @@ class CleanupOutcome:
     pruned: bool = False
     dry_run: bool = False
     planned_commands: list[str] = field(default_factory=list)
-    manual_commands: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -139,9 +136,6 @@ class CleanupOutcome:
         }
         if self.planned_commands:
             payload["planned_commands"] = self.planned_commands
-        if self.manual_commands:
-            payload["manual_commands"] = self.manual_commands
-            payload["manual_command"] = " && ".join(self.manual_commands)
         return payload
 
 
@@ -349,32 +343,6 @@ def is_ancestor(
     return res.returncode == 0
 
 
-def build_manual_commands(
-    *,
-    main_repo: Path,
-    pr_identifier: str,
-    worktree_path: Path | None = None,
-    prune: bool = False,
-    allow_ignored: bool = False,
-    repo: str | None = None,
-) -> list[str]:
-    """Emit a safe directory change + re-invocation of this verifying helper."""
-    script_path = str(_resolve_path(Path(__file__)))
-    reinvoke = ["python3", script_path, pr_identifier]
-    if repo:
-        reinvoke.extend(["-R", repo])
-    if worktree_path is not None:
-        reinvoke.extend(["--worktree", str(worktree_path)])
-    if prune:
-        reinvoke.append("--prune")
-    if allow_ignored:
-        reinvoke.append("--allow-ignored")
-    return [
-        _shell_cmd(["cd", str(main_repo)]),
-        _shell_cmd(reinvoke),
-    ]
-
-
 def run_cleanup(
     *,
     pr_ref: str | None = None,
@@ -462,7 +430,6 @@ def run_cleanup(
     head_ref = pr_data.get("headRefName")
     head_oid = pr_data.get("headRefOid")
     base_ref = pr_data.get("baseRefName")
-    pr_identifier = str(pr_url or pr_ref or pr_number or head_ref or "")
 
     if pr_state != "MERGED":
         return CleanupOutcome(
@@ -576,7 +543,6 @@ def run_cleanup(
     target_worktree = target_wt_entry.path if target_wt_entry else None
     is_linked = target_worktree is not None
 
-    # Protect BOTH physical process CWD and effective --cwd
     cwd_in_worktree = target_worktree is not None and (
         _is_subpath(effective_cwd, target_worktree)
         or _is_subpath(actual_process_cwd, target_worktree)
@@ -654,8 +620,8 @@ def run_cleanup(
             reason="head_oid_mismatch",
             message=(
                 f"Local branch {target_branch!r} tip ({local_oid}) does not match "
-                f"merged PR #{pr_number} headRefOid ({head_oid}); refusing to delete "
-                "potentially unmerged commits."
+                f"merged PR #{pr_number} headRefOid ({head_oid}). "
+                "The worktree and local branch were left intact."
             ),
             exit_code=2,
             pr_number=pr_number,
@@ -786,39 +752,7 @@ def run_cleanup(
                 dry_run=dry_run,
             )
 
-    # 9. If CWD (physical or --cwd) is inside the linked worktree, emit safe re-invocation
-    if cwd_in_worktree and target_worktree is not None:
-        manual_cmds = build_manual_commands(
-            main_repo=main_repo,
-            pr_identifier=pr_identifier,
-            worktree_path=target_worktree,
-            prune=prune,
-            allow_ignored=allow_ignored,
-            repo=repo,
-        )
-        return CleanupOutcome(
-            status="manual_cleanup_required",
-            reason="cwd_in_worktree",
-            message=(
-                "Current working directory is inside the linked worktree. "
-                "Leave the worktree and run the emitted manual command."
-            ),
-            exit_code=2,
-            pr_number=pr_number,
-            pr_url=pr_url,
-            pr_state=pr_state,
-            head_oid=head_oid,
-            branch=target_branch,
-            base_branch=base_ref,
-            is_linked_worktree=True,
-            worktree_path=str(target_worktree),
-            main_repo_path=str(main_repo),
-            cwd_in_worktree=True,
-            dry_run=dry_run,
-            manual_commands=manual_cmds,
-        )
-
-    # 10. If in main repo and currently on target_branch, verify base_ref exists
+    # 9. If in main repo and currently on target_branch, verify base_ref exists
     checkout_target: str | None = None
     if need_checkout_base:
         if base_ref:
@@ -863,7 +797,7 @@ def run_cleanup(
                 dry_run=dry_run,
             )
 
-    # 11. Build exact plan (shared by dry-run and execution)
+    # 10. Build exact plan (shared by dry-run and execution)
     merge_check_ref = checkout_target or "HEAD"
     will_force_delete = (
         branch_exists
@@ -903,13 +837,13 @@ def run_cleanup(
             is_linked_worktree=is_linked,
             worktree_path=str(target_worktree) if target_worktree else None,
             main_repo_path=str(main_repo),
-            cwd_in_worktree=False,
+            cwd_in_worktree=cwd_in_worktree,
             branch_delete_force=will_force_delete,
             dry_run=True,
             planned_commands=planned,
         )
 
-    # 12. Execute verified plan
+    # 11. Execute verified plan
     if checkout_target:
         co_res = runner(["git", "checkout", checkout_target], cwd=main_repo)
         if co_res.returncode != 0:
@@ -1032,6 +966,7 @@ def run_cleanup(
         branch_deleted=branch_deleted,
         branch_delete_force=branch_delete_force,
         pruned=pruned,
+        cwd_in_worktree=cwd_in_worktree,
     )
 
 
