@@ -65,99 +65,64 @@ name (matching Herdr's convention).
 
 ## Dispatch Workflow
 
-1. **Update the target repository**
-   From the target repository root, ensure the base branch is up to date with
-   its remote before creating the worktree:
+Use the bundled stdlib-only helper `scripts/dispatch_worktree.py` (resolved
+relative to this skill directory) to execute Steps 1–5 deterministically with
+safe quoting, JSON stdout, and fail-closed exit codes:
+
+- `0` — Success (or `--dry-run` preview succeeded)
+- `2` — Usage, validation, or configuration error (missing/ambiguous
+  multiplexer, malformed `settings.json`, invalid slug, or non-Git repo)
+- `3` — Human approval gate required (untrusted `<worktree_path>/.envrc`
+  detected; the helper never auto-approves `.envrc`)
+- `4` — External command failure (`git pull --ff-only`, `git worktree add`,
+  `direnv`, `rex`, or `herdr-app`)
+
+1. **Preview (optional) and run the helper**
+   Pass `--dry-run` first when you want to verify the resolved multiplexer,
+   worktree path, `.envrc` status, and exact launch command without mutating
+   Git or launching anything:
 
    ```sh
-   git -C "$REPO_ROOT" pull --ff-only
+   python3 scripts/dispatch_worktree.py \
+     --repo "$REPO_ROOT" \
+     --name "<name>" \
+     --task "<issue URL or work description>" \
+     --dry-run
    ```
 
-   If `git pull --ff-only` fails (for example, due to uncommitted changes,
-   diverged history, or no upstream tracking branch), stop and report the
-   blocker to the user rather than forcing a merge or reset.
+   Then run without `--dry-run` to:
+   - Update the target repository (`git pull --ff-only`, unless `--skip-pull`)
+   - Resolve `worktrees.directory` from
+     `${HERDR_APP_HOME:-$HOME/.config/herdr-app}/settings.json` (defaulting to
+     `$HOME/.herdr/worktrees`) and sanitize the branch slug (`/` → `-`)
+   - Create the worktree (`git worktree add -b <name> <worktree_path>`, or
+     attach to an existing local branch without `-b`)
+   - Check `<worktree_path>/.envrc` without auto-approving
+   - Build safe JSON argv and launch the agent in `rex` (`--focus=false`) or
+     `herdr-app` (`--focus false`)
 
-2. **Resolve the worktree destination**
-   Check `worktrees.directory` in
-   `${HERDR_APP_HOME:-$HOME/.config/herdr-app}/settings.json`. If unset,
-   default to `$HOME/.herdr/worktrees`. The worktree path is:
+   Pass `--agent <agent>` (default `pi`) and repeatable `--agent-arg=<arg>`
+   (e.g., `--agent agy --agent-arg=-i`), `--multiplexer rex|herdr-app` to
+   override auto-detection, or `--focus` if the user explicitly asked to switch
+   to the new window/space.
 
-   ```text
-   <worktrees_dir>/<repo_name>/<branch_slug>
-   ```
+2. **Handle the `.envrc` approval gate (exit code `3`)**
+   Approvals in the original checkout do not approve the new worktree path. If
+   `scripts/dispatch_worktree.py` exits with code `3` and
+   `"needs_envrc_approval": true`:
+   - Inspect `envrc_path` and any scripts it sources.
+   - If trust is uncertain, **ask the user before approving**.
+   - Once trusted, re-run the same command with `--allow-envrc`. The helper
+     reuses the already-created worktree, runs `direnv allow <worktree_path>`
+     and `direnv exec <worktree_path> true`, and wraps the agent argv with
+     `direnv exec <worktree_path>` (for `herdr-app`, passing the prompt inside
+     `--argv` and omitting `--task`).
+   - If approval or environment loading fails (exit `4`), report the blocker
+     instead of launching without it.
 
-3. **Create the worktree**
-   From the target repository root:
-
-   ```sh
-   git worktree add -b <name> <worktree_path>
-   ```
-
-   If the branch already exists, attach to it without `-b`:
-
-   ```sh
-   git worktree add <worktree_path> <name>
-   ```
-
-4. **Prepare the launch environment**
-   Check for `.envrc` in the target repository's current directory and, after
-   creation, in the new worktree. Use the worktree's `.envrc` for the launch;
-   approvals in the original checkout do not approve the new path.
-
-   If `<worktree_path>/.envrc` exists, review it and any scripts it sources.
-   For a trusted configuration, run `direnv allow <worktree_path>` and prefix
-   the agent argv with `direnv exec <worktree_path>`, for example:
-   `["direnv", "exec", "<worktree_path>", "pi"]`.
-   If trust is uncertain, ask before approving. If approval or environment
-   loading fails, report the blocker instead of launching without it.
-   If the worktree has no `.envrc`, use the normal agent argv.
-
-5. **Launch the agent in the detected multiplexer**
-   Preserve the requested agent and its arguments, wrapping with
-   `direnv exec "<worktree_path>"` when a trusted `.envrc` is present.
-
-   - **Rex** (`REX_BLOCK` / `REX_BIN_DIR`):
-     Open a new window (tab) in the current session with `rex window new`.
-     Pass the initial prompt using the agent's native interactive prompt
-     argument (e.g., `pi "<task>"` or `agy -i "<task>"`):
-
-     ```sh
-     rex window new "<name>" \
-       --cwd "<worktree_path>" \
-       --focus=false \
-       --json \
-       -- pi "<issue URL or work description>"
-     ```
-
-     With `direnv`:
-
-     ```sh
-     rex window new "<name>" \
-       --cwd "<worktree_path>" \
-       --focus=false \
-       --json \
-       -- direnv exec "<worktree_path>" pi "<issue URL or work description>"
-     ```
-
-   - **Herdr app** (`HC_TERMINAL_SOCKET` / `HERDR_ENV=1`):
-     When wrapping an agent with `direnv exec`, pass its initial prompt using
-     its native interactive prompt argument (for Antigravity, `agy -i "<task>"`)
-     inside `--argv`, and omit `--task`; do not assume Herdr recognizes the
-     agent behind `direnv exec`. The unwrapped default launch is:
-
-     ```sh
-     herdr-app do space.new \
-       --name "<name>" \
-       --folder "<worktree_path>" \
-       --argv '["pi"]' \
-       --task "<issue URL or work description>" \
-       --focus false
-     ```
-
-6. **Verify and report back**
-   Check the JSON output from `rex window new` (returns window/block IDs) or
-   `herdr-app do space.new` (returns `space`, `pane`, and `terminal` IDs, or
-   exits 1 with an `error`). Report back concisely with:
+3. **Verify and report back**
+   Inspect the JSON object printed to stdout (`multiplexer`, `worktree_path`,
+   `branch`, `launch_output`). Report back concisely with:
    - Multiplexer and window/space name + ID
    - Worktree path and branch
    - Agent started and task dispatched
@@ -168,51 +133,22 @@ User asks: *"Dispatch `<https://github.com/acme/api/issues/42>` to fix the rate
 limiter."*
 
 ```sh
-REPO_ROOT="$(git rev-parse --show-toplevel)"
-REPO_NAME="$(basename "$REPO_ROOT")"
-SETTINGS="${HERDR_APP_HOME:-$HOME/.config/herdr-app}/settings.json"
-WT_ROOT="$(jq -r '.worktrees.directory // empty' "$SETTINGS" 2>/dev/null || true)"
-WT_ROOT="${WT_ROOT:-$HOME/.herdr/worktrees}"
-WT_ROOT="${WT_ROOT/#\~/$HOME}"
+python3 scripts/dispatch_worktree.py \
+  --repo "$(git rev-parse --show-toplevel)" \
+  --name "gh-42" \
+  --task "Work on https://github.com/acme/api/issues/42 - fix rate limiter."
+```
 
-NAME="gh-42"
-WT_PATH="$WT_ROOT/$REPO_NAME/$NAME"
+If the repository contains `.envrc`, the first run creates the worktree and
+exits `3` with `envrc_path` in JSON stdout. After reviewing `.envrc` (and
+confirming with the user if trust is uncertain), re-run with `--allow-envrc`:
 
-git -C "$REPO_ROOT" pull --ff-only
-mkdir -p "$(dirname "$WT_PATH")"
-git -C "$REPO_ROOT" worktree add -b "$NAME" "$WT_PATH"
-
-# Review .envrc and its sourced scripts before approving this worktree.
-TASK="Work on https://github.com/acme/api/issues/42 - fix rate limiter."
-USE_DIRENV=0
-if test -f "$WT_PATH/.envrc"; then
-  direnv allow "$WT_PATH" || exit 1
-  direnv exec "$WT_PATH" true || exit 1
-  USE_DIRENV=1
-fi
-
-if [ -n "${REX_BLOCK:-}" ] || [ -n "${REX_BIN_DIR:-}" ]; then
-  if [ "$USE_DIRENV" -eq 1 ]; then
-    rex window new "$NAME" --cwd "$WT_PATH" --focus=false --json \
-      -- direnv exec "$WT_PATH" pi "$TASK"
-  else
-    rex window new "$NAME" --cwd "$WT_PATH" --focus=false --json \
-      -- pi "$TASK"
-  fi
-elif [ -n "${HC_TERMINAL_SOCKET:-}" ] || [ "${HERDR_ENV:-}" = "1" ]; then
-  if [ "$USE_DIRENV" -eq 1 ]; then
-    ARGV="$(jq -cn --arg path "$WT_PATH" --arg task "$TASK" \
-      '["direnv", "exec", $path, "pi", $task]')"
-    herdr-app do space.new --name "$NAME" --folder "$WT_PATH" \
-      --argv "$ARGV" --focus false
-  else
-    herdr-app do space.new --name "$NAME" --folder "$WT_PATH" \
-      --argv '["pi"]' --task "$TASK" --focus false
-  fi
-else
-  echo "Unknown multiplexer; specify rex or herdr-app." >&2
-  exit 1
-fi
+```sh
+python3 scripts/dispatch_worktree.py \
+  --repo "$(git rev-parse --show-toplevel)" \
+  --name "gh-42" \
+  --task "Work on https://github.com/acme/api/issues/42 - fix rate limiter." \
+  --allow-envrc
 ```
 
 ## Common Mistakes
