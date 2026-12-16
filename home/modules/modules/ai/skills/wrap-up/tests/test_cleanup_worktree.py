@@ -7,7 +7,6 @@ import contextlib
 import importlib.util
 import io
 import json
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -281,7 +280,7 @@ class CleanupWorktreeTests(unittest.TestCase):
         self.assertEqual(allowed.exit_code, 0)
         self.assertFalse(wt_dir.exists())
 
-    def test_in_worktree_cwd_and_physical_cwd_override_emit_safe_reinvoke(self) -> None:
+    def test_cleanup_with_physical_cwd_inside_and_main_cwd_override(self) -> None:
         repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree(
             merge_into_main=True
         )
@@ -292,20 +291,13 @@ class CleanupWorktreeTests(unittest.TestCase):
         )
         # Even if caller passes --cwd=repo_dir while physical process_cwd is inside wt_dir
         outcome = MOD.run_cleanup(
-            pr_ref="42", cwd=repo_dir, process_cwd=wt_dir, runner=runner
+            pr_ref="42", cwd=repo_dir, process_cwd=wt_dir, prune=True, runner=runner
         )
-        self.assertEqual(outcome.status, "manual_cleanup_required")
-        self.assertEqual(outcome.reason, "cwd_in_worktree")
-        self.assertEqual(outcome.exit_code, 2)
+        self.assertEqual(outcome.status, "cleaned")
         self.assertTrue(outcome.cwd_in_worktree)
-        self.assertTrue(wt_dir.exists())
-        self.assertEqual(len(outcome.manual_commands), 2)
-        self.assertEqual(shlex.split(outcome.manual_commands[0]), ["cd", str(repo_dir)])
-        reinvoke = shlex.split(outcome.manual_commands[1])
-        self.assertEqual(reinvoke[0], "python3")
-        self.assertEqual(reinvoke[1], str(SCRIPT_PATH.resolve()))
-        self.assertIn("https://github.com/org/repo/pull/42", reinvoke)
-        self.assertNotIn("||", outcome.to_dict()["manual_command"])
+        self.assertTrue(outcome.branch_deleted)
+        self.assertTrue(outcome.pruned)
+        self.assertFalse(wt_dir.exists())
 
     def test_wrong_or_unrecognized_explicit_worktree_blocked(self) -> None:
         repo_dir, wt1, head_oid = self._setup_repo_with_worktree(
@@ -365,7 +357,7 @@ class CleanupWorktreeTests(unittest.TestCase):
         self.assertEqual(outcome.reason, "worktree_locked")
         self.assertEqual(outcome.exit_code, 2)
 
-    def test_paths_with_spaces_direct_and_manual_commands(self) -> None:
+    def test_cleanup_inside_worktree_with_spaces(self) -> None:
         repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree(
             repo_name="my repo with spaces",
             wt_name="my worktree with spaces ",
@@ -376,18 +368,8 @@ class CleanupWorktreeTests(unittest.TestCase):
                 0, json.dumps(make_pr_json(state="MERGED", head_oid=head_oid)), ""
             )
         )
-        manual_outcome = MOD.run_cleanup(
-            pr_ref="42", cwd=wt_dir, process_cwd=wt_dir, runner=runner
-        )
-        self.assertEqual(manual_outcome.status, "manual_cleanup_required")
-        self.assertEqual(
-            shlex.split(manual_outcome.manual_commands[0]), ["cd", str(repo_dir)]
-        )
-        self.assertIn(str(wt_dir), shlex.split(manual_outcome.manual_commands[1]))
-
-        clean_outcome = MOD.run_cleanup(
-            pr_ref="42", cwd=repo_dir, process_cwd=repo_dir, runner=runner
-        )
+        with contextlib.chdir(wt_dir):
+            clean_outcome = MOD.run_cleanup(pr_ref="42", runner=runner)
         self.assertEqual(clean_outcome.status, "cleaned")
         self.assertEqual(clean_outcome.exit_code, 0)
         self.assertFalse(wt_dir.exists())

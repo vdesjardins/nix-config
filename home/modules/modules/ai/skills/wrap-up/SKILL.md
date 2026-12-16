@@ -50,7 +50,7 @@ different provider without a configured CLI, stop and report the gap.
      ```
 
      Omit `--delete-branch` so local branch/worktree deletion is always gated
-     by Step 2's cleanliness and active-worktree safeguards (rely on GitHub's
+     by Step 2's cleanliness and branch identity checks (rely on GitHub's
      "Automatically delete head branches" setting or delete the remote branch
      separately after merge confirmation). Use `--squash` or `--merge` instead
      of `--rebase` if required by repo settings. For merge-queue branches, omit
@@ -83,25 +83,22 @@ Run this step only after the remote PR is confirmed `MERGED`.
    this skill's directory) while staying in the target repository checkout,
    passing the exact PR URL or number verified in Step 1. The helper re-verifies
    `gh pr view` reports `state == "MERGED"` and matches `headRefOid`, checks
-   `git status --porcelain --untracked-files=all --ignored=matching`, detects
-   linked worktree vs main repository, refuses to delete an active worktree when
-   CWD is inside it (emitting a safe `cd` + re-invocation command), and safely
-   deletes the local branch (`-d`, or CAS `git update-ref -d` pinned to
-   `headRefOid` for squashed/rebased PRs):
+   `git status --porcelain --untracked-files=all --ignored=matching`, removes
+   the verified linked worktree from the main checkout even when invoked
+   inside the linked worktree, and deletes the local branch (`-d`, or
+   `git update-ref -d` pinned to `headRefOid` for squashed/rebased PRs):
 
    ```bash
    python3 <skill-dir>/scripts/cleanup_worktree.py \
-     [--dry-run] [--prune] [--allow-ignored] <pr-url-or-number>
+     [--dry-run] --prune [--allow-ignored] <pr-url-or-number>
    ```
 
 2. **Handle the helper's JSON output and exit code**:
    - **`status: "cleaned"` or `"already_clean"` (exit 0)**: Worktree (if any)
-     and local branch are cleaned up. Proceed to Step 3.
+     and local branch are cleaned up. Use `main_repo_path` as the working
+     directory for subsequent commands; the original directory may be gone.
    - **`status: "dry_run"` (exit 0)**: Verification passed with no mutations;
      review `planned_commands` and re-run without `--dry-run` to execute.
-   - **`status: "manual_cleanup_required"` (exit 2)** — CWD is inside the
-     linked worktree: Report the exact `manual_command` / `manual_commands` for
-     the user to run once they leave the worktree, then proceed to Step 3.
    - **`status: "blocked"` (exit 2)** — PR is not `MERGED` (`OPEN`, `CLOSED`,
      or not found), local tip does not match `headRefOid`, worktree/branch
      mismatch, locked worktree, uncommitted changes (`dirty_worktree`), or
