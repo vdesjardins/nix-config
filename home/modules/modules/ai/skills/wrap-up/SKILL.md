@@ -46,13 +46,16 @@ different provider without a configured CLI, stop and report the gap.
      and pin the verified head commit so new pushes cannot race the merge:
 
      ```bash
-     gh pr merge <pr_number> --match-head-commit <head_sha> --rebase --delete-branch
+     gh pr merge <pr_number> --match-head-commit <head_sha> --rebase
      ```
 
-     Use `--squash` or `--merge` instead of `--rebase` if required by repo
-     settings. For merge-queue branches, omit the strategy flag so `gh pr merge`
-     enqueues the PR normally. **Never pass `--admin`** or disable branch
-     protections.
+     Omit `--delete-branch` so local branch/worktree deletion is always gated
+     by Step 2's cleanliness and active-worktree safeguards (rely on GitHub's
+     "Automatically delete head branches" setting or delete the remote branch
+     separately after merge confirmation). Use `--squash` or `--merge` instead
+     of `--rebase` if required by repo settings. For merge-queue branches, omit
+     the strategy flag so `gh pr merge` enqueues the PR normally. **Never pass
+     `--admin`** or disable branch protections.
 
    - **`status: "blocked"` (exit 2)** — failed, cancelled, or stale checks;
      head commit changed; draft; conflicts; missing required reviews; behind
@@ -76,19 +79,36 @@ different provider without a configured CLI, stop and report the gap.
 
 Run this step only after the remote PR is confirmed `MERGED`.
 
-1. Verify there are no uncommitted changes (`git status --porcelain`) that would
-   be lost. If dirty, stop and ask before removing anything.
-2. Determine whether the current directory is a linked git worktree
-   (`git rev-parse --git-common-dir` vs `git rev-parse --git-dir`).
-3. **If in a linked worktree**:
-   - Switch to the main repository root before removing the worktree
-     (`git worktree remove <worktree-path>`).
-   - If the active session cannot leave the worktree directory, report the
-     exact cleanup command for the user to run once they exit the worktree.
-4. **Delete the local branch**:
-   - Use `git branch -d <branch>` (or `git branch -D <branch>` when the PR was
-     rebased or squashed and the remote PR is already confirmed `MERGED`).
-   - Optionally run `git fetch --prune` to clean up stale remote-tracking refs.
+1. **Run the deterministic cleanup helper** (`scripts/cleanup_worktree.py` from
+   this skill's directory) while staying in the target repository checkout,
+   passing the exact PR URL or number verified in Step 1. The helper re-verifies
+   `gh pr view` reports `state == "MERGED"` and matches `headRefOid`, checks
+   `git status --porcelain --untracked-files=all --ignored=matching`, detects
+   linked worktree vs main repository, refuses to delete an active worktree when
+   CWD is inside it (emitting a safe `cd` + re-invocation command), and safely
+   deletes the local branch (`-d`, or CAS `git update-ref -d` pinned to
+   `headRefOid` for squashed/rebased PRs):
+
+   ```bash
+   python3 <skill-dir>/scripts/cleanup_worktree.py \
+     [--dry-run] [--prune] [--allow-ignored] <pr-url-or-number>
+   ```
+
+2. **Handle the helper's JSON output and exit code**:
+   - **`status: "cleaned"` or `"already_clean"` (exit 0)**: Worktree (if any)
+     and local branch are cleaned up. Proceed to Step 3.
+   - **`status: "dry_run"` (exit 0)**: Verification passed with no mutations;
+     review `planned_commands` and re-run without `--dry-run` to execute.
+   - **`status: "manual_cleanup_required"` (exit 2)** — CWD is inside the
+     linked worktree: Report the exact `manual_command` / `manual_commands` for
+     the user to run once they leave the worktree, then proceed to Step 3.
+   - **`status: "blocked"` (exit 2)** — PR is not `MERGED` (`OPEN`, `CLOSED`,
+     or not found), local tip does not match `headRefOid`, worktree/branch
+     mismatch, locked worktree, uncommitted changes (`dirty_worktree`), or
+     ignored local files (`ignored_files_present`): **Stop and report the exact
+     reason.** Leave the worktree and local branch intact.
+   - **`status: "error"` (exit 4)** — `gh`, `git`, or OS error: **Stop and
+     report the error** without forcing destructive cleanup.
 
 ## Step 3: Update Remote Ticket System (If Relevant)
 
