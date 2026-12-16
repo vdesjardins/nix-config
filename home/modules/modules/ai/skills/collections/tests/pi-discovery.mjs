@@ -27,6 +27,10 @@ try {
   assert(prompt.includes("<name>diagnosing-bugs</name>"));
   assert(!prompt.includes("<name>grill-with-docs</name>"));
   assert(result.skills.find((skill) => skill.name === "grill-with-docs").disableModelInvocation);
+  for (const name of ["sharpen", "reframe", "in-your-own-words"]) {
+    assert(!prompt.includes(`<name>${name}</name>`));
+    assert(result.skills.find((skill) => skill.name === name).disableModelInvocation);
+  }
   const design = result.skills.find((skill) => skill.name === "codebase-design");
   assert(readFileSync(join(design.baseDir, "DESIGN-IT-TWICE.md"), "utf8").includes("interface"));
   console.log(

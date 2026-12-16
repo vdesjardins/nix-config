@@ -13,10 +13,10 @@ empty selections. The AI tools role enables this selection when that role is on:
 | Collection | Selected skills | Required companions |
 | --- | --- | --- |
 | `mattpocock` | `diagnosing-bugs`, `codebase-design`, `grill-with-docs`, `retro` | `grilling`, `domain-modeling`, `writing-for-agents` |
-| `pstack` | `why`, `benchmark-checklist`, `how`, `unslop`, `bro`, `teach`, `technical-writing`, `blast-radius`, `tdd`, `correct` | `how`, `why`, `unslop` are required by `teach`, `technical-writing`, and `blast-radius` and deduplicated |
+| `pstack` | `why`, `benchmark-checklist`, `how`, `unslop`, `bro`, `teach`, `technical-writing`, `blast-radius`, `tdd`, `correct`, `sharpen`, `reframe`, `in-your-own-words` | `how`, `why`, `unslop` are required by `teach`, `technical-writing`, and `blast-radius` and deduplicated |
 | `addy` | `source-driven-development`, `security-and-hardening` | Security is required by source-driven development and deduplicated |
 
-That is sixteen explicit selections and nineteen installed skills.
+That is nineteen explicit selections and twenty-two installed skills.
 
 Browse the audited catalog without fetching or installing anything:
 

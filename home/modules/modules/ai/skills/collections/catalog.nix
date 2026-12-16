@@ -38,6 +38,9 @@
     };
     tdd.path = "skills/tdd";
     correct.path = "skills/correct";
+    sharpen.path = "skills/sharpen";
+    reframe.path = "skills/reframe";
+    in-your-own-words.path = "skills/in-your-own-words";
   };
 
   addy = {

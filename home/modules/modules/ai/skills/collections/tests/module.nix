@@ -33,7 +33,10 @@ in {
     && present cfg "technical-writing"
     && present cfg "blast-radius"
     && present cfg "tdd"
-    && present cfg "correct";
+    && present cfg "correct"
+    && present cfg "sharpen"
+    && present cfg "reframe"
+    && present cfg "in-your-own-words";
   pstackCompanionExpansion =
     present pstackCompanions "teach"
     && present pstackCompanions "how"
