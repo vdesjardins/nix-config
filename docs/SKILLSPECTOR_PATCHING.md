@@ -2,7 +2,7 @@
 
 Home Manager runs NVIDIA SkillSpector on every installed skill at Nix build
 time (`home/modules/modules/ai/tools/skillspector.nix`), and `prek` runs
-`skillspector-local-skills` on modified local skills under `packages/`.
+`skillspector-local-skills` on modified local skills in the repository.
 
 Skills with a `DO_NOT_INSTALL` verdict fail the build. Upstream skills fetched
 via `fetchFromGitHub` are hardened with targeted `postPatch` substitutions in
