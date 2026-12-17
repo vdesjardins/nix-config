@@ -248,6 +248,28 @@ in {
   };
 
   config = mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
+    modules.desktop = {
+      window-managers.hyprland.keybindings."ALT + PRINT" = {
+        title = "Toggle Screen Recording";
+        category = "Screenshots";
+        keywords = ["record" "video" "screen" "capture"];
+        exec = getExe cfg.package;
+      };
+
+      window-managers.niri.keybindings."Alt+Print" = {
+        title = "Toggle Screen Recording";
+        category = "Screenshots & Capture";
+        keywords = ["record" "video" "screen"];
+        action.spawn = [(getExe cfg.package)];
+      };
+
+      extensions.waybar.recording = {
+        enable = mkDefault true;
+        command = mkDefault (getExe cfg.package);
+        signal = mkDefault cfg.waybarSignal;
+      };
+    };
+
     home.packages = optionals pkgs.stdenv.hostPlatform.isLinux [
       cfg.package
       cfg.recorderPackage
@@ -255,11 +277,5 @@ in {
       pkgs.wl-clipboard
       pkgs.libnotify
     ];
-
-    modules.desktop.extensions.waybar.recording = {
-      enable = mkDefault true;
-      command = mkDefault (getExe cfg.package);
-      signal = mkDefault cfg.waybarSignal;
-    };
   };
 }
