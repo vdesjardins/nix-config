@@ -15,8 +15,8 @@ in {
   config = mkIf cfg.enable {
     programs.zoxide = {
       enable = true;
-      enableZshIntegration = config.modules.shell.zsh.enable;
-      enableNushellIntegration = config.modules.shell.nushell.enable;
+      enableZshIntegration = config.programs.zsh.enable;
+      enableNushellIntegration = config.programs.nushell.enable;
     };
   };
 }
