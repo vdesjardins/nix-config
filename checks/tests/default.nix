@@ -1,4 +1,5 @@
 {
+  flake,
   pkgs,
   system,
   lib,
@@ -12,21 +13,64 @@
       root = ./fixtures;
       inherit flake pkgs system;
     };
+  isolated = module: settings:
+    (flake.inputs.home-manager.lib.homeManagerConfiguration {
+      inherit pkgs;
+      extraSpecialArgs = {inherit (flake) inputs;};
+      modules = [
+        module
+        settings
+        {
+          home = {
+            username = "test";
+            homeDirectory = "/home/test";
+            stateVersion = "24.11";
+          };
+        }
+      ];
+    }).config;
+  modulesRoot = ../../home/modules/modules;
+  compositor = name:
+    isolated (modulesRoot + "/desktop/window-managers/${name}") {
+      modules.desktop.window-managers.${name} = {
+        enable = true;
+        wallpapersPath = "/wallpapers";
+      };
+    };
   valid = run {};
   rejects = flake: !(builtins.tryEval (builtins.deepSeq (run flake)."module-basic-assertions".drvPath true)).success;
 in {
-  assertions = {
-    discoversOnlyEntrypoints = map (suite: suite.relative) (runner.discover ./fixtures) == ["basic" "skipped"];
-    registersAssertions = builtins.hasAttr "module-basic-assertions" valid;
-    registersScriptChecks = builtins.hasAttr "module-basic-check-script" valid;
-    skipsUnsupportedSystems = !(builtins.hasAttr "module-skipped-assertions" valid);
-    hasAggregate = builtins.hasAttr "module-tests" valid;
-    rejectsFailedAssertions = rejects {failFixture = true;};
-    rejectsNonBooleanAssertions = rejects {badType = true;};
-    nixfTidyHookEnabled = nixfTidyHook.enable && nixfTidyHook.name == "nixf-tidy";
-    moduleIndependenceHookEnabled =
-      moduleIndependenceHook.enable && moduleIndependenceHook.name == "module-independence";
-  };
+  assertions =
+    lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+      isolatedZoxide = let
+        cfg = isolated (modulesRoot + "/shell/zoxide") {
+          modules.shell.zoxide.enable = true;
+          programs.zsh.enable = true;
+        };
+      in
+        cfg.programs.zoxide.enableZshIntegration && !cfg.programs.zoxide.enableNushellIntegration;
+      isolatedNiri = (compositor "niri").wayland.windowManager.niri.settings.binds ? "Mod+H";
+      isolatedHyprland = (compositor "hyprland").wayland.windowManager.hyprland.settings.bind != [];
+      isolatedNixvim = let
+        cfg = isolated (modulesRoot + "/desktop/editors/nixvim") {
+          imports = [flake.homeModules.nixvim];
+          modules.desktop.editors.nixvim.enable = true;
+        };
+      in
+        cfg.xdg.mimeApps.defaultApplications."text/csv" == ["nvim.desktop"] && !(cfg.xdg.desktopEntries ? nvim-csv);
+    }
+    // {
+      discoversOnlyEntrypoints = map (suite: suite.relative) (runner.discover ./fixtures) == ["basic" "skipped"];
+      registersAssertions = builtins.hasAttr "module-basic-assertions" valid;
+      registersScriptChecks = builtins.hasAttr "module-basic-check-script" valid;
+      skipsUnsupportedSystems = !(builtins.hasAttr "module-skipped-assertions" valid);
+      hasAggregate = builtins.hasAttr "module-tests" valid;
+      rejectsFailedAssertions = rejects {failFixture = true;};
+      rejectsNonBooleanAssertions = rejects {badType = true;};
+      nixfTidyHookEnabled = nixfTidyHook.enable && nixfTidyHook.name == "nixf-tidy";
+      moduleIndependenceHookEnabled =
+        moduleIndependenceHook.enable && moduleIndependenceHook.name == "module-independence";
+    };
   checks = {
     fixture-script = valid.module-basic-check-script;
     nixf-tidy-hook = pkgs.runCommand "nixf-tidy-hook-test" {} ''
@@ -95,44 +139,44 @@ in {
       fi
       grep -q ":2: \[CROSS_MODULE_CONFIG_READ\]" cross.err
 
-      mkdir -p home/modules/modules/shell/zoxide
-      cat > home/modules/modules/shell/zoxide/default.nix <<'EOF'
+      mkdir -p home/modules/modules/ai/tools
+      cat > home/modules/modules/ai/tools/skillspector.nix <<'EOF'
       {config, ...}: {
-        enableZsh = config.modules.shell.zsh.enable;
+        files = config.home.file;
       }
       EOF
-      ${moduleIndependenceHook.entry} home/modules/modules/shell/zoxide/default.nix
+      ${moduleIndependenceHook.entry} home/modules/modules/ai/tools/skillspector.nix
 
-      if ${moduleIndependenceHook.entry} --no-grandfather home/modules/modules/shell/zoxide/default.nix 2> nogf.err; then
+      if ${moduleIndependenceHook.entry} --no-grandfather home/modules/modules/ai/tools/skillspector.nix 2> nogf.err; then
         echo "Expected --no-grandfather to flag grandfathered violation" >&2
         exit 1
       fi
-      grep -q ":2: \[CROSS_MODULE_CONFIG_READ\]" nogf.err
+      grep -q ":2: \[IMPLICIT_GENERATED_FILE_READ\]" nogf.err
 
-      cat > home/modules/modules/shell/zoxide/default.nix <<'EOF'
+      cat > home/modules/modules/ai/tools/skillspector.nix <<'EOF'
       {config, ...}: {
-        enableZsh = config.modules.shell.zsh.enable;
+        files = config.home.file;
         badNewRead = config.modules.desktop.terminal.ghostty.enable;
       }
       EOF
-      if ${moduleIndependenceHook.entry} home/modules/modules/shell/zoxide/default.nix 2> newviol.err; then
+      if ${moduleIndependenceHook.entry} home/modules/modules/ai/tools/skillspector.nix 2> newviol.err; then
         echo "Expected new non-grandfathered read in grandfathered file to fail" >&2
         exit 1
       fi
       grep -q ":3: \[CROSS_MODULE_CONFIG_READ\]" newviol.err
 
       # Finding 1: grandfather count limit & descendant rejection
-      cat > home/modules/modules/shell/zoxide/default.nix <<'EOF'
+      cat > home/modules/modules/ai/tools/skillspector.nix <<'EOF'
       {config, ...}: {
-        first = config.modules.shell.zsh.enable;
-        second = config.modules.shell.zsh.enable;
+        first = config.home.file;
+        second = config.home.file;
       }
       EOF
-      if ${moduleIndependenceHook.entry} home/modules/modules/shell/zoxide/default.nix 2> count.err; then
+      if ${moduleIndependenceHook.entry} home/modules/modules/ai/tools/skillspector.nix 2> count.err; then
         echo "Expected second occurrence of grandfathered read to fail" >&2
         exit 1
       fi
-      grep -q ":3: \[CROSS_MODULE_CONFIG_READ\]" count.err
+      grep -q ":3: \[IMPLICIT_GENERATED_FILE_READ\]" count.err
 
       mkdir -p home/modules/modules/ai/tools
       cat > home/modules/modules/ai/tools/skillspector.nix <<'EOF'
@@ -225,7 +269,7 @@ in {
       fi
       grep -q "\[UNKNOWN_NAMESPACE\]" outside.err
 
-      ln -s ../zoxide/default.nix home/modules/modules/shell/demo/symlink.nix
+      ln -s bad-cross-module.nix home/modules/modules/shell/demo/symlink.nix
       if ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/symlink.nix 2> symlink.err; then
         echo "Expected symlinked module file to fail closed" >&2
         exit 1

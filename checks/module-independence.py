@@ -61,55 +61,6 @@ GRANDFATHERED: dict[tuple[str, str], GrandfatherEntry] = {
         ),
     ),
     (
-        "home/modules/modules/shell/zoxide/default.nix",
-        "CROSS_MODULE_CONFIG_READ",
-    ): GrandfatherEntry(
-        counts={
-            ("modules", "shell", "zsh", "enable"): 1,
-            ("modules", "shell", "nushell", "enable"): 1,
-        },
-        reason="Tracked in nix-644: migrate to programs.zsh.enable / programs.nushell.enable.",
-    ),
-    (
-        "home/modules/modules/desktop/window-managers/niri/default.nix",
-        "CROSS_MODULE_CONFIG_READ",
-    ): GrandfatherEntry(
-        counts={
-            ("modules", "desktop", "tools", "ocr", "enable"): 1,
-            ("modules", "desktop", "tools", "ocr", "package"): 1,
-            ("modules", "desktop", "tools", "satty", "enable"): 2,
-            ("modules", "desktop", "tools", "satty", "package"): 1,
-            ("modules", "desktop", "tools", "screen-recorder", "enable"): 1,
-            ("modules", "desktop", "tools", "screen-recorder", "package"): 1,
-        },
-        reason="Tracked in nix-644: migrate to provider registration into niri keybindings.",
-    ),
-    (
-        "home/modules/modules/desktop/window-managers/hyprland/default.nix",
-        "CROSS_MODULE_CONFIG_READ",
-    ): GrandfatherEntry(
-        counts={
-            ("modules", "desktop", "extensions", "rofi", "enable"): 1,
-            ("modules", "desktop", "tools", "ocr", "enable"): 1,
-            ("modules", "desktop", "tools", "ocr", "package"): 1,
-            ("modules", "desktop", "tools", "satty", "enable"): 2,
-            ("modules", "desktop", "tools", "satty", "package"): 1,
-            ("modules", "desktop", "tools", "screen-recorder", "enable"): 1,
-            ("modules", "desktop", "tools", "screen-recorder", "package"): 1,
-        },
-        reason="Tracked in nix-644: migrate to provider registration into hyprland keybindings.",
-    ),
-    (
-        "home/modules/modules/desktop/editors/nixvim/default.nix",
-        "CROSS_MODULE_CONFIG_READ",
-    ): GrandfatherEntry(
-        counts={
-            ("modules", "desktop", "terminal", "ghostty", "enable"): 2,
-            ("modules", "desktop", "terminal", "ghostty", "package"): 1,
-        },
-        reason="Tracked in nix-644: migrate to an explicit interface or standard option.",
-    ),
-    (
         "home/modules/modules/desktop/extensions/rofi/default.nix",
         "CROSS_MODULE_CONFIG_READ",
     ): GrandfatherEntry(
