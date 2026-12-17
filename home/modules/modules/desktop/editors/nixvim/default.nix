@@ -13,6 +13,11 @@
 in {
   options.modules.desktop.editors.nixvim = {
     enable = mkEnableOption "neovim editor";
+    csvTerminal = mkOption {
+      type = lib.types.nullOr lib.types.package;
+      default = null;
+      description = "Optional terminal supporting -e for opening CSV files in Neovim.";
+    };
 
     colorschemes = mkOption {
       type = attrs;
@@ -67,17 +72,17 @@ in {
       enable = true;
       defaultApplications."text/csv" = [
         (
-          if config.modules.desktop.terminal.ghostty.enable
+          if cfg.csvTerminal != null
           then "nvim-csv.desktop"
           else "nvim.desktop"
         )
       ];
     };
 
-    xdg.desktopEntries.nvim-csv = lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && config.modules.desktop.terminal.ghostty.enable) {
+    xdg.desktopEntries.nvim-csv = lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && cfg.csvTerminal != null) {
       name = "Neovim (CSV)";
       genericName = "Text Editor";
-      exec = "${lib.getExe config.modules.desktop.terminal.ghostty.package} -e nvim %F";
+      exec = "${lib.getExe cfg.csvTerminal} -e nvim %F";
       terminal = false;
       icon = "nvim";
       mimeType = ["text/csv"];

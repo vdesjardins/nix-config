@@ -113,6 +113,7 @@ in {
 
     keybindsTmux = '''';
   in {
+    modules.desktop.editors.nixvim.csvTerminal = lib.mkDefault cfg.package;
     home.packages =
       if isLinux
       then [cfg.package]
