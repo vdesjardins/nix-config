@@ -152,623 +152,598 @@ in {
       ];
     };
 
-    modules.desktop.window-managers.niri.keybindings =
-      {
-        "Mod+H" = {
-          title = "Focus Left";
-          category = "Navigation";
-          action.focus-column-or-monitor-left = {};
-        };
-        "Mod+J" = {
-          title = "Focus Down";
-          category = "Navigation";
-          action.focus-window-or-monitor-down = {};
-        };
-        "Mod+K" = {
-          title = "Focus Up";
-          category = "Navigation";
-          action.focus-window-or-monitor-up = {};
-        };
-        "Mod+L" = {
-          title = "Focus Right";
-          category = "Navigation";
-          action.focus-column-or-monitor-right = {};
-        };
-
-        "Mod+Shift+H" = {
-          title = "Move Column Left";
-          category = "Navigation";
-          action.move-column-left-or-to-monitor-left = {};
-        };
-        "Mod+Shift+J" = {
-          title = "Move Window Down";
-          category = "Navigation";
-          action.move-window-down = {};
-        };
-        "Mod+Shift+K" = {
-          title = "Move Window Up";
-          category = "Navigation";
-          action.move-window-up = {};
-        };
-        "Mod+Shift+L" = {
-          title = "Move Column Right";
-          category = "Navigation";
-          action.move-column-right-or-to-monitor-right = {};
-        };
-
-        "Mod+Home" = {
-          title = "Focus First Column";
-          category = "Navigation";
-          keywords = ["first" "start" "column"];
-          action.focus-column-first = {};
-        };
-        "Mod+End" = {
-          title = "Focus Last Column";
-          category = "Navigation";
-          keywords = ["last" "end" "column"];
-          action.focus-column-last = {};
-        };
-        "Mod+Ctrl+Home" = {
-          title = "Move Column to First";
-          category = "Navigation";
-          keywords = ["move" "first" "start" "column"];
-          action.move-column-to-first = {};
-        };
-        "Mod+Ctrl+End" = {
-          title = "Move Column to Last";
-          category = "Navigation";
-          keywords = ["move" "last" "end" "column"];
-          action.move-column-to-last = {};
-        };
-
-        "Mod+Ctrl+H" = {
-          title = "Focus Monitor Left";
-          category = "Navigation";
-          keywords = ["monitor" "output" "screen" "left"];
-          action.focus-monitor-left = {};
-        };
-        "Mod+Ctrl+J" = {
-          title = "Focus Monitor Down";
-          category = "Navigation";
-          keywords = ["monitor" "output" "screen" "down"];
-          action.focus-monitor-down = {};
-        };
-        "Mod+Ctrl+K" = {
-          title = "Focus Monitor Up";
-          category = "Navigation";
-          keywords = ["monitor" "output" "screen" "up"];
-          action.focus-monitor-up = {};
-        };
-        "Mod+Ctrl+L" = {
-          title = "Focus Monitor Right";
-          category = "Navigation";
-          keywords = ["monitor" "output" "screen" "right"];
-          action.focus-monitor-right = {};
-        };
-
-        "Mod+Ctrl+Shift+H" = {
-          title = "Move Column to Monitor Left";
-          category = "Navigation";
-          keywords = ["move" "monitor" "output" "left"];
-          action.move-column-to-monitor-left = {};
-        };
-        "Mod+Ctrl+Shift+J" = {
-          title = "Move Column to Monitor Down";
-          category = "Navigation";
-          keywords = ["move" "monitor" "output" "down"];
-          action.move-column-to-monitor-down = {};
-        };
-        "Mod+Ctrl+Shift+K" = {
-          title = "Move Column to Monitor Up";
-          category = "Navigation";
-          keywords = ["move" "monitor" "output" "up"];
-          action.move-column-to-monitor-up = {};
-        };
-        "Mod+Ctrl+Shift+L" = {
-          title = "Move Column to Monitor Right";
-          category = "Navigation";
-          keywords = ["move" "monitor" "output" "right"];
-          action.move-column-to-monitor-right = {};
-        };
-
-        "Mod+BracketLeft" = {
-          title = "Consume or Expel Window Left";
-          category = "Windows & Layout";
-          action.consume-or-expel-window-left = {};
-        };
-        "Mod+BracketRight" = {
-          title = "Consume or Expel Window Right";
-          category = "Windows & Layout";
-          action.consume-or-expel-window-right = {};
-        };
-        "Mod+Comma" = {
-          title = "Stack Right Window in Column";
-          category = "Windows & Layout";
-          action.consume-window-into-column = {};
-        };
-        "Mod+Period" = {
-          title = "Expel Bottom Window from Column";
-          category = "Windows & Layout";
-          action.expel-window-from-column = {};
-        };
-
-        "Mod+1" = {
-          title = "Focus Workspace 1";
-          category = "Workspaces";
-          action.focus-workspace = "1";
-        };
-        "Mod+2" = {
-          title = "Focus Workspace 2";
-          category = "Workspaces";
-          action.focus-workspace = "2";
-        };
-        "Mod+3" = {
-          title = "Focus Workspace 3";
-          category = "Workspaces";
-          action.focus-workspace = "3";
-        };
-        "Mod+4" = {
-          title = "Focus Workspace 4";
-          category = "Workspaces";
-          action.focus-workspace = "4";
-        };
-        "Mod+5" = {
-          title = "Focus Workspace 5";
-          category = "Workspaces";
-          action.focus-workspace = "5";
-        };
-        "Mod+6" = {
-          title = "Focus Workspace 6";
-          category = "Workspaces";
-          action.focus-workspace = "6";
-        };
-        "Mod+7" = {
-          title = "Focus Workspace 7";
-          category = "Workspaces";
-          action.focus-workspace = "7";
-        };
-        "Mod+8" = {
-          title = "Focus Workspace 8";
-          category = "Workspaces";
-          action.focus-workspace = "8";
-        };
-        "Mod+9" = {
-          title = "Focus Workspace 9";
-          category = "Workspaces";
-          action.focus-workspace = "9";
-        };
-        "Mod+0" = {
-          title = "Focus Workspace 10";
-          category = "Workspaces";
-          action.focus-workspace = "10";
-        };
-
-        "Mod+Shift+1" = {
-          title = "Move Column to Workspace 1";
-          category = "Workspaces";
-          action.move-column-to-workspace = "1";
-        };
-        "Mod+Shift+2" = {
-          title = "Move Column to Workspace 2";
-          category = "Workspaces";
-          action.move-column-to-workspace = "2";
-        };
-        "Mod+Shift+3" = {
-          title = "Move Column to Workspace 3";
-          category = "Workspaces";
-          action.move-column-to-workspace = "3";
-        };
-        "Mod+Shift+4" = {
-          title = "Move Column to Workspace 4";
-          category = "Workspaces";
-          action.move-column-to-workspace = "4";
-        };
-        "Mod+Shift+5" = {
-          title = "Move Column to Workspace 5";
-          category = "Workspaces";
-          action.move-column-to-workspace = "5";
-        };
-        "Mod+Shift+6" = {
-          title = "Move Column to Workspace 6";
-          category = "Workspaces";
-          action.move-column-to-workspace = "6";
-        };
-        "Mod+Shift+7" = {
-          title = "Move Column to Workspace 7";
-          category = "Workspaces";
-          action.move-column-to-workspace = "7";
-        };
-        "Mod+Shift+8" = {
-          title = "Move Column to Workspace 8";
-          category = "Workspaces";
-          action.move-column-to-workspace = "8";
-        };
-        "Mod+Shift+9" = {
-          title = "Move Column to Workspace 9";
-          category = "Workspaces";
-          action.move-column-to-workspace = "9";
-        };
-        "Mod+Shift+0" = {
-          title = "Move Column to Workspace 10";
-          category = "Workspaces";
-          action.move-column-to-workspace = "10";
-        };
-        "Mod+Tab" = {
-          title = "Focus Previous Workspace";
-          category = "Workspaces";
-          keywords = ["previous" "back" "last" "workspace"];
-          action.focus-workspace-previous = {};
-        };
-        "Mod+Page_Down" = {
-          title = "Focus Workspace Down";
-          category = "Workspaces";
-          keywords = ["next" "down" "workspace"];
-          action.focus-workspace-down = {};
-        };
-        "Mod+Page_Up" = {
-          title = "Focus Workspace Up";
-          category = "Workspaces";
-          keywords = ["previous" "up" "workspace"];
-          action.focus-workspace-up = {};
-        };
-        "Mod+Ctrl+Page_Down" = {
-          title = "Move Column to Workspace Down";
-          category = "Workspaces";
-          keywords = ["move" "next" "down" "workspace"];
-          action.move-column-to-workspace-down = {};
-        };
-        "Mod+Ctrl+Page_Up" = {
-          title = "Move Column to Workspace Up";
-          category = "Workspaces";
-          keywords = ["move" "previous" "up" "workspace"];
-          action.move-column-to-workspace-up = {};
-        };
-
-        "Mod+Return" = {
-          title = "Open Terminal";
-          category = "Applications";
-          keywords = ["ghostty" "shell" "term"];
-          action.spawn = [terminal];
-        };
-        "Mod+Grave" = {
-          title = "Toggle Quake Terminal";
-          category = "Scratchpad";
-          keywords = ["dropdown" "terminal" "ghostty"];
-          action.spawn = ["${niri-quake-terminal}"];
-        };
-        "Mod+Shift+Grave" = {
-          title = "Toggle Scratchpad";
-          category = "Scratchpad";
-          action.spawn = ["${niri-toggle-scratchpad}"];
-        };
-        "Mod+Ctrl+Shift+Grave" = {
-          title = "Move Column to Scratchpad";
-          category = "Scratchpad";
-          action.move-column-to-workspace = "scratchpad";
-        };
-        "Mod+Shift+F" = {
-          title = "Open File Manager";
-          category = "Applications";
-          keywords = ["files" "yazi"];
-          action.spawn-sh = fileManager;
-        };
-        "Mod+B" = {
-          title = "Open Browser";
-          category = "Applications";
-          keywords = ["web" "firefox"];
-          action.spawn = [browser];
-        };
-        "Mod+M" = {
-          title = "Open Gmail";
-          category = "Applications";
-          keywords = ["email" "mail"];
-          action.spawn = [browser "--new-window" "gmail.com"];
-        };
-        "Mod+N" = {
-          title = "Open Neovim";
-          category = "Applications";
-          keywords = ["editor" "vim" "nvim"];
-          action.spawn = [terminal "-e" "nvim"];
-        };
-        "Mod+T" = {
-          title = "Open System Monitor";
-          category = "Applications";
-          keywords = ["btop" "top" "cpu" "memory"];
-          action.spawn = [terminal "-e" "btop"];
-        };
-        "Mod+Shift+D" = {
-          title = "Open Lazydocker";
-          category = "Applications";
-          keywords = ["docker" "containers"];
-          action.spawn = [terminal "-e" "lazydocker"];
-        };
-        "Mod+G" = {
-          title = "Open Signal";
-          category = "Applications";
-          keywords = ["chat" "messaging"];
-          action.spawn = ["signal-desktop"];
-        };
-        "Mod+O" = {
-          title = "Open Logseq";
-          category = "Applications";
-          keywords = ["notes" "knowledge"];
-          action.spawn = ["logseq"];
-        };
-        "Mod+Shift+V" = {
-          title = "Open Password Manager";
-          category = "Applications";
-          keywords = ["bitwarden" "vault" "secrets"];
-          action.spawn = [passwordManager];
-        };
-        "Mod+E" = {
-          title = "Open Calendar";
-          category = "Applications";
-          keywords = ["schedule" "google"];
-          action.spawn = [browser "--new-window" "calendar.google.com"];
-        };
-
-        "Mod+V" = {
-          title = "Toggle Floating Window";
-          category = "Windows & Layout";
-          keywords = ["float" "tile"];
-          action.toggle-window-floating = {};
-        };
-        "Mod+Ctrl+V" = {
-          title = "Switch Focus Between Floating and Tiling";
-          category = "Windows & Layout";
-          keywords = ["float" "tile" "focus"];
-          action.switch-focus-between-floating-and-tiling = {};
-        };
-        "Mod+F" = {
-          title = "Toggle Fullscreen";
-          category = "Windows & Layout";
-          keywords = ["fullscreen" "maximize"];
-          action.fullscreen-window = {};
-        };
-        "Mod+Shift+M" = {
-          title = "Maximize Column";
-          category = "Windows & Layout";
-          keywords = ["maximize" "column" "width"];
-          action.maximize-column = {};
-        };
-        "Mod+Ctrl+F" = {
-          title = "Expand Column to Available Width";
-          category = "Windows & Layout";
-          keywords = ["expand" "fill" "width" "column"];
-          action.expand-column-to-available-width = {};
-        };
-        "Mod+C" = {
-          title = "Center Column";
-          category = "Windows & Layout";
-          keywords = ["center" "column" "align"];
-          action.center-column = {};
-        };
-        "Mod+Z" = {
-          title = "Zoom or Restore Column Stack";
-          category = "Windows & Layout";
-          keywords = ["tabbed" "stack"];
-          action.toggle-column-tabbed-display = {};
-        };
-        "Mod+Shift+Q" = {
-          title = "Close Window";
-          category = "Windows & Layout";
-          keywords = ["kill" "quit"];
-          action.close-window = {};
-        };
-        "Mod+R" = {
-          title = "Cycle Column Width";
-          category = "Windows & Layout";
-          keywords = ["resize" "preset"];
-          action.switch-preset-column-width = {};
-        };
-        "Mod+Shift+R" = {
-          title = "Cycle Window Height";
-          category = "Windows & Layout";
-          keywords = ["resize" "preset" "height"];
-          action.switch-preset-window-height = {};
-        };
-        "Mod+Ctrl+R" = {
-          title = "Reset Window Height";
-          category = "Windows & Layout";
-          keywords = ["resize" "reset" "height"];
-          action.reset-window-height = {};
-        };
-        "Mod+Alt+H" = {
-          title = "Decrease Column Width";
-          category = "Windows & Layout";
-          keywords = ["resize"];
-          action.set-column-width = "-50";
-        };
-        "Mod+Alt+L" = {
-          title = "Increase Column Width";
-          category = "Windows & Layout";
-          keywords = ["resize"];
-          action.set-column-width = "+50";
-        };
-        "Mod+Alt+J" = {
-          title = "Increase Window Height";
-          category = "Windows & Layout";
-          keywords = ["resize"];
-          action.set-window-height = "+50";
-        };
-        "Mod+Alt+K" = {
-          title = "Decrease Window Height";
-          category = "Windows & Layout";
-          keywords = ["resize"];
-          action.set-window-height = "-50";
-        };
-
-        "Mod+Shift+X" = {
-          title = "Lock Screen";
-          category = "System & Overlays";
-          keywords = ["lock" "screen"];
-          action.spawn = [lockScreen];
-        };
-        "Mod+Shift+Slash" = {
-          title = "Show Shortcuts";
-          category = "System & Overlays";
-          keywords = ["help" "hotkeys" "keybindings" "overlay"];
-          action.show-hotkey-overlay = {};
-        };
-        "Mod+Shift+Space" = {
-          title = "Show Overview";
-          category = "System & Overlays";
-          keywords = ["workspaces" "expose"];
-          action.toggle-overview = {};
-        };
-        "Mod+Shift+E" = {
-          title = "Quit Niri";
-          category = "System & Overlays";
-          keywords = ["quit" "exit" "logout" "session"];
-          action.quit = {};
-        };
-        "Mod+Shift+P" = {
-          title = "Power Off Monitors";
-          category = "System & Overlays";
-          keywords = ["dpms" "screen" "display" "sleep" "off"];
-          action.power-off-monitors = {};
-        };
-        "Mod+Escape" = {
-          title = "Toggle Keyboard Shortcuts Inhibit";
-          category = "System & Overlays";
-          keywords = ["inhibit" "passthrough" "vm" "remote"];
-          props.allow-inhibiting = false;
-          action.toggle-keyboard-shortcuts-inhibit = {};
-        };
-
-        "Print" = {
-          title = "Screenshot Selection";
-          category = "Screenshots & Capture";
-          keywords = ["capture" "region" "snip"];
-          action.screenshot = {};
-        };
-        "Shift+Print" = {
-          title = "Screenshot Window";
-          category = "Screenshots & Capture";
-          keywords = ["capture"];
-          action.screenshot-window = {};
-        };
-        "Ctrl+Print" = {
-          title = "Screenshot Screen";
-          category = "Screenshots & Capture";
-          keywords = ["capture" "monitor"];
-          action.screenshot-screen = {};
-        };
-
-        "Mod+Shift+C" = {
-          title = "Clipboard History";
-          category = "System & Overlays";
-          keywords = ["cliphist" "paste" "copy"];
-          action.spawn-sh = let
-            rofiBin =
-              if config.programs.rofi.enable
-              then config.programs.rofi.finalPackage
-              else pkgs.rofi;
-          in "${pkgs.cliphist}/bin/cliphist list | ${rofiBin}/bin/rofi -dmenu | ${pkgs.cliphist}/bin/cliphist decode | ${pkgs.wl-clipboard}/bin/wl-copy";
-        };
-
-        "XF86AudioRaiseVolume" = {
-          title = "Raise Volume";
-          category = "Media & Hardware";
-          keywords = ["audio" "sound" "volume"];
-          props.allow-when-locked = true;
-          action.spawn = [(getExe' pkgs.wireplumber "wpctl") "set-volume" "-l" "1" "@DEFAULT_AUDIO_SINK@" "5%+"];
-        };
-        "XF86AudioLowerVolume" = {
-          title = "Lower Volume";
-          category = "Media & Hardware";
-          keywords = ["audio" "sound" "volume"];
-          props.allow-when-locked = true;
-          action.spawn = [(getExe' pkgs.wireplumber "wpctl") "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"];
-        };
-        "XF86AudioMute" = {
-          title = "Mute Audio";
-          category = "Media & Hardware";
-          keywords = ["audio" "sound" "volume"];
-          props.allow-when-locked = true;
-          action.spawn = [(getExe' pkgs.wireplumber "wpctl") "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"];
-        };
-        "XF86AudioMicMute" = {
-          title = "Mute Microphone";
-          category = "Media & Hardware";
-          keywords = ["mic" "audio"];
-          props.allow-when-locked = true;
-          action.spawn = [(getExe' pkgs.wireplumber "wpctl") "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"];
-        };
-        "XF86MonBrightnessUp" = {
-          title = "Increase Brightness";
-          category = "Media & Hardware";
-          keywords = ["backlight" "display" "screen"];
-          props.allow-when-locked = true;
-          action.spawn = [(getExe pkgs.brightnessctl) "-e4" "-n2" "set" "5%+"];
-        };
-        "XF86MonBrightnessDown" = {
-          title = "Decrease Brightness";
-          category = "Media & Hardware";
-          keywords = ["backlight" "display" "screen"];
-          props.allow-when-locked = true;
-          action.spawn = [(getExe pkgs.brightnessctl) "-e4" "-n2" "set" "5%-"];
-        };
-        "XF86AudioPlay" = {
-          title = "Play / Pause Media";
-          category = "Media & Hardware";
-          keywords = ["media" "music" "play" "pause" "playerctl"];
-          props.allow-when-locked = true;
-          action.spawn = [(getExe pkgs.playerctl) "play-pause"];
-        };
-        "XF86AudioPause" = {
-          title = "Pause Media";
-          category = "Media & Hardware";
-          keywords = ["media" "music" "pause" "playerctl"];
-          props.allow-when-locked = true;
-          action.spawn = [(getExe pkgs.playerctl) "pause"];
-        };
-        "XF86AudioNext" = {
-          title = "Next Track";
-          category = "Media & Hardware";
-          keywords = ["media" "music" "next" "skip" "playerctl"];
-          props.allow-when-locked = true;
-          action.spawn = [(getExe pkgs.playerctl) "next"];
-        };
-        "XF86AudioPrev" = {
-          title = "Previous Track";
-          category = "Media & Hardware";
-          keywords = ["media" "music" "previous" "back" "playerctl"];
-          props.allow-when-locked = true;
-          action.spawn = [(getExe pkgs.playerctl) "previous"];
-        };
-        "XF86AudioStop" = {
-          title = "Stop Media";
-          category = "Media & Hardware";
-          keywords = ["media" "music" "stop" "playerctl"];
-          props.allow-when-locked = true;
-          action.spawn = [(getExe pkgs.playerctl) "stop"];
-        };
-      }
-      // lib.optionalAttrs config.modules.desktop.tools.ocr.enable {
-        "Mod+Ctrl+Print" = {
-          title = "OCR Region";
-          category = "Screenshots & Capture";
-          keywords = ["ocr" "text" "capture"];
-          action.spawn = [(getExe config.modules.desktop.tools.ocr.package)];
-        };
-      }
-      // lib.optionalAttrs config.modules.desktop.tools.satty.enable {
-        "Mod+Shift+Print" = {
-          title = "Annotate Screenshot";
-          category = "Screenshots & Capture";
-          keywords = ["satty" "annotate" "draw"];
-          action.spawn = [(getExe config.modules.desktop.tools.satty.package)];
-        };
-      }
-      // lib.optionalAttrs config.modules.desktop.tools.screen-recorder.enable {
-        "Alt+Print" = {
-          title = "Toggle Screen Recording";
-          category = "Screenshots & Capture";
-          keywords = ["record" "video" "screen"];
-          action.spawn = [(getExe config.modules.desktop.tools.screen-recorder.package)];
-        };
+    modules.desktop.window-managers.niri.keybindings = {
+      "Mod+H" = {
+        title = "Focus Left";
+        category = "Navigation";
+        action.focus-column-or-monitor-left = {};
       };
+      "Mod+J" = {
+        title = "Focus Down";
+        category = "Navigation";
+        action.focus-window-or-monitor-down = {};
+      };
+      "Mod+K" = {
+        title = "Focus Up";
+        category = "Navigation";
+        action.focus-window-or-monitor-up = {};
+      };
+      "Mod+L" = {
+        title = "Focus Right";
+        category = "Navigation";
+        action.focus-column-or-monitor-right = {};
+      };
+
+      "Mod+Shift+H" = {
+        title = "Move Column Left";
+        category = "Navigation";
+        action.move-column-left-or-to-monitor-left = {};
+      };
+      "Mod+Shift+J" = {
+        title = "Move Window Down";
+        category = "Navigation";
+        action.move-window-down = {};
+      };
+      "Mod+Shift+K" = {
+        title = "Move Window Up";
+        category = "Navigation";
+        action.move-window-up = {};
+      };
+      "Mod+Shift+L" = {
+        title = "Move Column Right";
+        category = "Navigation";
+        action.move-column-right-or-to-monitor-right = {};
+      };
+
+      "Mod+Home" = {
+        title = "Focus First Column";
+        category = "Navigation";
+        keywords = ["first" "start" "column"];
+        action.focus-column-first = {};
+      };
+      "Mod+End" = {
+        title = "Focus Last Column";
+        category = "Navigation";
+        keywords = ["last" "end" "column"];
+        action.focus-column-last = {};
+      };
+      "Mod+Ctrl+Home" = {
+        title = "Move Column to First";
+        category = "Navigation";
+        keywords = ["move" "first" "start" "column"];
+        action.move-column-to-first = {};
+      };
+      "Mod+Ctrl+End" = {
+        title = "Move Column to Last";
+        category = "Navigation";
+        keywords = ["move" "last" "end" "column"];
+        action.move-column-to-last = {};
+      };
+
+      "Mod+Ctrl+H" = {
+        title = "Focus Monitor Left";
+        category = "Navigation";
+        keywords = ["monitor" "output" "screen" "left"];
+        action.focus-monitor-left = {};
+      };
+      "Mod+Ctrl+J" = {
+        title = "Focus Monitor Down";
+        category = "Navigation";
+        keywords = ["monitor" "output" "screen" "down"];
+        action.focus-monitor-down = {};
+      };
+      "Mod+Ctrl+K" = {
+        title = "Focus Monitor Up";
+        category = "Navigation";
+        keywords = ["monitor" "output" "screen" "up"];
+        action.focus-monitor-up = {};
+      };
+      "Mod+Ctrl+L" = {
+        title = "Focus Monitor Right";
+        category = "Navigation";
+        keywords = ["monitor" "output" "screen" "right"];
+        action.focus-monitor-right = {};
+      };
+
+      "Mod+Ctrl+Shift+H" = {
+        title = "Move Column to Monitor Left";
+        category = "Navigation";
+        keywords = ["move" "monitor" "output" "left"];
+        action.move-column-to-monitor-left = {};
+      };
+      "Mod+Ctrl+Shift+J" = {
+        title = "Move Column to Monitor Down";
+        category = "Navigation";
+        keywords = ["move" "monitor" "output" "down"];
+        action.move-column-to-monitor-down = {};
+      };
+      "Mod+Ctrl+Shift+K" = {
+        title = "Move Column to Monitor Up";
+        category = "Navigation";
+        keywords = ["move" "monitor" "output" "up"];
+        action.move-column-to-monitor-up = {};
+      };
+      "Mod+Ctrl+Shift+L" = {
+        title = "Move Column to Monitor Right";
+        category = "Navigation";
+        keywords = ["move" "monitor" "output" "right"];
+        action.move-column-to-monitor-right = {};
+      };
+
+      "Mod+BracketLeft" = {
+        title = "Consume or Expel Window Left";
+        category = "Windows & Layout";
+        action.consume-or-expel-window-left = {};
+      };
+      "Mod+BracketRight" = {
+        title = "Consume or Expel Window Right";
+        category = "Windows & Layout";
+        action.consume-or-expel-window-right = {};
+      };
+      "Mod+Comma" = {
+        title = "Stack Right Window in Column";
+        category = "Windows & Layout";
+        action.consume-window-into-column = {};
+      };
+      "Mod+Period" = {
+        title = "Expel Bottom Window from Column";
+        category = "Windows & Layout";
+        action.expel-window-from-column = {};
+      };
+
+      "Mod+1" = {
+        title = "Focus Workspace 1";
+        category = "Workspaces";
+        action.focus-workspace = "1";
+      };
+      "Mod+2" = {
+        title = "Focus Workspace 2";
+        category = "Workspaces";
+        action.focus-workspace = "2";
+      };
+      "Mod+3" = {
+        title = "Focus Workspace 3";
+        category = "Workspaces";
+        action.focus-workspace = "3";
+      };
+      "Mod+4" = {
+        title = "Focus Workspace 4";
+        category = "Workspaces";
+        action.focus-workspace = "4";
+      };
+      "Mod+5" = {
+        title = "Focus Workspace 5";
+        category = "Workspaces";
+        action.focus-workspace = "5";
+      };
+      "Mod+6" = {
+        title = "Focus Workspace 6";
+        category = "Workspaces";
+        action.focus-workspace = "6";
+      };
+      "Mod+7" = {
+        title = "Focus Workspace 7";
+        category = "Workspaces";
+        action.focus-workspace = "7";
+      };
+      "Mod+8" = {
+        title = "Focus Workspace 8";
+        category = "Workspaces";
+        action.focus-workspace = "8";
+      };
+      "Mod+9" = {
+        title = "Focus Workspace 9";
+        category = "Workspaces";
+        action.focus-workspace = "9";
+      };
+      "Mod+0" = {
+        title = "Focus Workspace 10";
+        category = "Workspaces";
+        action.focus-workspace = "10";
+      };
+
+      "Mod+Shift+1" = {
+        title = "Move Column to Workspace 1";
+        category = "Workspaces";
+        action.move-column-to-workspace = "1";
+      };
+      "Mod+Shift+2" = {
+        title = "Move Column to Workspace 2";
+        category = "Workspaces";
+        action.move-column-to-workspace = "2";
+      };
+      "Mod+Shift+3" = {
+        title = "Move Column to Workspace 3";
+        category = "Workspaces";
+        action.move-column-to-workspace = "3";
+      };
+      "Mod+Shift+4" = {
+        title = "Move Column to Workspace 4";
+        category = "Workspaces";
+        action.move-column-to-workspace = "4";
+      };
+      "Mod+Shift+5" = {
+        title = "Move Column to Workspace 5";
+        category = "Workspaces";
+        action.move-column-to-workspace = "5";
+      };
+      "Mod+Shift+6" = {
+        title = "Move Column to Workspace 6";
+        category = "Workspaces";
+        action.move-column-to-workspace = "6";
+      };
+      "Mod+Shift+7" = {
+        title = "Move Column to Workspace 7";
+        category = "Workspaces";
+        action.move-column-to-workspace = "7";
+      };
+      "Mod+Shift+8" = {
+        title = "Move Column to Workspace 8";
+        category = "Workspaces";
+        action.move-column-to-workspace = "8";
+      };
+      "Mod+Shift+9" = {
+        title = "Move Column to Workspace 9";
+        category = "Workspaces";
+        action.move-column-to-workspace = "9";
+      };
+      "Mod+Shift+0" = {
+        title = "Move Column to Workspace 10";
+        category = "Workspaces";
+        action.move-column-to-workspace = "10";
+      };
+      "Mod+Tab" = {
+        title = "Focus Previous Workspace";
+        category = "Workspaces";
+        keywords = ["previous" "back" "last" "workspace"];
+        action.focus-workspace-previous = {};
+      };
+      "Mod+Page_Down" = {
+        title = "Focus Workspace Down";
+        category = "Workspaces";
+        keywords = ["next" "down" "workspace"];
+        action.focus-workspace-down = {};
+      };
+      "Mod+Page_Up" = {
+        title = "Focus Workspace Up";
+        category = "Workspaces";
+        keywords = ["previous" "up" "workspace"];
+        action.focus-workspace-up = {};
+      };
+      "Mod+Ctrl+Page_Down" = {
+        title = "Move Column to Workspace Down";
+        category = "Workspaces";
+        keywords = ["move" "next" "down" "workspace"];
+        action.move-column-to-workspace-down = {};
+      };
+      "Mod+Ctrl+Page_Up" = {
+        title = "Move Column to Workspace Up";
+        category = "Workspaces";
+        keywords = ["move" "previous" "up" "workspace"];
+        action.move-column-to-workspace-up = {};
+      };
+
+      "Mod+Return" = {
+        title = "Open Terminal";
+        category = "Applications";
+        keywords = ["ghostty" "shell" "term"];
+        action.spawn = [terminal];
+      };
+      "Mod+Grave" = {
+        title = "Toggle Quake Terminal";
+        category = "Scratchpad";
+        keywords = ["dropdown" "terminal" "ghostty"];
+        action.spawn = ["${niri-quake-terminal}"];
+      };
+      "Mod+Shift+Grave" = {
+        title = "Toggle Scratchpad";
+        category = "Scratchpad";
+        action.spawn = ["${niri-toggle-scratchpad}"];
+      };
+      "Mod+Ctrl+Shift+Grave" = {
+        title = "Move Column to Scratchpad";
+        category = "Scratchpad";
+        action.move-column-to-workspace = "scratchpad";
+      };
+      "Mod+Shift+F" = {
+        title = "Open File Manager";
+        category = "Applications";
+        keywords = ["files" "yazi"];
+        action.spawn-sh = fileManager;
+      };
+      "Mod+B" = {
+        title = "Open Browser";
+        category = "Applications";
+        keywords = ["web" "firefox"];
+        action.spawn = [browser];
+      };
+      "Mod+M" = {
+        title = "Open Gmail";
+        category = "Applications";
+        keywords = ["email" "mail"];
+        action.spawn = [browser "--new-window" "gmail.com"];
+      };
+      "Mod+N" = {
+        title = "Open Neovim";
+        category = "Applications";
+        keywords = ["editor" "vim" "nvim"];
+        action.spawn = [terminal "-e" "nvim"];
+      };
+      "Mod+T" = {
+        title = "Open System Monitor";
+        category = "Applications";
+        keywords = ["btop" "top" "cpu" "memory"];
+        action.spawn = [terminal "-e" "btop"];
+      };
+      "Mod+Shift+D" = {
+        title = "Open Lazydocker";
+        category = "Applications";
+        keywords = ["docker" "containers"];
+        action.spawn = [terminal "-e" "lazydocker"];
+      };
+      "Mod+G" = {
+        title = "Open Signal";
+        category = "Applications";
+        keywords = ["chat" "messaging"];
+        action.spawn = ["signal-desktop"];
+      };
+      "Mod+O" = {
+        title = "Open Logseq";
+        category = "Applications";
+        keywords = ["notes" "knowledge"];
+        action.spawn = ["logseq"];
+      };
+      "Mod+Shift+V" = {
+        title = "Open Password Manager";
+        category = "Applications";
+        keywords = ["bitwarden" "vault" "secrets"];
+        action.spawn = [passwordManager];
+      };
+      "Mod+E" = {
+        title = "Open Calendar";
+        category = "Applications";
+        keywords = ["schedule" "google"];
+        action.spawn = [browser "--new-window" "calendar.google.com"];
+      };
+
+      "Mod+V" = {
+        title = "Toggle Floating Window";
+        category = "Windows & Layout";
+        keywords = ["float" "tile"];
+        action.toggle-window-floating = {};
+      };
+      "Mod+Ctrl+V" = {
+        title = "Switch Focus Between Floating and Tiling";
+        category = "Windows & Layout";
+        keywords = ["float" "tile" "focus"];
+        action.switch-focus-between-floating-and-tiling = {};
+      };
+      "Mod+F" = {
+        title = "Toggle Fullscreen";
+        category = "Windows & Layout";
+        keywords = ["fullscreen" "maximize"];
+        action.fullscreen-window = {};
+      };
+      "Mod+Shift+M" = {
+        title = "Maximize Column";
+        category = "Windows & Layout";
+        keywords = ["maximize" "column" "width"];
+        action.maximize-column = {};
+      };
+      "Mod+Ctrl+F" = {
+        title = "Expand Column to Available Width";
+        category = "Windows & Layout";
+        keywords = ["expand" "fill" "width" "column"];
+        action.expand-column-to-available-width = {};
+      };
+      "Mod+C" = {
+        title = "Center Column";
+        category = "Windows & Layout";
+        keywords = ["center" "column" "align"];
+        action.center-column = {};
+      };
+      "Mod+Z" = {
+        title = "Zoom or Restore Column Stack";
+        category = "Windows & Layout";
+        keywords = ["tabbed" "stack"];
+        action.toggle-column-tabbed-display = {};
+      };
+      "Mod+Shift+Q" = {
+        title = "Close Window";
+        category = "Windows & Layout";
+        keywords = ["kill" "quit"];
+        action.close-window = {};
+      };
+      "Mod+R" = {
+        title = "Cycle Column Width";
+        category = "Windows & Layout";
+        keywords = ["resize" "preset"];
+        action.switch-preset-column-width = {};
+      };
+      "Mod+Shift+R" = {
+        title = "Cycle Window Height";
+        category = "Windows & Layout";
+        keywords = ["resize" "preset" "height"];
+        action.switch-preset-window-height = {};
+      };
+      "Mod+Ctrl+R" = {
+        title = "Reset Window Height";
+        category = "Windows & Layout";
+        keywords = ["resize" "reset" "height"];
+        action.reset-window-height = {};
+      };
+      "Mod+Alt+H" = {
+        title = "Decrease Column Width";
+        category = "Windows & Layout";
+        keywords = ["resize"];
+        action.set-column-width = "-50";
+      };
+      "Mod+Alt+L" = {
+        title = "Increase Column Width";
+        category = "Windows & Layout";
+        keywords = ["resize"];
+        action.set-column-width = "+50";
+      };
+      "Mod+Alt+J" = {
+        title = "Increase Window Height";
+        category = "Windows & Layout";
+        keywords = ["resize"];
+        action.set-window-height = "+50";
+      };
+      "Mod+Alt+K" = {
+        title = "Decrease Window Height";
+        category = "Windows & Layout";
+        keywords = ["resize"];
+        action.set-window-height = "-50";
+      };
+
+      "Mod+Shift+X" = {
+        title = "Lock Screen";
+        category = "System & Overlays";
+        keywords = ["lock" "screen"];
+        action.spawn = [lockScreen];
+      };
+      "Mod+Shift+Slash" = {
+        title = "Show Shortcuts";
+        category = "System & Overlays";
+        keywords = ["help" "hotkeys" "keybindings" "overlay"];
+        action.show-hotkey-overlay = {};
+      };
+      "Mod+Shift+Space" = {
+        title = "Show Overview";
+        category = "System & Overlays";
+        keywords = ["workspaces" "expose"];
+        action.toggle-overview = {};
+      };
+      "Mod+Shift+E" = {
+        title = "Quit Niri";
+        category = "System & Overlays";
+        keywords = ["quit" "exit" "logout" "session"];
+        action.quit = {};
+      };
+      "Mod+Shift+P" = {
+        title = "Power Off Monitors";
+        category = "System & Overlays";
+        keywords = ["dpms" "screen" "display" "sleep" "off"];
+        action.power-off-monitors = {};
+      };
+      "Mod+Escape" = {
+        title = "Toggle Keyboard Shortcuts Inhibit";
+        category = "System & Overlays";
+        keywords = ["inhibit" "passthrough" "vm" "remote"];
+        props.allow-inhibiting = false;
+        action.toggle-keyboard-shortcuts-inhibit = {};
+      };
+
+      "Print" = {
+        title = "Screenshot Selection";
+        category = "Screenshots & Capture";
+        keywords = ["capture" "region" "snip"];
+        action.screenshot = {};
+      };
+      "Shift+Print" = {
+        title = "Screenshot Window";
+        category = "Screenshots & Capture";
+        keywords = ["capture"];
+        action.screenshot-window = {};
+      };
+      "Ctrl+Print" = {
+        title = "Screenshot Screen";
+        category = "Screenshots & Capture";
+        keywords = ["capture" "monitor"];
+        action.screenshot-screen = {};
+      };
+
+      "Mod+Shift+C" = {
+        title = "Clipboard History";
+        category = "System & Overlays";
+        keywords = ["cliphist" "paste" "copy"];
+        action.spawn-sh = let
+          rofiBin =
+            if config.programs.rofi.enable
+            then config.programs.rofi.finalPackage
+            else pkgs.rofi;
+        in "${pkgs.cliphist}/bin/cliphist list | ${rofiBin}/bin/rofi -dmenu | ${pkgs.cliphist}/bin/cliphist decode | ${pkgs.wl-clipboard}/bin/wl-copy";
+      };
+
+      "XF86AudioRaiseVolume" = {
+        title = "Raise Volume";
+        category = "Media & Hardware";
+        keywords = ["audio" "sound" "volume"];
+        props.allow-when-locked = true;
+        action.spawn = [(getExe' pkgs.wireplumber "wpctl") "set-volume" "-l" "1" "@DEFAULT_AUDIO_SINK@" "5%+"];
+      };
+      "XF86AudioLowerVolume" = {
+        title = "Lower Volume";
+        category = "Media & Hardware";
+        keywords = ["audio" "sound" "volume"];
+        props.allow-when-locked = true;
+        action.spawn = [(getExe' pkgs.wireplumber "wpctl") "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"];
+      };
+      "XF86AudioMute" = {
+        title = "Mute Audio";
+        category = "Media & Hardware";
+        keywords = ["audio" "sound" "volume"];
+        props.allow-when-locked = true;
+        action.spawn = [(getExe' pkgs.wireplumber "wpctl") "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"];
+      };
+      "XF86AudioMicMute" = {
+        title = "Mute Microphone";
+        category = "Media & Hardware";
+        keywords = ["mic" "audio"];
+        props.allow-when-locked = true;
+        action.spawn = [(getExe' pkgs.wireplumber "wpctl") "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"];
+      };
+      "XF86MonBrightnessUp" = {
+        title = "Increase Brightness";
+        category = "Media & Hardware";
+        keywords = ["backlight" "display" "screen"];
+        props.allow-when-locked = true;
+        action.spawn = [(getExe pkgs.brightnessctl) "-e4" "-n2" "set" "5%+"];
+      };
+      "XF86MonBrightnessDown" = {
+        title = "Decrease Brightness";
+        category = "Media & Hardware";
+        keywords = ["backlight" "display" "screen"];
+        props.allow-when-locked = true;
+        action.spawn = [(getExe pkgs.brightnessctl) "-e4" "-n2" "set" "5%-"];
+      };
+      "XF86AudioPlay" = {
+        title = "Play / Pause Media";
+        category = "Media & Hardware";
+        keywords = ["media" "music" "play" "pause" "playerctl"];
+        props.allow-when-locked = true;
+        action.spawn = [(getExe pkgs.playerctl) "play-pause"];
+      };
+      "XF86AudioPause" = {
+        title = "Pause Media";
+        category = "Media & Hardware";
+        keywords = ["media" "music" "pause" "playerctl"];
+        props.allow-when-locked = true;
+        action.spawn = [(getExe pkgs.playerctl) "pause"];
+      };
+      "XF86AudioNext" = {
+        title = "Next Track";
+        category = "Media & Hardware";
+        keywords = ["media" "music" "next" "skip" "playerctl"];
+        props.allow-when-locked = true;
+        action.spawn = [(getExe pkgs.playerctl) "next"];
+      };
+      "XF86AudioPrev" = {
+        title = "Previous Track";
+        category = "Media & Hardware";
+        keywords = ["media" "music" "previous" "back" "playerctl"];
+        props.allow-when-locked = true;
+        action.spawn = [(getExe pkgs.playerctl) "previous"];
+      };
+      "XF86AudioStop" = {
+        title = "Stop Media";
+        category = "Media & Hardware";
+        keywords = ["media" "music" "stop" "playerctl"];
+        props.allow-when-locked = true;
+        action.spawn = [(getExe pkgs.playerctl) "stop"];
+      };
+    };
 
     wayland.windowManager.niri = {
       enable = true;
@@ -836,99 +811,91 @@ in {
         binds = lib.mapAttrs compileBind cfg.keybindings;
       };
 
-      extraConfig =
-        ''
-          output "DP-2" {
-              mode "3840x2160"
-              position x=0 y=0
-              scale 1
-              transform "90"
-          }
+      extraConfig = ''
+        output "DP-2" {
+            mode "3840x2160"
+            position x=0 y=0
+            scale 1
+            transform "90"
+        }
 
-          output "DP-3" {
-              mode "3840x2160"
-              position x=2160 y=529
-              scale 1
-          }
+        output "DP-3" {
+            mode "3840x2160"
+            position x=2160 y=529
+            scale 1
+        }
 
-          workspace "1" { open-on-output "DP-3"; }
-          workspace "2" { open-on-output "DP-3"; }
-          workspace "3" { open-on-output "DP-3"; }
-          workspace "4" { open-on-output "DP-3"; }
-          workspace "5" { open-on-output "DP-3"; }
-          workspace "6" { open-on-output "DP-3"; }
-          workspace "7" { open-on-output "DP-2"; }
-          workspace "8" { open-on-output "DP-2"; }
-          workspace "9" { open-on-output "DP-2"; }
-          workspace "10" { open-on-output "DP-2"; }
-          workspace "scratchpad"
+        workspace "1" { open-on-output "DP-3"; }
+        workspace "2" { open-on-output "DP-3"; }
+        workspace "3" { open-on-output "DP-3"; }
+        workspace "4" { open-on-output "DP-3"; }
+        workspace "5" { open-on-output "DP-3"; }
+        workspace "6" { open-on-output "DP-3"; }
+        workspace "7" { open-on-output "DP-2"; }
+        workspace "8" { open-on-output "DP-2"; }
+        workspace "9" { open-on-output "DP-2"; }
+        workspace "10" { open-on-output "DP-2"; }
+        workspace "scratchpad"
 
-          spawn-at-startup "${getExe pkgs.wl-clip-persist}" "--clipboard" "regular"
-          spawn-at-startup "${getExe pkgs.clipse}" "-listen"
-          spawn-sh-at-startup "${getExe pkgs.awww} img $(${pkgs.findutils}/bin/find -L ${cfg.wallpapersPath} -maxdepth 1 -type f | ${pkgs.coreutils}/bin/shuf -n 1)"
+        spawn-at-startup "${getExe pkgs.wl-clip-persist}" "--clipboard" "regular"
+        spawn-at-startup "${getExe pkgs.clipse}" "-listen"
+        spawn-sh-at-startup "${getExe pkgs.awww} img $(${pkgs.findutils}/bin/find -L ${cfg.wallpapersPath} -maxdepth 1 -type f | ${pkgs.coreutils}/bin/shuf -n 1)"
 
-          window-rule {
-              match app-id="^org\\.twosheds\\.iwgtk$"
-              open-floating true
-          }
+        window-rule {
+            match app-id="^org\\.twosheds\\.iwgtk$"
+            open-floating true
+        }
 
-          window-rule {
-              match app-id="^([Bb]lueman-manager|[Bb]lueman-adapters|org\\.blueman\\.(Manager|Adapters))$"
-              open-floating true
-              default-column-width { fixed 800; }
-              default-window-height { fixed 600; }
-          }
+        window-rule {
+            match app-id="^([Bb]lueman-manager|[Bb]lueman-adapters|org\\.blueman\\.(Manager|Adapters))$"
+            open-floating true
+            default-column-width { fixed 800; }
+            default-window-height { fixed 600; }
+        }
 
-          window-rule {
-              match app-id="^com\\.saivert\\.pwvucontrol$"
-              open-floating true
-              default-column-width { fixed 800; }
-              default-window-height { fixed 600; }
-          }
+        window-rule {
+            match app-id="^com\\.saivert\\.pwvucontrol$"
+            open-floating true
+            default-column-width { fixed 800; }
+            default-window-height { fixed 600; }
+        }
 
-          window-rule {
-              match app-id="^org\\.my\\.yazi$"
-              open-floating true
-              default-column-width { proportion 0.7; }
-              default-window-height { proportion 0.7; }
-          }
+        window-rule {
+            match app-id="^org\\.my\\.yazi$"
+            open-floating true
+            default-column-width { proportion 0.7; }
+            default-window-height { proportion 0.7; }
+        }
 
-          window-rule {
-              match app-id="^org\\.my\\.quake$"
-              open-floating true
-              default-column-width { proportion 0.8; }
-              default-window-height { proportion 0.45; }
-              default-floating-position x=0 y=20 relative-to="top"
-          }
+        window-rule {
+            match app-id="^org\\.my\\.quake$"
+            open-floating true
+            default-column-width { proportion 0.8; }
+            default-window-height { proportion 0.45; }
+            default-floating-position x=0 y=20 relative-to="top"
+        }
 
-          window-rule {
-              match app-id="^org\\.my\\.btop$"
-              open-floating true
-              default-column-width { proportion 0.9; }
-              default-window-height { proportion 0.9; }
-          }
+        window-rule {
+            match app-id="^org\\.my\\.btop$"
+            open-floating true
+            default-column-width { proportion 0.9; }
+            default-window-height { proportion 0.9; }
+        }
 
-          window-rule {
-              match app-id="^org\\.my\\.tokscale$"
-              open-floating true
-              default-column-width { proportion 0.9; }
-              default-window-height { proportion 0.9; }
-          }
+        window-rule {
+            match app-id="^org\\.my\\.tokscale$"
+            open-floating true
+            default-column-width { proportion 0.9; }
+            default-window-height { proportion 0.9; }
+        }
 
-          window-rule {
-              match app-id="^[Tt]hunar$"
-              open-floating true
-              default-column-width { proportion 0.9; }
-              default-window-height { proportion 0.9; }
-          }
-        ''
-        + lib.optionalString config.modules.desktop.tools.satty.enable ''
-
-          window-rule {
-              match app-id="^com\\.gabm\\.satty$"
-              open-floating true
-          }
-        '';
+        window-rule {
+            match app-id="^[Tt]hunar$"
+            open-floating true
+            default-column-width { proportion 0.9; }
+            default-window-height { proportion 0.9; }
+        }
+      '';
     };
   };
 }

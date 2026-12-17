@@ -170,6 +170,12 @@ in {
     modules.desktop.window-managers.hyprland.keybindings = let
       rofi = config.programs.rofi.finalPackage;
     in {
+      "SUPER + SHIFT + C" = {
+        title = "Clipboard History";
+        category = "Applications";
+        keywords = ["clipboard" "cliphist" "paste" "history"];
+        exec = "${pkgs.cliphist}/bin/cliphist list | ${rofi}/bin/rofi -dmenu | ${pkgs.cliphist}/bin/cliphist decode | wl-copy";
+      };
       "SUPER + SPACE" = {
         title = "Launch Application";
         category = "Applications";

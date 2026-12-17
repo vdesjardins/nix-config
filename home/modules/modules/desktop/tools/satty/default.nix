@@ -57,6 +57,34 @@ in {
   };
 
   config = mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
+    modules.desktop.window-managers.hyprland.keybindings."SUPER + SHIFT + PRINT" = {
+      title = "Annotated Screenshot (Satty)";
+      category = "Screenshots";
+      keywords = ["screenshot" "annotate" "redact" "satty"];
+      exec = getExe cfg.package;
+    };
+
+    wayland.windowManager.niri.extraConfig = ''
+      window-rule {
+          match app-id="^com\\.gabm\\.satty$"
+          open-floating true
+      }
+    '';
+    wayland.windowManager.hyprland.settings.window_rule = [
+      {
+        match.class = "^(com\\.gabm\\.satty)$";
+        float = true;
+        center = true;
+      }
+    ];
+
+    modules.desktop.window-managers.niri.keybindings."Mod+Shift+Print" = {
+      title = "Annotate Screenshot";
+      category = "Screenshots & Capture";
+      keywords = ["satty" "annotate" "draw"];
+      action.spawn = [(getExe cfg.package)];
+    };
+
     home.packages = optionals pkgs.stdenv.hostPlatform.isLinux [
       cfg.package
       cfg.sattyPackage

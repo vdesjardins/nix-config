@@ -73,6 +73,20 @@ in {
   };
 
   config = mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
+    modules.desktop.window-managers.hyprland.keybindings."SUPER + CTRL + PRINT" = {
+      title = "OCR Region";
+      category = "Screenshots";
+      keywords = ["ocr" "text" "extract" "screenshot"];
+      exec = getExe cfg.package;
+    };
+
+    modules.desktop.window-managers.niri.keybindings."Mod+Ctrl+Print" = {
+      title = "OCR Region";
+      category = "Screenshots & Capture";
+      keywords = ["ocr" "text" "capture"];
+      action.spawn = [(getExe cfg.package)];
+    };
+
     home.packages = optionals pkgs.stdenv.hostPlatform.isLinux [
       cfg.package
       cfg.tesseractPackage
