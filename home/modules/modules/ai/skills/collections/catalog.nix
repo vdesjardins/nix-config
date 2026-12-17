@@ -41,6 +41,33 @@
     sharpen.path = "skills/sharpen";
     reframe.path = "skills/reframe";
     in-your-own-words.path = "skills/in-your-own-words";
+    principle-attack-the-premise.path = "skills/principle-attack-the-premise";
+    principle-boundary-discipline.path = "skills/principle-boundary-discipline";
+    principle-build-the-lever.path = "skills/principle-build-the-lever";
+    principle-encode-lessons-in-structure.path = "skills/principle-encode-lessons-in-structure";
+    principle-exhaust-the-design-space.path = "skills/principle-exhaust-the-design-space";
+    principle-experience-first.path = "skills/principle-experience-first";
+    principle-explain-the-number = {
+      path = "skills/principle-explain-the-number";
+      requires = ["benchmark-checklist"];
+    };
+    principle-fix-root-causes.path = "skills/principle-fix-root-causes";
+    principle-foundational-thinking.path = "skills/principle-foundational-thinking";
+    principle-guard-the-context-window.path = "skills/principle-guard-the-context-window";
+    principle-laziness-protocol.path = "skills/principle-laziness-protocol";
+    principle-make-operations-idempotent.path = "skills/principle-make-operations-idempotent";
+    principle-migrate-callers-then-delete-legacy-apis.path = "skills/principle-migrate-callers-then-delete-legacy-apis";
+    principle-minimize-reader-load.path = "skills/principle-minimize-reader-load";
+    principle-model-the-domain.path = "skills/principle-model-the-domain";
+    principle-never-block-on-the-human.path = "skills/principle-never-block-on-the-human";
+    principle-outcome-oriented-execution.path = "skills/principle-outcome-oriented-execution";
+    principle-prove-it-works.path = "skills/principle-prove-it-works";
+    principle-redesign-from-first-principles.path = "skills/principle-redesign-from-first-principles";
+    principle-separate-before-serializing-shared-state.path = "skills/principle-separate-before-serializing-shared-state";
+    principle-sequence-verifiable-units.path = "skills/principle-sequence-verifiable-units";
+    principle-subtract-before-you-add.path = "skills/principle-subtract-before-you-add";
+    principle-test-behavior-not-implementation.path = "skills/principle-test-behavior-not-implementation";
+    principle-type-system-discipline.path = "skills/principle-type-system-discipline";
   };
 
   addy = {
