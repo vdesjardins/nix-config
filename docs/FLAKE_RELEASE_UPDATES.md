@@ -436,4 +436,7 @@ scheduled broad update PR unless held.
   4. **Live Dagu verification**: After deploying the updated `nix-update.yaml`
      on `falcon`, run a controlled Dagu execution and verify `/var/lib/dagu/env`
      provides `GH_TOKEN` and the generated PR body separates release
-     advancements from lock/package updates.
+     advancements, lock/package updates, and other modified files. For an
+     AI-assisted run, compare the **AI Fix Summary** with the failed validation
+     and the final diff. A missing-notes notice means no structured rationale
+     was recorded; it does not mean validation passed without repairs.
