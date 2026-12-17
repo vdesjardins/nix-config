@@ -27,7 +27,9 @@ try {
   assert(prompt.includes("<name>diagnosing-bugs</name>"));
   assert(!prompt.includes("<name>grill-with-docs</name>"));
   assert(result.skills.find((skill) => skill.name === "grill-with-docs").disableModelInvocation);
-  for (const name of ["sharpen", "reframe", "in-your-own-words"]) {
+  const principles = expected.filter((name) => name.startsWith("principle-"));
+  assert.equal(principles.length, 24);
+  for (const name of ["sharpen", "reframe", "in-your-own-words", ...principles]) {
     assert(!prompt.includes(`<name>${name}</name>`));
     assert(result.skills.find((skill) => skill.name === name).disableModelInvocation);
   }

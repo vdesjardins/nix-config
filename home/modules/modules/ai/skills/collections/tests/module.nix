@@ -18,6 +18,9 @@
   pstackCompanions = extend {
     modules.ai.skills.collections.selections = lib.mkForce {pstack = ["teach"];};
   };
+  measurement = extend {
+    modules.ai.skills.collections.selections = lib.mkForce {pstack = ["principle-explain-the-number"];};
+  };
   noAgents = extend {
     modules.ai.agents = lib.genAttrs ["pi" "claude-code" "codex" "antigravity" "opencode"] (_: {enable = lib.mkForce false;});
   };
@@ -43,6 +46,7 @@ in {
     && present pstackCompanions "why"
     && present pstackCompanions "unslop"
     && !(present pstackCompanions "tdd");
+  principleCompanion = present measurement "benchmark-checklist" && !(present measurement "principle-attack-the-premise");
   moduleDisabled = !(present disabled "diagnosing-bugs");
   piDisabled = !(present noPi "diagnosing-bugs");
   codexDisabled = !(builtins.hasAttr ".agents/skills/diagnosing-bugs" noCodex.home.file);
