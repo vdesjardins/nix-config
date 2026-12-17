@@ -23,7 +23,7 @@ steps:
   - name: prepare_repo
     run: |
       set -euo pipefail
-      rm -f /var/lib/dagu/validate-issues.txt /var/lib/dagu/failed-step.txt /var/lib/dagu/validate-step-*.log /var/lib/dagu/update-packages-issues.txt /var/lib/dagu/ai-assisted /var/lib/dagu/commit-msg.txt /var/lib/dagu/last-update-result.json /var/lib/dagu/last-update-result.json.tmp /var/lib/dagu/flake-release-update.json /var/lib/dagu/flake-release-update.json.tmp /var/lib/dagu/flake-release-update-summary.txt /var/lib/dagu/flake-release-update-stderr.log /var/lib/dagu/lock-failure-diagnostic.txt /var/lib/dagu/changed-files.txt /var/lib/dagu/pr-body.md
+      rm -f /var/lib/dagu/ai-fix-notes.md /var/lib/dagu/validate-issues.txt /var/lib/dagu/failed-step.txt /var/lib/dagu/validate-step-*.log /var/lib/dagu/update-packages-issues.txt /var/lib/dagu/ai-assisted /var/lib/dagu/commit-msg.txt /var/lib/dagu/last-update-result.json /var/lib/dagu/last-update-result.json.tmp /var/lib/dagu/flake-release-update.json /var/lib/dagu/flake-release-update.json.tmp /var/lib/dagu/flake-release-update-summary.txt /var/lib/dagu/flake-release-update-stderr.log /var/lib/dagu/lock-failure-diagnostic.txt /var/lib/dagu/changed-files.txt /var/lib/dagu/pr-body.md
       if [ ! -d /var/lib/nix-auto-update/repo/.git ]; then
         mkdir -p /var/lib/nix-auto-update
         git clone https://github.com/vdesjardins/nix-config.git /var/lib/nix-auto-update/repo
@@ -308,6 +308,7 @@ steps:
         --ai-assisted "$AI_ASSISTED" \
         --commit-msg-file /var/lib/dagu/commit-msg.txt \
         --changed-files-file /var/lib/dagu/changed-files.txt \
+        --ai-fix-notes-file /var/lib/dagu/ai-fix-notes.md \
         --pr-body-out /var/lib/dagu/pr-body.md
 
       gh auth setup-git
@@ -394,6 +395,10 @@ steps:
         Read /var/lib/dagu/validate-issues.txt for structured build/lint diagnostics (failed step, extracted error lines, failing derivation `nix log` excerpts, and step log tail), deprecation warnings, or package update failures.
         For additional context, inspect the per-step log referenced in validate-issues.txt, `/var/lib/dagu/validate.log`, or run `nix log <drv>` on a failing derivation.
         If ATTEMPT > 1, inspect `git status` and `git diff` first to see what earlier attempts changed and avoid repeating a failed approach.
+        Before finishing, append a concise Markdown section headed `#### Attempt ${ATTEMPT}/3` to /var/lib/dagu/ai-fix-notes.md; preserve earlier attempts.
+        Under **Triggering failure**, name the failed step and root failing derivation/check. Under **Root cause**, explain the diagnosis; flag uncertainty rather than guessing.
+        Under **Changes made**, list each file changed in this attempt and why. Group related files (including formatter-only rewrites) and explicitly explain removed/replaced code, disabled/relaxed checks, or workarounds. If nothing changed, say why.
+        These notes are public PR text: omit credentials, environment values, and raw logs.
         Diagnose and fix the root cause so prek run -a and all x86_64-linux builds pass.
         Do NOT guess, invent, or rewrite unsupported or ambiguous release refs in `flake.nix`.
         If UPDATE_PACKAGES ERRORS are present, also tune infra.nu or the failing package's update configuration/derivation so future `./infra.nu nix-update` runs succeed cleanly.

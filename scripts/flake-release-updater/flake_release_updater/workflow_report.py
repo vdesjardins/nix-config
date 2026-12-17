@@ -20,6 +20,7 @@ from .models import PlanStatus, SCHEMA_VERSION
 MAX_LIST_ITEMS = 50
 MAX_PR_BODY_CHARS = 60_000
 MAX_COMMIT_MSG_CHARS = 8_000
+MAX_FIX_NOTES_CHARS = 12_000
 
 _REQUIRED_SUMMARY_KEYS = ("total", "updates", "up_to_date", "skipped", "errors")
 _ALLOWED_APPLY_STATUSES = {
@@ -254,12 +255,25 @@ def _append_bounded(
         lines.append(f"  - ... and {len(items) - limit} more omitted")
 
 
+def _read_fix_notes(path: Path | None) -> str:
+    if path is not None and path.is_file() and not path.is_symlink():
+        with path.open(encoding="utf-8", errors="replace") as stream:
+            raw = stream.read(MAX_FIX_NOTES_CHARS + 1)
+        notes = "".join(c for c in raw[:MAX_FIX_NOTES_CHARS] if c.isprintable() or c in "\n\t").strip()
+        if notes:
+            # Keep Markdown lists and emphasis but do not embed raw HTML.
+            notes = notes.replace("<", "&lt;")
+            return notes + ("\n\n... (notes truncated)" if len(raw) > MAX_FIX_NOTES_CHARS else "")
+    return "AI-assisted fixes were applied, but no structured fix notes were recorded."
+
+
 def render_pr_body(
     *,
     summary: str,
     commit_msg: str,
     release_updates: dict[str, Any],
     lock_and_package_files: Sequence[str],
+    ai_fix_summary: str | None = None,
 ) -> str:
     """Render a bounded, Markdown-safe unified PR body."""
     lines: list[str] = [
@@ -332,14 +346,25 @@ def render_pr_body(
                 ],
             )
 
+    if ai_fix_summary is not None:
+        lines.extend(["", "### AI Fix Summary", "", ai_fix_summary])
+
+    packages = []
+    other = []
+    for path in lock_and_package_files:
+        (packages if path == "flake.lock" or path.startswith("packages/") else other).append(path)
     lines.extend(["", "### Lock & Package Changes"])
-    if lock_and_package_files:
+    if packages:
         _append_bounded(
             lines,
-            [f"- {_safe_inline_code(path)}" for path in lock_and_package_files],
+            [f"- {_safe_inline_code(path)}" for path in packages],
         )
     else:
         lines.append("- None")
+
+    if other:
+        lines.extend(["", "### Other Modified Files"])
+        _append_bounded(lines, [f"- {_safe_inline_code(path)}" for path in other])
 
     bounded_msg = commit_msg.rstrip("\n")
     if len(bounded_msg) > MAX_COMMIT_MSG_CHARS:
@@ -398,6 +423,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--commit-sha", default="")
     parser.add_argument("--summary", default="")
     parser.add_argument("--ai-assisted", choices=("true", "false"), default="false")
+    parser.add_argument("--ai-fix-notes-file", type=Path, default=None)
     parser.add_argument("--commit-msg-file", type=Path, default=None)
     parser.add_argument("--changed-files-file", type=Path, default=None)
     parser.add_argument("--flake-path", type=Path, default=None)
@@ -470,6 +496,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.pr_body_out is not None:
         pr_body = render_pr_body(
+            ai_fix_summary=_read_fix_notes(args.ai_fix_notes_file) if args.ai_assisted == "true" else None,
             summary=args.summary,
             commit_msg=commit_msg,
             release_updates=release_updates,
