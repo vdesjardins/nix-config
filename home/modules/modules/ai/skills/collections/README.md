@@ -13,10 +13,10 @@ empty selections. The AI tools role enables this selection when that role is on:
 | Collection | Selected skills | Required companions |
 | --- | --- | --- |
 | `mattpocock` | `diagnosing-bugs`, `codebase-design`, `grill-with-docs`, `retro` | `grilling`, `domain-modeling`, `writing-for-agents` |
-| `pstack` | `why`, `benchmark-checklist`, `how`, `unslop`, `bro`, `teach`, `technical-writing`, `blast-radius`, `tdd`, `correct`, `sharpen`, `reframe`, `in-your-own-words`, all 24 `principle-*` skills | `how`, `why`, `unslop` are required by `teach`, `technical-writing`, and `blast-radius` and deduplicated |
+| `pstack` | `why`, `benchmark-checklist`, `how`, `unslop`, `bro`, `ketchup`, `ketchup-video`, `teach`, `technical-writing`, `blast-radius`, `tdd`, `correct`, `sharpen`, `reframe`, `in-your-own-words`, all 24 `principle-*` skills | `how`, `why`, `unslop` are required by `teach`, `technical-writing`, and `blast-radius` and deduplicated; `ketchup` requires `bro`, and `ketchup-video` requires both |
 | `addy` | `source-driven-development`, `security-and-hardening` | Security is required by source-driven development and deduplicated |
 
-That is 43 explicit selections and 46 installed skills. All 24 principles are
+That is 45 explicit selections and 48 installed skills. All 24 principles are
 explicit-only. Selecting `principle-explain-the-number` on its own also installs
 `benchmark-checklist`, so its local skill link works.
 
@@ -76,10 +76,10 @@ unmanaged/project-local skills still require checking the agent's diagnostics.
 The source packages preserve each complete repository and its license. The
 selected bundle copies only chosen skill directories and companions, including
 local scripts and references, and includes collection licenses and `manifest.json`.
-It validates local Markdown links at build time (excluding fenced examples), plus
-important prose-only resource paths. Links outside a skill directory require an
-explicit packaging solution before a new entry can be enabled; do not assume
-flattening a new skill will work.
+The bundle validates local Markdown links at build time (excluding fenced
+examples), plus important prose-only resource paths. A link may leave its skill
+only to reach a declared, installed companion from the same collection. For
+example, `ketchup` can link to `../bro/SKILL.md` because it requires `bro`.
 
 The module owns its contributions for enabled agents:
 

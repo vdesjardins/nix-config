@@ -16,7 +16,7 @@
     roles.ai.tools.skills.collections.selections.pstack = ["why" "benchmark-checklist" "how"];
   };
   pstackCompanions = extend {
-    modules.ai.skills.collections.selections = lib.mkForce {pstack = ["teach"];};
+    modules.ai.skills.collections.selections = lib.mkForce {pstack = ["teach" "ketchup-video"];};
   };
   measurement = extend {
     modules.ai.skills.collections.selections = lib.mkForce {pstack = ["principle-explain-the-number"];};
@@ -32,6 +32,8 @@ in {
     present cfg "diagnosing-bugs"
     && present cfg "grilling"
     && present cfg "writing-for-agents"
+    && present cfg "ketchup-video"
+    && present cfg "ketchup"
     && present cfg "teach"
     && present cfg "technical-writing"
     && present cfg "blast-radius"
@@ -42,6 +44,8 @@ in {
     && present cfg "in-your-own-words";
   pstackCompanionExpansion =
     present pstackCompanions "teach"
+    && present pstackCompanions "bro"
+    && present pstackCompanions "ketchup"
     && present pstackCompanions "how"
     && present pstackCompanions "why"
     && present pstackCompanions "unslop"

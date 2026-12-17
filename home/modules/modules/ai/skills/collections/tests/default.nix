@@ -23,6 +23,23 @@ in {
   checks = {
     # Building the bundle runs its local-link/resource validator.
     resources = bundle;
+    companion-links = pkgs.runCommand "collection-companion-links" {nativeBuildInputs = [pkgs.python3];} ''
+      mkdir discovery
+      ln -s ${bundle}/skills/{bro,ketchup} discovery/
+      grep -F '../bro/SKILL.md' discovery/ketchup/SKILL.md
+      grep -Fx 'name: bro' discovery/ketchup/../bro/SKILL.md
+      cp -r ${bundle} installed
+      chmod -R u+w installed/skills/ketchup
+      ln -s ../../manifest.json installed/skills/ketchup/escape
+      printf '[companion](../bro/SKILL.md)\n' > installed/skills/ketchup/probe.md
+      python ${./validate-bundle.py} installed
+      for target in ../why/SKILL.md ../diagnosing-bugs/SKILL.md ../../manifest.json escape; do
+        printf '[unexpected](%s)\n' "$target" > installed/skills/ketchup/probe.md
+        if python ${./validate-bundle.py} installed >log 2>&1; then exit 1; fi
+        grep -F "disallowed $target" log
+      done
+      touch $out
+    '';
     pi-discovery =
       pkgs.runCommand "skill-collections-pi-discovery" {
         nativeBuildInputs = [pkgs.nodejs];

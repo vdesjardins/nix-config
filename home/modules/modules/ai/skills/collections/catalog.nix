@@ -22,6 +22,14 @@
     how.path = "skills/how";
     unslop.path = "skills/unslop";
     bro.path = "skills/bro";
+    ketchup = {
+      path = "skills/ketchup";
+      requires = ["bro"];
+    };
+    ketchup-video = {
+      path = "skills/ketchup-video";
+      requires = ["ketchup" "bro"];
+    };
     why.path = "skills/why";
     benchmark-checklist.path = "skills/benchmark-checklist";
     teach = {
