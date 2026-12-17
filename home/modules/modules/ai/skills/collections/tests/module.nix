@@ -21,6 +21,9 @@
   measurement = extend {
     modules.ai.skills.collections.selections = lib.mkForce {pstack = ["principle-explain-the-number"];};
   };
+  verification = extend {
+    modules.ai.skills.collections.selections = lib.mkForce {pstack = ["create-verification-skill" "create-formal-verification-skill"];};
+  };
   noAgents = extend {
     modules.ai.agents = lib.genAttrs ["pi" "claude-code" "codex" "antigravity" "opencode"] (_: {enable = lib.mkForce false;});
   };
@@ -51,6 +54,18 @@ in {
     && present pstackCompanions "unslop"
     && !(present pstackCompanions "tdd");
   principleCompanion = present measurement "benchmark-checklist" && !(present measurement "principle-attack-the-premise");
+  verificationSkills = lib.all (present verification) [
+    "create-verification-skill"
+    "maintain-verification-skill"
+    "create-formal-verification-skill"
+    "maintain-formal-verification-skill"
+    "statechart"
+  ];
+  verificationDefaults =
+    lib.all (present cfg) ["create-verification-skill" "maintain-verification-skill" "maintain-formal-verification-skill"]
+    && !(present cfg "create-formal-verification-skill")
+    && !(present cfg "statechart");
+  typescriptExcluded = !((import ../catalog.nix).pstack ? typescript-best-practices) && !(present cfg "typescript-best-practices");
   moduleDisabled = !(present disabled "diagnosing-bugs");
   piDisabled = !(present noPi "diagnosing-bugs");
   codexDisabled = !(builtins.hasAttr ".agents/skills/diagnosing-bugs" noCodex.home.file);

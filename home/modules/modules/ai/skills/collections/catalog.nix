@@ -44,6 +44,17 @@
       path = "skills/blast-radius";
       requires = ["how" "why" "unslop"];
     };
+    create-verification-skill = {
+      path = "skills/create-verification-skill";
+      requires = ["maintain-verification-skill"];
+    };
+    maintain-verification-skill.path = "skills/maintain-verification-skill";
+    create-formal-verification-skill = {
+      path = "skills/create-formal-verification-skill";
+      requires = ["maintain-formal-verification-skill" "statechart"];
+    };
+    maintain-formal-verification-skill.path = "skills/maintain-formal-verification-skill";
+    statechart.path = "skills/statechart";
     tdd.path = "skills/tdd";
     correct.path = "skills/correct";
     sharpen.path = "skills/sharpen";
