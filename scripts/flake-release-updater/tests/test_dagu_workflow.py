@@ -129,6 +129,7 @@ def test_dag_structure_ordering_and_gating() -> None:
 
     # Artifact cleanup on next run
     prepare_run = steps["prepare_repo"]["run"]
+    assert any(line.strip().startswith("rm -f ") and "/var/lib/dagu/ai-fix-notes.md" in line.split() for line in prepare_run.splitlines())
     for artifact in (
         "/var/lib/dagu/flake-release-update.json",
         "/var/lib/dagu/flake-release-update.json.tmp",
@@ -155,6 +156,7 @@ def test_dag_structure_ordering_and_gating() -> None:
 
     # Fail-before-push, safe PR query, and SIGPIPE-free first-line extraction
     commit_run = steps["commit_and_pr"]["run"]
+    assert "--ai-fix-notes-file /var/lib/dagu/ai-fix-notes.md" in commit_run.split("--pr-body-out")[0]
     assert commit_run.index("--pr-body-out") < commit_run.index("git push --force")
     assert "gh pr list --head chore/nix-update --state open" in commit_run
     assert 'FIRST="${MSG%%$\'\\n\'*}"' in commit_run
@@ -167,6 +169,8 @@ def test_dag_structure_ordering_and_gating() -> None:
 
     # AI repair guardrail
     pi_fix_prompt = _step_map(fix_dag)["pi_fix"]["with"]["prompt"]
+    for required in ("append", "Attempt ${ATTEMPT}/3", "/var/lib/dagu/ai-fix-notes.md", "Triggering failure", "Root cause", "Changes made"):
+        assert required in pi_fix_prompt
     assert "unsupported or ambiguous release refs" in pi_fix_prompt
 
 
@@ -323,6 +327,7 @@ def test_workflow_report_separates_release_and_lock_package_changes(tmp_path: Pa
     assert rc == 0
 
     pr_body = pr_body_out.read_text(encoding="utf-8")
+    assert "### AI Fix Summary" not in pr_body
     assert "### Release Input Changes" in pr_body
     assert "`pi`: `v1.7.0` -> `v1.8.0`" in pr_body
     assert "`nixpkgs` (`branch_or_non_semver`)" in pr_body
@@ -341,6 +346,31 @@ def test_workflow_report_separates_release_and_lock_package_changes(tmp_path: Pa
         {"input_name": "pi", "current_ref": "v1.7.0", "target_ref": "v1.8.0"}
     ]
     assert result["lock_and_package_files"] == ["flake.lock", "packages/foo/default.nix"]
+
+
+@pytest.mark.parametrize("notes", [None, "  \n", "#### Attempt 1/3\n- **Root cause**: LuaJIT mismatch", "<tag>\x00" + "x" * 15_000])
+def test_ai_fix_summary(tmp_path: Path, notes: str | None) -> None:
+    path = tmp_path / "notes.md"
+    if notes is not None:
+        path.write_text(notes)
+    changed = tmp_path / "files"
+    changed.write_text("flake.lock\npackages/pkg/patch.diff\ntests/example.py\n")
+    out = tmp_path / "body"
+    assert workflow_report.main([
+        "--update-flake-enabled", "false", "--summary", "Repaired", "--ai-assisted", "true",
+        "--ai-fix-notes-file", str(path), "--pr-body-out", str(out), "--changed-files-file", str(changed),
+    ]) == 0
+    summary, files = out.read_text().split("### AI Fix Summary")[1].split("### Lock & Package Changes")
+    if not notes or not notes.strip():
+        assert "no structured fix notes were recorded" in summary
+    elif notes.startswith("<"):
+        assert "&lt;tag>" in summary and "\x00" not in summary
+        assert "(notes truncated)" in summary and len(summary) < len(notes)
+    else:
+        assert summary.strip() == notes
+    packages, other = files.split("### Other Modified Files")
+    assert "`flake.lock`" in packages and "`packages/pkg/patch.diff`" in packages
+    assert "tests/example.py" not in packages and "`tests/example.py`" in other
 
 
 def test_workflow_report_when_update_flake_skipped(tmp_path: Path) -> None:
