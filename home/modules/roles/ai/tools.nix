@@ -420,6 +420,8 @@ in {
               "how"
               "unslop"
               "bro"
+              "ketchup"
+              "ketchup-video"
               "teach"
               "technical-writing"
               "blast-radius"

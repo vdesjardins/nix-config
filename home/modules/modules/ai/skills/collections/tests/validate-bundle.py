@@ -12,9 +12,16 @@ expected = {entry["name"] for entry in manifest}
 actual = {path.parent.name for path in (bundle / "skills").glob("*/SKILL.md")}
 assert actual == expected, (actual, expected)
 
+entries = {entry["name"]: entry for entry in manifest}
 checked = 0
 for name in sorted(expected):
     root = bundle / "skills" / name
+    entry = entries[name]
+    allowed = [root] + [
+        bundle / "skills" / dep
+        for dep in entry["requires"]
+        if dep in entries and entries[dep]["collection"] == entry["collection"]
+    ]
     skill = (root / "SKILL.md").read_text()
     assert re.search(rf"^name: {re.escape(name)}$", skill, re.MULTILINE), name
     assert re.search(r"^description: .+", skill, re.MULTILINE), name
@@ -24,7 +31,10 @@ for name in sorted(expected):
             parts = urlsplit(link)
             if parts.scheme or parts.netloc or not parts.path:
                 continue
-            target = document.parent / unquote(parts.path)
+            relative = Path(unquote(parts.path))
+            assert not relative.is_absolute(), f"{document}: absolute link {link}"
+            target = (document.parent / relative).resolve()
+            assert any(target.is_relative_to(base.absolute()) for base in allowed), f"{document}: disallowed {link}"
             assert target.exists(), f"{document}: missing {link}"
             checked += 1
 

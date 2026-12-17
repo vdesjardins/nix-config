@@ -32,6 +32,7 @@
     cp ${pkgs.writeText "skill-collections-manifest.json" (builtins.toJSON (map (item: {
         inherit (item) collection name;
         inherit (item.spec) path;
+        requires = item.spec.requires or [];
       })
       selected))} $out/manifest.json
     python ${./tests/validate-bundle.py} $out
