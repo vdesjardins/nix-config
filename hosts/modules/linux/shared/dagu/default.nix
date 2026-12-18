@@ -113,10 +113,12 @@ in {
           dolt
           gh
           git
+          gawk
           gnugrep
           gnused
           nushell
           piPkg
+          python3
           restic
           tailscale
           config.nix.package

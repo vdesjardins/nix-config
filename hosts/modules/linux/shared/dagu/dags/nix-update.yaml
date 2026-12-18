@@ -23,7 +23,7 @@ steps:
   - name: prepare_repo
     run: |
       set -euo pipefail
-      rm -f /var/lib/dagu/ai-fix-notes.md /var/lib/dagu/validate-issues.txt /var/lib/dagu/failed-step.txt /var/lib/dagu/validate-step-*.log /var/lib/dagu/update-packages-issues.txt /var/lib/dagu/ai-assisted /var/lib/dagu/commit-msg.txt /var/lib/dagu/last-update-result.json /var/lib/dagu/last-update-result.json.tmp /var/lib/dagu/flake-release-update.json /var/lib/dagu/flake-release-update.json.tmp /var/lib/dagu/flake-release-update-summary.txt /var/lib/dagu/flake-release-update-stderr.log /var/lib/dagu/lock-failure-diagnostic.txt /var/lib/dagu/changed-files.txt /var/lib/dagu/pr-body.md
+      rm -f /var/lib/dagu/formatter-notes.txt /var/lib/dagu/ai-fix-notes.md /var/lib/dagu/validate-issues.txt /var/lib/dagu/failed-step.txt /var/lib/dagu/validate-step-*.log /var/lib/dagu/update-packages-issues.txt /var/lib/dagu/ai-assisted /var/lib/dagu/commit-msg.txt /var/lib/dagu/last-update-result.json /var/lib/dagu/last-update-result.json.tmp /var/lib/dagu/flake-release-update.json /var/lib/dagu/flake-release-update.json.tmp /var/lib/dagu/flake-release-update-summary.txt /var/lib/dagu/flake-release-update-stderr.log /var/lib/dagu/lock-failure-diagnostic.txt /var/lib/dagu/changed-files.txt /var/lib/dagu/pr-body.md
       if [ ! -d /var/lib/nix-auto-update/repo/.git ]; then
         mkdir -p /var/lib/nix-auto-update
         git clone https://github.com/vdesjardins/nix-config.git /var/lib/nix-auto-update/repo
@@ -143,48 +143,7 @@ steps:
       skipped: true
     working_dir: /var/lib/nix-auto-update/repo
     run: |
-      set -o pipefail
-      mkdir -p /var/lib/nix-auto-update/gcroots
-      LOG=/var/lib/dagu/validate.log
-      : > "$LOG"
-      : > /var/lib/dagu/validate-issues.txt
-      rm -f /var/lib/dagu/failed-step.txt /var/lib/dagu/validate-step-*.log
-
-      run_step() {
-        local step_id="$1"
-        shift
-        local step_log="/var/lib/dagu/validate-step-${step_id}.log"
-        : > "$step_log"
-        echo ">>> [$step_id] $*"
-        if ! "$@" 2>&1 | tee "$step_log" | tee -a "$LOG"; then
-          printf '%s\n' "$step_id" > /var/lib/dagu/failed-step.txt
-          if ! nix develop -c env PYTHONPATH=scripts/flake-release-updater \
-            python3 -P -s -m flake_release_updater.validate_diagnostics format-failure \
-            --step-id "$step_id" \
-            --command "$*" \
-            --step-log "$step_log" \
-            --combined-log "$LOG" \
-            --output /var/lib/dagu/validate-issues.txt; then
-            echo "FAILED STEP: $step_id ($*)" >> /var/lib/dagu/validate-issues.txt
-            tail -n 150 "$step_log" >> /var/lib/dagu/validate-issues.txt
-          fi
-          exit 1
-        fi
-      }
-
-      run_step prek nix develop -c prek run -a
-      run_step falcon-system nix build '.#nixosConfigurations.falcon.config.system.build.toplevel' --out-link /var/lib/nix-auto-update/gcroots/falcon-system
-      run_step v-system nix build '.#nixosConfigurations.v.config.system.build.toplevel' --out-link /var/lib/nix-auto-update/gcroots/v-system
-      run_step vince-falcon-home nix build '.#homeConfigurations."vince@falcon".activationPackage' --out-link /var/lib/nix-auto-update/gcroots/vince-falcon-home
-      run_step vince-v-home nix build '.#homeConfigurations."vince@v".activationPackage' --out-link /var/lib/nix-auto-update/gcroots/vince-v-home
-
-      if [ -s /var/lib/dagu/update-packages-issues.txt ]; then
-        cat /var/lib/dagu/update-packages-issues.txt >> /var/lib/dagu/validate-issues.txt
-      fi
-      WARNINGS=$(grep -iE 'evaluation warning:|has been renamed|has been replaced|deprecated|obsolete' "$LOG" | sort -u || true)
-      if [ -n "$WARNINGS" ]; then
-        printf 'DEPRECATION WARNINGS:\n%s\n' "$WARNINGS" >> /var/lib/dagu/validate-issues.txt
-      fi
+      bash scripts/flake-release-updater/validate.sh validate
 
   - name: pi_fix_1
     depends:
@@ -308,6 +267,7 @@ steps:
         --ai-assisted "$AI_ASSISTED" \
         --commit-msg-file /var/lib/dagu/commit-msg.txt \
         --changed-files-file /var/lib/dagu/changed-files.txt \
+        --formatter-notes /var/lib/dagu/formatter-notes.txt \
         --ai-fix-notes-file /var/lib/dagu/ai-fix-notes.md \
         --pr-body-out /var/lib/dagu/pr-body.md
 
@@ -412,76 +372,5 @@ steps:
       skipped: true
     working_dir: /var/lib/nix-auto-update/repo
     run: |
-      set -o pipefail
       touch /var/lib/dagu/ai-assisted
-      LOG=/var/lib/dagu/validate.log
-      : > "$LOG"
-      : > /var/lib/dagu/validate-issues.txt
-      rm -f /var/lib/dagu/validate-step-*.log
-
-      PREV_FAILED=""
-      if [ -s /var/lib/dagu/failed-step.txt ]; then
-        PREV_FAILED=$(cat /var/lib/dagu/failed-step.txt)
-      fi
-      rm -f /var/lib/dagu/failed-step.txt
-
-      run_step() {
-        local step_id="$1"
-        shift
-        local step_log="/var/lib/dagu/validate-step-${step_id}.log"
-        : > "$step_log"
-        echo ">>> [$step_id] $*"
-        if ! "$@" 2>&1 | tee "$step_log" | tee -a "$LOG"; then
-          printf '%s\n' "$step_id" > /var/lib/dagu/failed-step.txt
-          if ! nix develop -c env PYTHONPATH=scripts/flake-release-updater \
-            python3 -P -s -m flake_release_updater.validate_diagnostics format-failure \
-            --step-id "$step_id" \
-            --command "$*" \
-            --step-log "$step_log" \
-            --combined-log "$LOG" \
-            --output /var/lib/dagu/validate-issues.txt; then
-            echo "FAILED STEP: $step_id ($*)" >> /var/lib/dagu/validate-issues.txt
-            tail -n 150 "$step_log" >> /var/lib/dagu/validate-issues.txt
-          fi
-          exit 1
-        fi
-      }
-
-      run_target() {
-        case "$1" in
-          prek)
-            run_step prek nix develop -c prek run -a
-            ;;
-          falcon-system)
-            run_step falcon-system nix build '.#nixosConfigurations.falcon.config.system.build.toplevel' --out-link /var/lib/nix-auto-update/gcroots/falcon-system
-            ;;
-          v-system)
-            run_step v-system nix build '.#nixosConfigurations.v.config.system.build.toplevel' --out-link /var/lib/nix-auto-update/gcroots/v-system
-            ;;
-          vince-falcon-home)
-            run_step vince-falcon-home nix build '.#homeConfigurations."vince@falcon".activationPackage' --out-link /var/lib/nix-auto-update/gcroots/vince-falcon-home
-            ;;
-          vince-v-home)
-            run_step vince-v-home nix build '.#homeConfigurations."vince@v".activationPackage' --out-link /var/lib/nix-auto-update/gcroots/vince-v-home
-            ;;
-          *)
-            echo "Unknown validation target: $1" >&2
-            exit 1
-            ;;
-        esac
-      }
-
-      ALL_TARGETS=(prek falcon-system v-system vince-falcon-home vince-v-home)
-      ORDERED_TARGETS=(prek)
-      if [ -n "$PREV_FAILED" ] && [ "$PREV_FAILED" != "prek" ]; then
-        ORDERED_TARGETS+=("$PREV_FAILED")
-      fi
-      for t in "${ALL_TARGETS[@]}"; do
-        if [ "$t" != "prek" ] && [ "$t" != "$PREV_FAILED" ]; then
-          ORDERED_TARGETS+=("$t")
-        fi
-      done
-
-      for target in "${ORDERED_TARGETS[@]}"; do
-        run_target "$target"
-      done
+      bash scripts/flake-release-updater/validate.sh revalidate

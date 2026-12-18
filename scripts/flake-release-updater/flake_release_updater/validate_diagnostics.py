@@ -149,19 +149,9 @@ def order_targets_for_revalidation(
     failed_step: str | None,
     targets: tuple[str, ...] = DEFAULT_TARGETS,
 ) -> list[str]:
-    """Order validation targets so prek runs first, then the previously failed target, then the rest."""
-    ordered = list(targets)
-    if not failed_step or failed_step not in ordered or failed_step == "prek":
-        return ordered
-
-    result: list[str] = []
-    if "prek" in ordered:
-        result.append("prek")
-    result.append(failed_step)
-    for target in ordered:
-        if target not in result:
-            result.append(target)
-    return result
+    """Run prek first, then known failures, then the remaining targets."""
+    failed = (failed_step or "").splitlines()
+    return list(dict.fromkeys(t for t in ("prek", *failed, *targets) if t in targets))
 
 
 def main(argv: list[str] | None = None) -> int:

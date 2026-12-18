@@ -274,6 +274,7 @@ def render_pr_body(
     release_updates: dict[str, Any],
     lock_and_package_files: Sequence[str],
     ai_fix_summary: str | None = None,
+    formatter_notes: Sequence[str] = (),
 ) -> str:
     """Render a bounded, Markdown-safe unified PR body."""
     lines: list[str] = [
@@ -282,8 +283,12 @@ def render_pr_body(
         f"- **Status**: {_safe_text(summary)}",
         "- **Cache**: Built closures pinned on Harmonia (`https://cache.kube-stack.org`)",
         "",
-        "### Release Input Changes",
     ]
+    if formatter_notes:
+        lines.append("### Automatic formatting")
+        _append_bounded(lines, [f"- {_safe_inline_code(note)}" for note in formatter_notes])
+        lines.append("")
+    lines.append("### Release Input Changes")
 
     if not release_updates.get("ran"):
         lines.append("- Skipped (`UPDATE_FLAKE=false`).")
@@ -425,6 +430,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--ai-assisted", choices=("true", "false"), default="false")
     parser.add_argument("--ai-fix-notes-file", type=Path, default=None)
     parser.add_argument("--commit-msg-file", type=Path, default=None)
+    parser.add_argument("--formatter-notes", type=Path)
     parser.add_argument("--changed-files-file", type=Path, default=None)
     parser.add_argument("--flake-path", type=Path, default=None)
     parser.add_argument("--pr-body-out", type=Path, default=None)
@@ -501,6 +507,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             commit_msg=commit_msg,
             release_updates=release_updates,
             lock_and_package_files=lock_and_package_files,
+            formatter_notes=(
+                args.formatter_notes.read_text(encoding="utf-8").splitlines()
+                if args.formatter_notes and args.formatter_notes.is_file()
+                else ()
+            ),
         )
         args.pr_body_out.write_text(pr_body, encoding="utf-8")
 

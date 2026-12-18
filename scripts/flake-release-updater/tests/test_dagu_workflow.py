@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -717,18 +719,70 @@ def test_dag_validate_and_revalidate_diagnostics_and_fail_fast_ordering() -> Non
 
     validate_run = main_steps["validate"]["run"]
     revalidate_run = fix_steps["revalidate"]["run"]
-    for run_script in (validate_run, revalidate_run):
-        assert "flake_release_updater.validate_diagnostics format-failure" in run_script
-        assert "/var/lib/dagu/failed-step.txt" in run_script
-        assert "/var/lib/dagu/validate-step-${step_id}.log" in run_script
-
-    assert "PREV_FAILED" in revalidate_run
-    assert "ORDERED_TARGETS=(prek)" in revalidate_run
+    assert "validate.sh validate" in validate_run
+    assert "validate.sh revalidate" in revalidate_run
+    assert validate_diagnostics.order_targets_for_revalidation("v-system\nvince-v-home".replace("PLACEHOLDER", ""))[:3] == ["prek", "v-system", "vince-v-home"]
 
     pi_fix_prompt = fix_steps["pi_fix"]["with"]["prompt"]
     assert "/var/lib/dagu/validate.log" in pi_fix_prompt
     assert "nix log" in pi_fix_prompt
     assert "ATTEMPT > 1" in pi_fix_prompt
+
+
+@pytest.mark.parametrize("retry_fails", [False, True])
+def test_validation_runner(tmp_path: Path, retry_fails: bool) -> None:
+    scripts = REPO_ROOT / "scripts"
+    (tmp_path / "scripts").symlink_to(scripts)
+    state = tmp_path / "state"
+    state.mkdir()
+    stub = tmp_path / "nix"
+    stub.write_text(f'#!{shutil.which("bash")}\n' + '''
+if [[ $1 == develop ]]; then
+  echo prek >> calls
+  if [[ ! -e formatted ]]; then
+    touch formatted; echo formatted >> sample
+    printf '%s\\n' '- hook id: shfmt' '- files were modified by this hook'
+    exit 1
+  fi
+  [[ $RETRY_FAILS == False ]]; exit
+fi
+target=${!#}; target=${target##*/}; echo "$target" >> calls
+[[ $target != v-system && $target != vince-v-home ]]
+''')
+    stub.chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "DAGU_VALIDATION_STATE": str(state),
+           "DAGU_VALIDATION_ROOTS": str(tmp_path / "roots"), "RETRY_FAILS": str(retry_fails)}
+    def run(*cmd: str, check: bool = True) -> subprocess.CompletedProcess:
+        return subprocess.run(cmd, cwd=tmp_path, env=env, check=check)
+
+    run("git", "init", "-q")
+    (tmp_path / "sample").write_text("original\n")
+    (tmp_path / "lock").touch()
+    run("git", "add", "sample", "lock")
+    run("git", "config", "user.name", "Test")
+    run("git", "config", "user.email", "t@example.org")
+    run("git", "commit", "-qm", "fixture")
+    (tmp_path / "lock").write_text("unrelated update")
+    script = str(scripts / "flake-release-updater/validate.sh")
+    assert run("bash", script, "validate", check=False).returncode == 1
+    assert (tmp_path / "calls").read_text().splitlines() == ["prek", *validate_diagnostics.DEFAULT_TARGETS]
+    expected = (["prek"] if retry_fails else []) + ["v-system", "vince-v-home"]
+    assert (state / "failed-step.txt").read_text().splitlines() == expected
+    report = (state / "validate-issues.txt").read_text()
+    assert all(f"FAILED STEP: {target}\n" in report for target in expected)
+    notes = state / "formatter-notes.txt"
+    if retry_fails:
+        assert not notes.exists()
+    else:
+        assert notes.read_text().splitlines() == ["Hooks: shfmt", "sample"]
+        body = workflow_report.render_pr_body(summary="Clean", commit_msg="", release_updates={"ran": False},
+            lock_and_package_files=[], formatter_notes=notes.read_text().splitlines())
+        assert "### Automatic formatting\n- `Hooks: shfmt`\n- `sample`" in body
+    (tmp_path / "calls").unlink()
+    env["RETRY_FAILS"] = "False"
+    assert run("bash", script, "revalidate", check=False).returncode == 1
+    assert (tmp_path / "calls").read_text().splitlines() == ["prek", "v-system"]
+    assert (state / "failed-step.txt").read_text().splitlines() == ["v-system", "vince-v-home"]
 
 
 def test_dag_explicitly_uses_bash_shell() -> None:
