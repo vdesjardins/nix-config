@@ -1,0 +1,92 @@
+[
+  {
+    "id": 4,
+    "title": "C — Mozilla Firefox",
+    "app_id": "firefox",
+    "pid": 877,
+    "workspace_id": 3,
+    "is_focused": false,
+    "is_floating": false,
+    "is_urgent": false,
+    "layout": {
+      "pos_in_scrolling_layout": [1, 1],
+      "tile_size": [616.0, 768.0],
+      "window_size": [616, 768],
+      "tile_pos_in_workspace_view": null,
+      "window_offset_in_tile": [0.0, 0.0]
+    },
+    "focus_timestamp": { "secs": 48, "nanos": 363419537 }
+  },
+  {
+    "id": 2,
+    "title": "A — Mozilla Firefox",
+    "app_id": "firefox",
+    "pid": 877,
+    "workspace_id": 1,
+    "is_focused": false,
+    "is_floating": false,
+    "is_urgent": false,
+    "layout": {
+      "pos_in_scrolling_layout": [1, 1],
+      "tile_size": [679.0, 768.0],
+      "window_size": [679, 768],
+      "tile_pos_in_workspace_view": null,
+      "window_offset_in_tile": [0.0, 0.0]
+    },
+    "focus_timestamp": { "secs": 42, "nanos": 54501554 }
+  },
+  {
+    "id": 6,
+    "title": "D — Mozilla Firefox",
+    "app_id": "firefox",
+    "pid": 877,
+    "workspace_id": 2,
+    "is_focused": false,
+    "is_floating": false,
+    "is_urgent": false,
+    "layout": {
+      "pos_in_scrolling_layout": [1, 1],
+      "tile_size": [906.9090909090908, 753.0909090909091],
+      "window_size": [907, 753],
+      "tile_pos_in_workspace_view": null,
+      "window_offset_in_tile": [0.0, 0.0]
+    },
+    "focus_timestamp": { "secs": 52, "nanos": 563082979 }
+  },
+  {
+    "id": 3,
+    "title": "B — Mozilla Firefox",
+    "app_id": "firefox",
+    "pid": 877,
+    "workspace_id": 1,
+    "is_focused": true,
+    "is_floating": false,
+    "is_urgent": false,
+    "layout": {
+      "pos_in_scrolling_layout": [2, 1],
+      "tile_size": [500.0, 768.0],
+      "window_size": [500, 768],
+      "tile_pos_in_workspace_view": null,
+      "window_offset_in_tile": [0.0, 0.0]
+    },
+    "focus_timestamp": { "secs": 54, "nanos": 530218333 }
+  },
+  {
+    "id": 5,
+    "title": "tester@placement-niri: ~",
+    "app_id": "foot",
+    "pid": 1394,
+    "workspace_id": 3,
+    "is_focused": false,
+    "is_floating": false,
+    "is_urgent": false,
+    "layout": {
+      "pos_in_scrolling_layout": [2, 1],
+      "tile_size": [612.0, 767.0],
+      "window_size": [612, 767],
+      "tile_pos_in_workspace_view": null,
+      "window_offset_in_tile": [0.0, 0.0]
+    },
+    "focus_timestamp": { "secs": 50, "nanos": 392680568 }
+  }
+]
