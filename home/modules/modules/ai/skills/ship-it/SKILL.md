@@ -40,8 +40,12 @@ Before starting Phase 2, record:
 - **Target base branch** (`<remote>/<base>`)
 - **Verified pushed `HEAD` SHA**
 
-**Stop immediately if Phase 1 does not complete cleanly** (dirty worktree
-conflict, rebase conflict, unexpected remote divergence, failing post-rebase
+A paused rebase stays in Phase 1: follow `land-it` conflict recovery and resume
+shipping when the resolution preserves both sides' intent.
+
+**Stop if Phase 1 cannot complete safely** (unrelated dirty worktree changes,
+unresolved intent after conflict recovery, unexpected remote divergence,
+failing post-rebase
 validation, rejected push lease, or PR creation failure). Report the exact
 blocker and do **not** run `wrap-up`.
 
