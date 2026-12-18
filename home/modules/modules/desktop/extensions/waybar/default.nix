@@ -133,8 +133,9 @@ in {
             ++ ["tray" "gamemode"];
           modules-right =
             lib.optional cfg.music.enable "mpris"
-            ++ ["wireplumber" "wireplumber#source" "backlight" "network"]
+            ++ ["wireplumber" "wireplumber#source" "backlight"]
             ++ lib.optional cfg.aiUsage.enable "custom/ai-usage"
+            ++ ["network"]
             ++ lib.optional cfg.printer.enable "custom/printer"
             ++ ["battery" "custom/date" "clock" "custom/utc"];
 
