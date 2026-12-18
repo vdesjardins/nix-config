@@ -16,6 +16,7 @@ in {
     pkgs.runCommand "flake-release-updater-offline-suite" {
       nativeBuildInputs = [
         pythonEnv
+        pkgs.git
         pkgs.nix
         pkgs.nushell
       ];
