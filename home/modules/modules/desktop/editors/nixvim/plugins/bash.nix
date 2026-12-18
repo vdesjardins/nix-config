@@ -1,4 +1,10 @@
-{pkgs, ...}: {
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
+lib.mkIf config.modules.desktop.editors.nixvim.enable {
   programs.nixvim.plugins = {
     lsp.servers.bashls = {
       enable = true;
