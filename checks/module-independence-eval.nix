@@ -1,6 +1,3 @@
-# Non-production PoC: Differential Nix evaluation harness for Home Manager module independence.
-# Uses home-manager's homeManagerConfiguration + extendModules (nixpkgs lib.evalModules)
-# to compare normalized observable outputs across baseline, enabled, and disabled states.
 {
   flake,
   system ? "x86_64-linux",
@@ -12,20 +9,18 @@
   baseHomeModule = {
     home = {
       username = "independence-poc";
-      homeDirectory = "/home/independence-poc";
+      homeDirectory =
+        if pkgs.stdenv.hostPlatform.isDarwin
+        then "/Users/independence-poc"
+        else "/home/independence-poc";
       stateVersion = "24.11";
     };
   };
 
-  # Project a Home Manager config onto a normalized, JSON-serializable observable surface.
-  # Avoids naive whole-config comparison (functions, unforced thunks, derivation store paths).
   projectObservables = cfg: extraProjection: let
     pkgNames = builtins.sort builtins.lessThan (
       map (p: lib.getName p) (cfg.home.packages or [])
     );
-    # Filter to enabled entries in programs/services that expose an `enable` bool.
-    # Guard each attribute with tryEval because Home Manager includes removed/renamed
-    # options whose top-level thunks throw when forced.
     enabledNames = attrs:
       builtins.sort builtins.lessThan (
         builtins.attrNames (
@@ -39,8 +34,6 @@
         )
       );
     sortedAttrNames = attrs: builtins.sort builtins.lessThan (builtins.attrNames attrs);
-    # Force file text/source thunks for xdg.configFile entries so implicit file reads
-    # fail during evaluation rather than remaining lazy.
     xdgConfigFiles = builtins.sort builtins.lessThan (
       map (
         name: let
@@ -61,7 +54,6 @@
   in
     base // (extraProjection cfg);
 
-  # Compute per-field diffs between two observable projections.
   diffObservables = expected: actual: let
     keys = lib.unique ((builtins.attrNames expected) ++ (builtins.attrNames actual));
     diffs = builtins.filter (x: x != null) (map (
@@ -92,11 +84,13 @@
       modules = [baseHomeModule] ++ modules;
     };
 
-  # Evaluate a single reusable module under:
-  # 1. emptyBaseline (only explicitDeps, without target module)
-  # 2. baseline (target module imported, enable = false)
-  # 3. enabled (target module enable = true + extraEnableConfig)
-  # 4. disabled (enabled extended with enable = lib.mkForce false)
+  observe = extraProjection: home: let
+    surface = projectObservables home.config extraProjection;
+  in
+    builtins.tryEval (builtins.deepSeq surface surface);
+
+  emptySurface = deps: extraProjection: observe extraProjection (mkBaseConfig deps);
+
   checkModule = {
     name,
     module,
@@ -104,8 +98,8 @@
     explicitDeps ? [],
     extraEnableConfig ? {},
     extraProjection ? (_: {}),
+    emptyRes ? emptySurface explicitDeps extraProjection,
   }: let
-    emptyBaseline = mkBaseConfig explicitDeps;
     baseline = mkBaseConfig (explicitDeps ++ [module]);
     enablePatch = lib.recursiveUpdate (lib.setAttrByPath (optionPath ++ ["enable"]) true) extraEnableConfig;
     disablePatch = lib.setAttrByPath (optionPath ++ ["enable"]) (lib.mkForce false);
@@ -113,19 +107,12 @@
     enabled = baseline.extendModules {modules = [enablePatch];};
     disabled = enabled.extendModules {modules = [disablePatch];};
 
-    # Safely force an observable projection, catching evaluation errors (e.g. missing attrs).
-    evalSurface = home:
-      builtins.tryEval (
-        let
-          surface = projectObservables home.config extraProjection;
-        in
-          builtins.deepSeq surface surface
-      );
+    evalSurface = phase: home:
+      builtins.addErrorContext "${name}: evaluating ${phase} observable surface" (observe extraProjection home);
 
-    emptyRes = evalSurface emptyBaseline;
-    baseRes = evalSurface baseline;
-    enabledRes = evalSurface enabled;
-    disabledRes = evalSurface disabled;
+    baseRes = evalSurface "baseline" baseline;
+    enabledRes = evalSurface "enabled" enabled;
+    disabledRes = evalSurface "disabled" disabled;
 
     evalErrors =
       (lib.optional (!emptyRes.success) "emptyBaseline failed to evaluate")
@@ -165,5 +152,5 @@
     inherit violations;
   };
 in {
-  inherit checkModule projectObservables diffObservables;
+  inherit checkModule projectObservables diffObservables emptySurface;
 }
