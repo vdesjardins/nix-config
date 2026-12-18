@@ -42,13 +42,13 @@ in {
 
       file = {
         ".pi/agent/skills/beads/SKILL.md".source = skillMd;
-        ".gemini/antigravity-cli/skills/beads/SKILL.md" = mkIf config.modules.ai.agents.antigravity.enable {
+        ".gemini/antigravity-cli/skills/beads/SKILL.md" = mkIf (config.modules.ai.agents.antigravity.enable or false) {
           source = skillMd;
         };
-        ".agents/skills/beads/SKILL.md" = mkIf config.modules.ai.agents.codex.enable {
+        ".agents/skills/beads/SKILL.md" = mkIf (config.modules.ai.agents.codex.enable or false) {
           source = skillMd;
         };
-        ".claude/skills/beads/SKILL.md" = mkIf config.modules.ai.agents.claude-code.enable {
+        ".claude/skills/beads/SKILL.md" = mkIf (config.modules.ai.agents.claude-code.enable or false) {
           source = skillMd;
         };
       };

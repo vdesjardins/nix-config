@@ -39,22 +39,22 @@
   '';
 
   # Every integration belongs to this feature, not to another agent's files.
-  agents = config.modules.ai.agents;
+  agents = config.modules.ai.agents or {};
   targets = lib.filter (target: target.enable) [
     {
-      enable = agents.pi.enable;
+      enable = agents.pi.enable or false;
       path = ".pi/agent/skills";
     }
     {
-      enable = agents.claude-code.enable;
+      enable = agents.claude-code.enable or false;
       path = ".claude/skills";
     }
     {
-      enable = agents.codex.enable;
+      enable = agents.codex.enable or false;
       path = ".agents/skills";
     }
     {
-      enable = agents.antigravity.enable;
+      enable = agents.antigravity.enable or false;
       path = ".gemini/antigravity-cli/skills";
     }
   ];
@@ -91,6 +91,6 @@ in {
 
   config = lib.mkIf cfg.enable {
     home.file = lib.foldl' (files: target: files // skillFiles target.path) {} targets;
-    xdg.configFile = lib.mkIf agents.opencode.enable (skillFiles "opencode/skills");
+    xdg.configFile = lib.mkIf (agents.opencode.enable or false) (skillFiles "opencode/skills");
   };
 }

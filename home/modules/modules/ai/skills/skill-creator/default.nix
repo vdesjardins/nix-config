@@ -20,13 +20,13 @@ in {
   config = mkIf cfg.enable {
     home.file = {
       ".pi/agent/skills/skill-creator".source = "${cfg.package}/skills/skill-creator";
-      ".gemini/antigravity-cli/skills/skill-creator" = lib.mkIf config.modules.ai.agents.antigravity.enable {
+      ".gemini/antigravity-cli/skills/skill-creator" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
         source = "${cfg.package}/skills/skill-creator";
       };
-      ".agents/skills/skill-creator" = lib.mkIf config.modules.ai.agents.codex.enable {
+      ".agents/skills/skill-creator" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
         source = "${cfg.package}/skills/skill-creator";
       };
-      ".claude/skills/skill-creator" = lib.mkIf config.modules.ai.agents.claude-code.enable {
+      ".claude/skills/skill-creator" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
         source = "${cfg.package}/skills/skill-creator";
       };
     };

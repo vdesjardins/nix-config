@@ -20,13 +20,13 @@ in {
   config = mkIf cfg.enable {
     home.file = {
       ".pi/agent/skills/writing-skills".source = "${cfg.package}/skills/writing-skills";
-      ".gemini/antigravity-cli/skills/writing-skills" = lib.mkIf config.modules.ai.agents.antigravity.enable {
+      ".gemini/antigravity-cli/skills/writing-skills" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
         source = "${cfg.package}/skills/writing-skills";
       };
-      ".agents/skills/writing-skills" = lib.mkIf config.modules.ai.agents.codex.enable {
+      ".agents/skills/writing-skills" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
         source = "${cfg.package}/skills/writing-skills";
       };
-      ".claude/skills/writing-skills" = lib.mkIf config.modules.ai.agents.claude-code.enable {
+      ".claude/skills/writing-skills" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
         source = "${cfg.package}/skills/writing-skills";
       };
     };

@@ -24,13 +24,13 @@ in {
       # Place skill.md for each agent that reads from a skills directory
       file = {
         ".pi/agent/skills/graphify/SKILL.md".source = skillMd;
-        ".gemini/antigravity-cli/skills/graphify/SKILL.md" = lib.mkIf config.modules.ai.agents.antigravity.enable {
+        ".gemini/antigravity-cli/skills/graphify/SKILL.md" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
           source = skillMd;
         };
-        ".agents/skills/graphify/SKILL.md" = lib.mkIf config.modules.ai.agents.codex.enable {
+        ".agents/skills/graphify/SKILL.md" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
           source = skillMd;
         };
-        ".claude/skills/graphify/SKILL.md" = lib.mkIf config.modules.ai.agents.claude-code.enable {
+        ".claude/skills/graphify/SKILL.md" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
           source = skillMd;
         };
       };

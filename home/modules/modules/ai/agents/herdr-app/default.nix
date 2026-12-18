@@ -6,7 +6,7 @@
   ...
 }: let
   cfg = config.modules.ai.agents.herdr-app;
-  agents = config.modules.ai.agents;
+  agents = config.modules.ai.agents or {};
   jsonFormat = pkgs.formats.json {};
   settingsFile = jsonFormat.generate "herdr-app-settings.json" cfg.settings;
   keysFile = jsonFormat.generate "herdr-app-keys.json" cfg.keybindings;
@@ -55,19 +55,19 @@
 
   agentSkillDirs = lib.filter (target: target.enable) [
     {
-      enable = agents.pi.enable;
+      enable = agents.pi.enable or false;
       prefix = ".pi/agent/skills";
     }
     {
-      enable = agents.claude-code.enable;
+      enable = agents.claude-code.enable or false;
       prefix = ".claude/skills";
     }
     {
-      enable = agents.codex.enable;
+      enable = agents.codex.enable or false;
       prefix = ".agents/skills";
     }
     {
-      enable = agents.antigravity.enable;
+      enable = agents.antigravity.enable or false;
       prefix = ".gemini/antigravity-cli/skills";
     }
   ];
@@ -191,7 +191,7 @@ in {
         "herdr-app/mods/hoverfocus/main.js".source = ./mods/hoverfocus/main.js;
         "herdr-app/layouts/main-hover.json".source = ./layouts/main-hover.json;
       }
-      // lib.optionalAttrs (cfg.installSkill && agents.opencode.enable) (
+      // lib.optionalAttrs (cfg.installSkill && (agents.opencode.enable or false)) (
         lib.mapAttrs' (name: source: lib.nameValuePair "opencode/skills/${name}" {inherit source;}) skills
       );
   };

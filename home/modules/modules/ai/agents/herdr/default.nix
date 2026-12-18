@@ -82,7 +82,7 @@
   tomlFormat = pkgs.formats.toml {};
 
   cfg = config.modules.ai.agents.herdr;
-  agents = config.modules.ai.agents;
+  agents = config.modules.ai.agents or {};
 
   herdrSkill = pkgs.runCommand "herdr-skill" {} ''
     mkdir -p "$out"
@@ -92,19 +92,19 @@
 
   skillTargets = lib.filter (target: target.enable) [
     {
-      enable = agents.pi.enable;
+      enable = agents.pi.enable or false;
       path = ".pi/agent/skills/herdr";
     }
     {
-      enable = agents.claude-code.enable;
+      enable = agents.claude-code.enable or false;
       path = ".claude/skills/herdr";
     }
     {
-      enable = agents.codex.enable;
+      enable = agents.codex.enable or false;
       path = ".agents/skills/herdr";
     }
     {
-      enable = agents.antigravity.enable;
+      enable = agents.antigravity.enable or false;
       path = ".gemini/antigravity-cli/skills/herdr";
     }
   ];
@@ -146,7 +146,7 @@ in {
       {
         "herdr/config.toml".source = tomlFormat.generate "herdr-config.toml" cfg.settings;
       }
-      // lib.optionalAttrs (cfg.installSkill && agents.opencode.enable) {
+      // lib.optionalAttrs (cfg.installSkill && (agents.opencode.enable or false)) {
         "opencode/skills/herdr".source = herdrSkill;
       };
   };

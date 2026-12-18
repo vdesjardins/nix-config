@@ -17,13 +17,13 @@ in {
   config = mkIf cfg.enable {
     home.file = {
       ".pi/agent/skills/timewarrior-efficient-entry".source = "${cfg.package}/skills/timewarrior-efficient-entry";
-      ".gemini/antigravity-cli/skills/timewarrior-efficient-entry" = lib.mkIf config.modules.ai.agents.antigravity.enable {
+      ".gemini/antigravity-cli/skills/timewarrior-efficient-entry" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
         source = "${cfg.package}/skills/timewarrior-efficient-entry";
       };
-      ".agents/skills/timewarrior-efficient-entry" = lib.mkIf config.modules.ai.agents.codex.enable {
+      ".agents/skills/timewarrior-efficient-entry" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
         source = "${cfg.package}/skills/timewarrior-efficient-entry";
       };
-      ".claude/skills/timewarrior-efficient-entry" = lib.mkIf config.modules.ai.agents.claude-code.enable {
+      ".claude/skills/timewarrior-efficient-entry" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
         source = "${cfg.package}/skills/timewarrior-efficient-entry";
       };
     };

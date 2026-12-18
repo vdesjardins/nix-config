@@ -45,13 +45,13 @@ in {
 
     home.file = {
       ".pi/agent/skills/flux".source = "${cfg.package}/skills/flux";
-      ".gemini/antigravity-cli/skills/flux" = lib.mkIf config.modules.ai.agents.antigravity.enable {
+      ".gemini/antigravity-cli/skills/flux" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
         source = "${cfg.package}/skills/flux";
       };
-      ".agents/skills/flux" = lib.mkIf config.modules.ai.agents.codex.enable {
+      ".agents/skills/flux" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
         source = "${cfg.package}/skills/flux";
       };
-      ".claude/skills/flux" = lib.mkIf config.modules.ai.agents.claude-code.enable {
+      ".claude/skills/flux" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
         source = "${cfg.package}/skills/flux";
       };
     };
