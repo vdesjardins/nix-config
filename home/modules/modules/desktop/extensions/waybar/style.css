@@ -103,8 +103,11 @@ window#waybar {
 }
 
 #network {
-  color: #f7768e;
   border-radius: 8px 0px 0px 8px;
+}
+
+#network.disconnected {
+  color: #f7768e;
 }
 
 #mpris {
