@@ -16,8 +16,9 @@ in {
   config = mkIf cfg.enable {
     home.packages = with pkgs; [vault];
 
-    xdg.configFile."zsh/functions/vault-copy".source =
-      mkIf config.programs.zsh.enable ./zsh/functions/vault-copy;
+    xdg.configFile = mkIf config.programs.zsh.enable {
+      "zsh/functions/vault-copy".source = ./zsh/functions/vault-copy;
+    };
 
     programs.zsh.initContent = ''
       source ${pkgs.vault}/share/bash-completion/completions/vault.bash

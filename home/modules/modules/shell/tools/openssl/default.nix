@@ -16,9 +16,9 @@ in {
   config = mkIf cfg.enable {
     home.packages = with pkgs; [openssl];
 
-    xdg.configFile."zsh/functions/tls-server-dump".source =
-      mkIf config.programs.zsh.enable ./zsh/functions/tls-server-dump;
-    xdg.configFile."zsh/functions/tls-decode-bundle".source =
-      mkIf config.programs.zsh.enable ./zsh/functions/tls-decode-bundle;
+    xdg.configFile = mkIf config.programs.zsh.enable {
+      "zsh/functions/tls-server-dump".source = ./zsh/functions/tls-server-dump;
+      "zsh/functions/tls-decode-bundle".source = ./zsh/functions/tls-decode-bundle;
+    };
   };
 }
