@@ -87,5 +87,35 @@ run by that Linux CI job. Existing package `passthru.tests` discovery is unchang
   nested fixtures, registration of script checks, and rejection of failed or
   non-boolean assertions.
 
+### Isolated Home Manager sweep
+
+`checks/module-independence-sweep.nix` uses the same discovery helper as
+`homeModules.default`, rooted at reusable modules rather than roles. Each
+`isolated-*` check runs the shared harness against one module: evaluation of
+its observable surface must succeed, importing it disabled must match the
+empty baseline, and forcing it off after enablement must restore the baseline.
+Run one without evaluating its siblings:
+
+```sh
+nix develop -c nix build --no-link .#checks.x86_64-linux.isolated-shell-tools-ls
+```
+
+The sweep file lists platform restrictions, the option-only `home` module,
+its explicit consumers, and the historical `awscli2` option spelling. New
+modules participate by default. An undeclared sibling dependency is a finding,
+not grounds to import all modules or silently skip an evaluation failure.
+The `isolated-modules` pre-commit hook evaluates the affected modules on the
+host platform. Changes to the harness, discovery or hook runner select the
+whole sweep; the existing GitHub Actions `prek run -a` runs it on Linux.
+A small selection is evaluated in one Nix process. Larger selections use one
+name-only manifest, then evaluate groups of eight with two workers. Identical
+ordered dependency lists share their projected empty baseline inside each
+process. Per-module baseline, enabled and forced-disabled evaluations remain
+separate. Set `ISOLATION_WORKERS=1` for memory-constrained machines; use
+`ISOLATION_BATCH_SIZE` to tune the number of modules per evaluator. Per-module
+`nix eval` checks remain available for reproducing individual failures.
+Each module gets a separate evaluator so a hard error does not hide later
+failures. These checks do not build the user configuration.
+
 Live readiness/mDNS probes and reboot testing remain manual. Successful checks
 prove the tested contracts, not complete runtime integration or model behavior.

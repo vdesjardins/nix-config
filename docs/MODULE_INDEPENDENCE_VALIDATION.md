@@ -244,7 +244,7 @@ Observed results:
 - `home/modules/modules/shell/zoxide/default.nix`: `ok: false` — lines 18–19
   `CROSS_MODULE_CONFIG_READ`
 
-### Layer 2: Differential Evaluation Harness (`default.nix` / `eval-harness.nix`)
+### Layer 2: Differential Evaluation Harness (`checks/module-independence-eval.nix`)
 
 ```sh
 nix develop -c nix eval --impure --json \
@@ -289,8 +289,8 @@ Observed results:
    `checks/` as a `prek` hook for `home/modules/modules/`, with a small,
    documented grandfather list for existing violations (`zoxide`, `niri`,
    `hyprland`, `nixvim`, `skillspector`).
-2. **Phase 2 — Shared Differential Eval Helper**: Promote `eval-harness.nix`
-   into `lib/` or `checks/` so any `<module>/tests/default.nix` can assert
+2. **Phase 2 — Shared Differential Eval Helper**: Use `checks/module-independence-eval.nix`
+   so any `<module>/tests/default.nix` can assert
    isolated enablement, no-op-when-disabled, and clean disablement in ~5 lines.
 3. **Phase 3 — Remediate Existing Coupling**: Refactor `zoxide`, `niri`,
    `hyprland`, and `nixvim` to use standard HM options or explicit registration

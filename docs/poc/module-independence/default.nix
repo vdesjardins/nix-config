@@ -3,7 +3,7 @@
 #   nix develop -c nix eval --impure --json --file docs/poc/module-independence/default.nix \
 #     --arg flake 'builtins.getFlake (toString ./.)'
 {flake}: let
-  harness = import ./eval-harness.nix {
+  harness = import ../../../checks/module-independence-eval.nix {
     inherit flake;
     system = "x86_64-linux";
   };

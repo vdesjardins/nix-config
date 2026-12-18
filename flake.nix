@@ -170,6 +170,12 @@
       };
 
     pkgs = genAttrs allSystems (mkPkgs nixpkgs);
+    isolation = forAllSupportedSystems (system:
+      import ./checks/module-independence-sweep.nix {
+        flake = self;
+        pkgs = pkgs.${system};
+        inherit system;
+      });
 
     lib = inputs.nixpkgs.lib.extend (final: prev: {
       my = import ./lib {
@@ -180,7 +186,12 @@
       };
     });
   in {
-    lib = lib.my;
+    lib =
+      lib.my
+      // {
+        isolationResults = system: isolation.${system}.results;
+        isolationGroups = system: isolation.${system}.batches;
+      };
 
     darwinConfigurations = import ./hosts/systems/darwin.nix {inherit lib;};
 
@@ -270,6 +281,13 @@
               module-independence = import ./checks/module-independence.nix {
                 pkgs = pkgs.${system};
               };
+              isolated-modules = {
+                enable = true;
+                name = "isolated Home Manager modules";
+                files = "^(home/modules/modules/|checks/(isolated-modules\\.py|module-independence-(eval|sweep)\\.nix)$)";
+                require_serial = true;
+                entry = "${pkgs.${system}.python3}/bin/python3 ${./checks/isolated-modules.py} ${system}";
+              };
               prettier.enable = true;
               statix.enable = true;
               stylua.enable = true;
@@ -328,6 +346,7 @@
           pkgs = pkgs.${system};
           inherit system;
         }
+        // isolation.${system}.checks
         // testsAttrs
     );
   };

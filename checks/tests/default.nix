@@ -60,6 +60,12 @@ in {
         cfg.xdg.mimeApps.defaultApplications."text/csv" == ["nvim.desktop"] && !(cfg.xdg.desktopEntries ? nvim-csv);
     }
     // {
+      isolationBatchesCoverEveryCheckExactlyOnce = let
+        keys = lib.concatLists (flake.lib.isolationGroups system);
+      in
+        builtins.sort builtins.lessThan keys
+        == builtins.attrNames (flake.lib.isolationResults system)
+        && lib.all (key: builtins.hasAttr key flake.checks.${system}) keys;
       discoversOnlyEntrypoints = map (suite: suite.relative) (runner.discover ./fixtures) == ["basic" "skipped"];
       registersAssertions = builtins.hasAttr "module-basic-assertions" valid;
       registersScriptChecks = builtins.hasAttr "module-basic-check-script" valid;
