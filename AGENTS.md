@@ -13,6 +13,9 @@ File inspection and version-control commands do not require the development shel
 - Lint and format: `prek run -a`
 - Update packages when requested: `./infra.nu nix-update`
 
+Register static checks as pre-commit hooks. The existing CI workflow runs
+`prek run -a`; reuse it rather than adding a separate action.
+
 After code changes, run `prek run -a`, inspect any auto-fixes, and rerun until it
 passes. Report checks you cannot complete. Follow `.editorconfig` and the
 pre-commit configuration; these are authoritative for formatting and linting.
@@ -42,6 +45,9 @@ Home Manager activation does not scan skills.
   documentation or source for the pinned version.
 
 ## Repository Conventions
+
+- Reserve code comments for constraints or decisions a reader cannot infer
+  from the implementation.
 
 - Home Manager reusable modules live in `home/modules/modules/`; roles group
   modules under `home/modules/roles/`.
