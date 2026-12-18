@@ -21,15 +21,15 @@ in {
 
   config = mkIf cfg.enable {
     home.file = {
-      ".gemini/antigravity-cli/skills/dispatch" = lib.mkIf config.modules.ai.agents.antigravity.enable {
+      ".gemini/antigravity-cli/skills/dispatch" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
         source = skillSource;
         recursive = true;
       };
-      ".agents/skills/dispatch" = lib.mkIf config.modules.ai.agents.codex.enable {
+      ".agents/skills/dispatch" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
         source = skillSource;
         recursive = true;
       };
-      ".claude/skills/dispatch" = lib.mkIf config.modules.ai.agents.claude-code.enable {
+      ".claude/skills/dispatch" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
         source = skillSource;
         recursive = true;
       };

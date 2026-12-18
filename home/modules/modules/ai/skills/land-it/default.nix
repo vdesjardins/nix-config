@@ -17,13 +17,13 @@ in {
   config = mkIf cfg.enable {
     home.file = {
       ".pi/agent/skills/land-it".source = "${cfg.package}/skills/land-it";
-      ".gemini/antigravity-cli/skills/land-it" = lib.mkIf config.modules.ai.agents.antigravity.enable {
+      ".gemini/antigravity-cli/skills/land-it" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
         source = "${cfg.package}/skills/land-it";
       };
-      ".agents/skills/land-it" = lib.mkIf config.modules.ai.agents.codex.enable {
+      ".agents/skills/land-it" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
         source = "${cfg.package}/skills/land-it";
       };
-      ".claude/skills/land-it" = lib.mkIf config.modules.ai.agents.claude-code.enable {
+      ".claude/skills/land-it" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
         source = "${cfg.package}/skills/land-it";
       };
     };

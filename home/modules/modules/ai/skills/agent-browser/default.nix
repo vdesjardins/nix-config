@@ -38,13 +38,13 @@ in {
 
     home.file = {
       ".pi/agent/skills/agent-browser".source = "${cfg.package}/skills/agent-browser";
-      ".gemini/antigravity-cli/skills/agent-browser" = lib.mkIf config.modules.ai.agents.antigravity.enable {
+      ".gemini/antigravity-cli/skills/agent-browser" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
         source = "${cfg.package}/skills/agent-browser";
       };
-      ".agents/skills/agent-browser" = lib.mkIf config.modules.ai.agents.codex.enable {
+      ".agents/skills/agent-browser" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
         source = "${cfg.package}/skills/agent-browser";
       };
-      ".claude/skills/agent-browser" = lib.mkIf config.modules.ai.agents.claude-code.enable {
+      ".claude/skills/agent-browser" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
         source = "${cfg.package}/skills/agent-browser";
       };
     };

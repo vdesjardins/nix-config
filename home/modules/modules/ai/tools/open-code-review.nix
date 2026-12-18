@@ -43,18 +43,18 @@ in {
     home.file =
       lib.optionalAttrs cfg.skills.enable (
         mkSkillFiles ".pi/agent/skills"
-        // lib.optionalAttrs config.modules.ai.agents.claude-code.enable (mkSkillFiles ".claude/skills")
-        // lib.optionalAttrs config.modules.ai.agents.antigravity.enable (mkSkillFiles ".gemini/antigravity-cli/skills")
-        // lib.optionalAttrs config.modules.ai.agents.codex.enable (mkSkillFiles ".agents/skills")
+        // lib.optionalAttrs (config.modules.ai.agents.claude-code.enable or false) (mkSkillFiles ".claude/skills")
+        // lib.optionalAttrs (config.modules.ai.agents.antigravity.enable or false) (mkSkillFiles ".gemini/antigravity-cli/skills")
+        // lib.optionalAttrs (config.modules.ai.agents.codex.enable or false) (mkSkillFiles ".agents/skills")
       )
-      // lib.optionalAttrs config.modules.ai.agents.claude-code.enable {
+      // lib.optionalAttrs (config.modules.ai.agents.claude-code.enable or false) {
         ".claude/commands/ocr-review.md".source = "${cfg.package}/share/open-code-review/claude-commands/review.md";
         ".claude/commands/ocr-delegate-review.md".source = "${cfg.package}/share/open-code-review/claude-commands/delegate-review.md";
       };
 
     xdg.configFile =
       lib.optionalAttrs cfg.skills.enable (mkSkillFiles "opencode/skill")
-      // lib.optionalAttrs config.modules.ai.agents.opencode.enable {
+      // lib.optionalAttrs (config.modules.ai.agents.opencode.enable or false) {
         "opencode/plugins/open-code-review.ts".source = "${cfg.package}/share/open-code-review/opencode/open-code-review.ts";
       };
   };

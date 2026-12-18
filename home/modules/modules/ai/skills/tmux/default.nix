@@ -15,13 +15,13 @@ in {
   config = mkIf cfg.enable {
     home.file = {
       ".pi/agent/skills/tmux".source = "${cfg.package}/skills/tmux";
-      ".gemini/antigravity-cli/skills/tmux" = lib.mkIf config.modules.ai.agents.antigravity.enable {
+      ".gemini/antigravity-cli/skills/tmux" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
         source = "${cfg.package}/skills/tmux/skills/tmux";
       };
-      ".agents/skills/tmux" = lib.mkIf config.modules.ai.agents.codex.enable {
+      ".agents/skills/tmux" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
         source = "${cfg.package}/skills/tmux/skills/tmux";
       };
-      ".claude/skills/tmux" = lib.mkIf config.modules.ai.agents.claude-code.enable {
+      ".claude/skills/tmux" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
         source = "${cfg.package}/skills/tmux/skills/tmux";
       };
     };
