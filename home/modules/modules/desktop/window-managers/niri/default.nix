@@ -65,6 +65,7 @@
   lockScreen = "${config.home.profileDirectory}/bin/lock-screen";
 
   niri-quake-terminal = pkgs.writeShellScript "niri-quake-terminal" ''
+    set -euo pipefail
     niri_bin="${getExe pkgs.niri}"
     jq_bin="${getExe pkgs.jq}"
 
@@ -77,14 +78,23 @@
     win_id=$(printf '%s' "$win_json" | "$jq_bin" -r '.id')
     win_ws_id=$(printf '%s' "$win_json" | "$jq_bin" -r '.workspace_id')
 
-    focused_ws=$("$niri_bin" msg -j workspaces | "$jq_bin" -c 'first(.[] | select(.is_focused == true)) // empty')
+    workspaces=$("$niri_bin" msg -j workspaces)
+    focused_ws=$("$jq_bin" -ce 'first(.[] | select(.is_focused))' <<< "$workspaces")
+    focused_output=$("$jq_bin" -er '.output' <<< "$focused_ws")
+    win_output=$("$jq_bin" -er --argjson id "$win_ws_id" '.[] | select(.id == $id).output' <<< "$workspaces")
     focused_ws_id=$(printf '%s' "$focused_ws" | "$jq_bin" -r '.id')
     focused_ws_idx=$(printf '%s' "$focused_ws" | "$jq_bin" -r '.idx')
 
     if [[ "$win_ws_id" == "$focused_ws_id" ]]; then
       "$niri_bin" msg action move-window-to-workspace --window-id "$win_id" --focus false scratchpad
     else
-      "$niri_bin" msg action move-window-to-workspace --window-id "$win_id" --focus false "$focused_ws_idx"
+      # Workspace indices are local to the window's output. Moving to a
+      # different output directly lands on that output's active workspace.
+      if [[ "$win_output" != "$focused_output" ]]; then
+        "$niri_bin" msg action move-window-to-monitor --id "$win_id" "$focused_output"
+      else
+        "$niri_bin" msg action move-window-to-workspace --window-id "$win_id" --focus false "$focused_ws_idx"
+      fi
       "$niri_bin" msg action focus-window --id "$win_id"
     fi
   '';
