@@ -59,7 +59,9 @@ never overwritten. Never auto-stash, drop edits, or discard conflicts.
   (following `conventional-commits` if committing task work) before running
   `rebase`. Never auto-stash or discard edits.
 - **`up_to_date`:** Branch already contains `<remote>/<base>`; no rebase needed.
-- **`rebase_conflict`:** Stop and resolve conflicts before doing anything else.
+- **`rebase_conflict`:** Resolve and continue without waiting for another
+  prompt when both sides' intent is clear. Consult linked issues and acceptance
+  criteria; ask only if the resolution still requires a product decision.
   Follow conflict recovery in
   [references/rebase-workflow.md](references/rebase-workflow.md).
 - **`target_advanced`:** Remote target moved again during rebase; do not enter

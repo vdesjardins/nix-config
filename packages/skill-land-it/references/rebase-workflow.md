@@ -25,12 +25,17 @@ returns structured JSON with `ok` (`true`/`false`) and `status`:
 When `rebase` returns `status: "rebase_conflict"`, Git is left in the paused
 rebase state so no work is lost:
 
-1. Inspect conflicted files (`git status`).
+1. Inspect `git status`, the replayed commit, and the upstream changes. Read
+   linked issue tracker entries (for example, `bd show <id>`), including
+   comments and acceptance criteria for both sides.
 2. Resolve each conflict carefully—never blindly run `git checkout --ours` or
    `--theirs` to discard changes.
 3. Stage resolved files (`git add <file>`).
-4. Resume with `git rebase --continue`.
-5. To cancel and restore the pre-rebase branch state, run `git rebase --abort`.
+4. Run `git rebase --continue`; repeat for subsequent conflicts. Check
+   automatically merged callers and tests for silently dropped behavior.
+5. If the evidence leaves incompatible requirements, leave the rebase intact
+   and ask which behavior should prevail. Do not abort or skip a commit just to
+   finish.
 6. After completing the rebase, inspect the rewritten diff and proceed with
    documentation curation, committing, and validation before pushing.
 
