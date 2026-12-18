@@ -1,0 +1,44 @@
+[
+  {
+    "address": "1",
+    "id": 1,
+    "type": "normal",
+    "name": "1",
+    "monitor": "Virtual-1",
+    "monitorID": 0,
+    "windows": 2,
+    "hasfullscreen": false,
+    "lastwindow": "0x5f3f5965a540",
+    "lastwindowtitle": "B — Mozilla Firefox",
+    "ispersistent": false,
+    "tiledLayout": "dwindle"
+  },
+  {
+    "address": "2",
+    "id": 2,
+    "type": "normal",
+    "name": "2",
+    "monitor": "Virtual-2",
+    "monitorID": 1,
+    "windows": 1,
+    "hasfullscreen": false,
+    "lastwindow": "0x5f3f593e02a0",
+    "lastwindowtitle": "D — Mozilla Firefox",
+    "ispersistent": false,
+    "tiledLayout": "dwindle"
+  },
+  {
+    "address": "3",
+    "id": 3,
+    "type": "normal",
+    "name": "3",
+    "monitor": "Virtual-1",
+    "monitorID": 0,
+    "windows": 2,
+    "hasfullscreen": false,
+    "lastwindow": "0x5f3f5a6ce730",
+    "lastwindowtitle": "tester@placement-hyprland: ~",
+    "ispersistent": false,
+    "tiledLayout": "dwindle"
+  }
+]

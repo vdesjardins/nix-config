@@ -1,0 +1,52 @@
+[
+  {
+    "id": 2,
+    "idx": 1,
+    "name": "W3",
+    "output": "Virtual-2",
+    "is_urgent": false,
+    "is_active": true,
+    "is_focused": false,
+    "active_window_id": 6
+  },
+  {
+    "id": 1,
+    "idx": 1,
+    "name": "W1",
+    "output": "Virtual-1",
+    "is_urgent": false,
+    "is_active": true,
+    "is_focused": true,
+    "active_window_id": 3
+  },
+  {
+    "id": 3,
+    "idx": 2,
+    "name": "W2",
+    "output": "Virtual-1",
+    "is_urgent": false,
+    "is_active": false,
+    "is_focused": false,
+    "active_window_id": 5
+  },
+  {
+    "id": 5,
+    "idx": 2,
+    "name": null,
+    "output": "Virtual-2",
+    "is_urgent": false,
+    "is_active": false,
+    "is_focused": false,
+    "active_window_id": null
+  },
+  {
+    "id": 4,
+    "idx": 3,
+    "name": null,
+    "output": "Virtual-1",
+    "is_urgent": false,
+    "is_active": false,
+    "is_focused": false,
+    "active_window_id": null
+  }
+]
