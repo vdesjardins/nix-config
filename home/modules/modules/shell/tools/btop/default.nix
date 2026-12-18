@@ -13,7 +13,9 @@ in {
     enable = mkEnableOption "btop";
 
     color-scheme = mkOption {
-      type = str;
+      type = lib.types.nullOr str;
+      default = null;
+      description = "Theme override; null keeps btop's own default.";
     };
   };
 
@@ -21,7 +23,7 @@ in {
     programs.btop = {
       enable = true;
       settings = {
-        color_theme = cfg.color-scheme;
+        color_theme = mkIf (cfg.color-scheme != null) cfg.color-scheme;
         vim_keys = true;
       };
     };
