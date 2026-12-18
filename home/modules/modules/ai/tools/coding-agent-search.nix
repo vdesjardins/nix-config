@@ -1,8 +1,6 @@
 {
   config,
-  inputs,
   lib,
-  pkgs,
   ...
 }: let
   inherit (lib) mkIf mkOption types;
@@ -15,8 +13,7 @@ in {
 
     package = mkOption {
       type = types.package;
-      default = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.coding-agent-search;
-      description = "The coding-agent-search package to use";
+      description = "Caller-supplied coding-agent-search package (no longer distributed by llm-agents).";
     };
   };
 
