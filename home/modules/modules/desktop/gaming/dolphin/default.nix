@@ -16,13 +16,13 @@ in {
   };
 
   config = mkIf cfg.enable {
-    home.packages = with pkgs; [dolphin-emu-beta];
+    home.packages = with pkgs; [dolphin-emu];
 
     xdg.configFile = {
       "lutris/runners/dolphin.yml".source = settingsFormat.generate "dolphin.yml" {
         dolphin = {
           nogui = true;
-          runner_executable = "${pkgs.dolphin-emu-beta}/bin/dolphin-emu";
+          runner_executable = "${pkgs.dolphin-emu}/bin/dolphin-emu";
         };
 
         system = {
