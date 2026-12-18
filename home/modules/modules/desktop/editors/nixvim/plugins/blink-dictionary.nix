@@ -1,8 +1,11 @@
 {
+  config,
+  lib,
   my-packages,
   pkgs,
   ...
-}: {
+}:
+lib.mkIf config.modules.desktop.editors.nixvim.enable {
   programs.nixvim = {
     plugins.blink-cmp-dictionary = {
       enable = true;

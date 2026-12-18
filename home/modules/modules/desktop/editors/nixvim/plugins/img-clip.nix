@@ -1,8 +1,10 @@
 {
+  config,
   pkgs,
   lib,
   ...
-}: {
+}:
+lib.mkIf config.modules.desktop.editors.nixvim.enable {
   programs.nixvim.plugins.img-clip = {
     enable = true;
     settings = {
