@@ -46,6 +46,15 @@
   inherit (bar enabled) mpris network wireplumber;
 in {
   systems = lib.platforms.linux;
+  checks.ai-usage-render =
+    pkgs.runCommand "waybar-ai-usage-render" {
+      nativeBuildInputs = [pkgs.python3];
+      script = ../ai-usage.py;
+      tests = ./test_ai_usage.py;
+    } ''
+      AI_USAGE_SCRIPT=$script python3 -I $tests
+      touch $out
+    '';
   assertions = {
     offByDefault = !fixture.config.modules.desktop.extensions.waybar.music.enable && !((bar fixture) ? mpris);
     widgetEnabled = builtins.elem "mpris" (bar enabled).modules-right;
