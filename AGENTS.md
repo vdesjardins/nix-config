@@ -49,6 +49,8 @@ Home Manager activation does not scan skills.
 - Reserve code comments for constraints or decisions a reader cannot infer
   from the implementation.
 
+- Prefer an upstream Home Manager module (`programs.*`, `services.*`) from the
+  pinned input over custom implementation; wrap it and add only what it lacks.
 - Home Manager reusable modules live in `home/modules/modules/`; roles group
   modules under `home/modules/roles/`.
 - Home Manager modules, packages in `packages/`, and overlays in `overlays/` are
