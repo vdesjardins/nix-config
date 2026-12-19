@@ -1,9 +1,9 @@
-from concurrent.futures import ThreadPoolExecutor
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 
 def literal(value):
@@ -33,14 +33,21 @@ def candidates(files):
 
 
 def evaluate(system, groups):
-    selected = "results" if groups is None else f'''builtins.listToAttrs (builtins.concatMap (group: let
+    selected = (
+        "results"
+        if groups is None
+        else f"""builtins.listToAttrs (builtins.concatMap (group: let
       matches = builtins.filter (key: builtins.hasAttr key results) group;
     in if matches == [] then [] else let key = builtins.head matches;
-    in [{{name = key; value = results.${{key}};}}]) (builtins.fromJSON {literal(json.dumps(groups))}))'''
-    expr = f'''get: let results = get {literal(system)}; in builtins.mapAttrs (_: r: let
+    in [{{name = key; value = results.${{key}};}}]) (builtins.fromJSON {literal(json.dumps(groups))}))"""
+    )
+    expr = f"""get: let results = get {literal(system)}; in builtins.mapAttrs (_: r: let
       attempt = builtins.tryEval (builtins.deepSeq r.violations r.violations);
-    in if attempt.success then attempt.value else [{{rule = "EVAL_ERROR"; message = "unexpected evaluation failure";}}]) ({selected})'''
-    proc = subprocess.run(["nix", "eval", "--json", ".#lib.isolationResults", "--apply", expr], stdout=subprocess.PIPE)
+    in if attempt.success then attempt.value else [{{rule = "EVAL_ERROR"; message = "unexpected evaluation failure";}}]) ({selected})"""
+    proc = subprocess.run(
+        ["nix", "eval", "--json", ".#lib.isolationResults", "--apply", expr],
+        stdout=subprocess.PIPE,
+    )
     if proc.returncode:
         # tryEval cannot catch every Nix error. Diagnose all other names even
         # if one module fails with an uncatchable error.
@@ -72,17 +79,32 @@ def main(system, files):
         return evaluate(system, groups)
 
     # Discover once, without forcing results. Keep identical baselines adjacent.
-    manifest = json.loads(subprocess.check_output([
-        "nix", "eval", "--json", ".#lib.isolationGroups", "--apply",
-        f"get: get {literal(system)}",
-    ]))
+    manifest = json.loads(
+        subprocess.check_output(
+            [
+                "nix",
+                "eval",
+                "--json",
+                ".#lib.isolationGroups",
+                "--apply",
+                f"get: get {literal(system)}",
+            ]
+        )
+    )
     ordered = [key for family in manifest for key in family]
     if groups is not None:
         available = set(ordered)
-        selected = {next((k for k in group if k in available), None) for group in groups}
+        selected = {
+            next((k for k in group if k in available), None) for group in groups
+        }
         ordered = [k for k in ordered if k in selected]
-    batches = [[[k] for k in ordered[i:i + size]] for i in range(0, len(ordered), size)]
-    print(f"Checking {len(ordered)} isolated modules in {len(batches)} batches.", flush=True)
+    batches = [
+        [[k] for k in ordered[i : i + size]] for i in range(0, len(ordered), size)
+    ]
+    print(
+        f"Checking {len(ordered)} isolated modules in {len(batches)} batches.",
+        flush=True,
+    )
     with ThreadPoolExecutor(max_workers=workers) as pool:
         codes = list(pool.map(lambda batch: evaluate(system, batch), batches))
     return int(any(codes))

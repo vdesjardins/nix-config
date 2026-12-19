@@ -40,6 +40,7 @@ from .annotations import apply_annotations
 from .discovery import discover_flake_source
 from .github_resolver import GitHubReleaseResolver
 from .models import (
+    SAFE_REF_RE,
     ContractViolationError,
     ErrorCode,
     InputClassification,
@@ -49,7 +50,6 @@ from .models import (
     PlanMode,
     PlanReport,
     PlanStatus,
-    SAFE_REF_RE,
 )
 from .planner import (
     SHA256_HEX_RE,
@@ -118,7 +118,7 @@ def _check_span_conflicts(plan: PlanReport, source_len: int | None = None) -> No
         planned.append((span.start_byte, span.end_byte, entry))
 
     planned.sort(key=lambda item: (item[0], item[1]))
-    for prev, curr in zip(planned, planned[1:]):
+    for prev, curr in zip(planned, planned[1:], strict=False):
         if curr[0] < prev[1]:
             raise EditConflictError(
                 f"overlapping edit spans between {prev[2].input_name!r} and {curr[2].input_name!r}",
@@ -258,16 +258,22 @@ def apply_edits_in_memory(
     validate_plan_wire_contract(plan)
 
     if plan.mode != PlanMode.PLAN:
-        raise EditConflictError(f"cannot apply report with mode {plan.mode.value!r}; expected 'plan'")
+        raise EditConflictError(
+            f"cannot apply report with mode {plan.mode.value!r}; expected 'plan'"
+        )
 
     if plan.errors or any(e.status == PlanStatus.ERROR for e in plan.entries):
         raise EditConflictError("cannot apply plan containing unresolved errors")
 
     if any(e.status == PlanStatus.UPDATED for e in plan.entries):
-        raise EditConflictError("cannot replay report containing already-updated entries")
+        raise EditConflictError(
+            "cannot replay report containing already-updated entries"
+        )
 
     if plan.flake_sha256 is None:
-        raise EditConflictError("plan has no flake_sha256 digest; cannot verify source freshness")
+        raise EditConflictError(
+            "plan has no flake_sha256 digest; cannot verify source freshness"
+        )
 
     actual_sha = hashlib.sha256(source).hexdigest()
     if actual_sha != plan.flake_sha256:
@@ -323,7 +329,11 @@ def apply_edits_in_memory(
                 input_name=entry.input_name,
                 line=span.start_line,
             )
-        if not entry.current_ref or not entry.target_ref or not SAFE_REF_RE.fullmatch(entry.target_ref):
+        if (
+            not entry.current_ref
+            or not entry.target_ref
+            or not SAFE_REF_RE.fullmatch(entry.target_ref)
+        ):
             raise EditConflictError(
                 f"{entry.input_name}: invalid or unsafe target_ref",
                 input_name=entry.input_name,
@@ -440,7 +450,9 @@ def _apply_plan_to_file(
             [PlanError(code=ErrorCode.SCHEMA_ERROR, message=str(exc))],
         )
 
-    if plan.mode != PlanMode.PLAN or any(e.status == PlanStatus.UPDATED for e in plan.entries):
+    if plan.mode != PlanMode.PLAN or any(
+        e.status == PlanStatus.UPDATED for e in plan.entries
+    ):
         return _error_apply_report(
             str(path),
             plan.flake_sha256,
@@ -485,7 +497,11 @@ def _apply_plan_to_file(
             str(path),
             plan.flake_sha256,
             list(plan.entries),
-            [PlanError(code=ErrorCode.IO_ERROR, message=f"failed to read {path}: {exc}")],
+            [
+                PlanError(
+                    code=ErrorCode.IO_ERROR, message=f"failed to read {path}: {exc}"
+                )
+            ],
         )
 
     actual_sha = hashlib.sha256(source).hexdigest()
@@ -596,9 +612,7 @@ def _apply_plan_to_file(
     except OSError as exc:
         cleanup_err = _cleanup_tmp()
         if replaced:
-            msg = (
-                f"flake.nix was atomically replaced, but parent directory fsync failed: {exc}"
-            )
+            msg = f"flake.nix was atomically replaced, but parent directory fsync failed: {exc}"
             result_sha = hashlib.sha256(new_source).hexdigest()
         else:
             msg = f"failed to replace {path}: {exc}"

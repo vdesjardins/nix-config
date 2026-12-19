@@ -14,10 +14,7 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-
-SCRIPT_PATH = (
-    Path(__file__).resolve().parent.parent / "scripts" / "cleanup_worktree.py"
-)
+SCRIPT_PATH = Path(__file__).resolve().parent.parent / "scripts" / "cleanup_worktree.py"
 SPEC = importlib.util.spec_from_file_location("cleanup_worktree", SCRIPT_PATH)
 assert SPEC and SPEC.loader
 MOD = importlib.util.module_from_spec(SPEC)
@@ -70,9 +67,7 @@ def make_hybrid_runner(
 ) -> MOD.CommandRunner:
     """Mock `gh` commands while executing real `git` commands."""
 
-    def runner(
-        args: list[str], cwd: str | Path | None = None
-    ) -> MOD.CommandResult:
+    def runner(args: list[str], cwd: str | Path | None = None) -> MOD.CommandResult:
         if args and args[0] == "gh":
             return gh_result
         return MOD.default_runner(args, cwd=cwd)
@@ -143,9 +138,7 @@ class CleanupWorktreeTests(unittest.TestCase):
         runner = make_hybrid_runner(
             MOD.CommandResult(1, "", "no pull requests found for branch")
         )
-        outcome = MOD.run_cleanup(
-            cwd=wt_dir, process_cwd=wt_dir, runner=runner
-        )
+        outcome = MOD.run_cleanup(cwd=wt_dir, process_cwd=wt_dir, runner=runner)
         self.assertEqual(outcome.status, "blocked")
         self.assertEqual(outcome.reason, "unmerged_commits")
         self.assertTrue(wt_dir.exists())
@@ -337,9 +330,7 @@ class CleanupWorktreeTests(unittest.TestCase):
         repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree(
             merge_into_main=True
         )
-        (repo_dir / ".git" / "info" / "exclude").write_text(
-            ".env\n", encoding="utf-8"
-        )
+        (repo_dir / ".git" / "info" / "exclude").write_text(".env\n", encoding="utf-8")
         (wt_dir / ".env").write_text("SECRET=1\n", encoding="utf-8")
         (wt_dir / "scratch.txt").write_text("wip\n", encoding="utf-8")
 
@@ -374,9 +365,7 @@ class CleanupWorktreeTests(unittest.TestCase):
         repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree(
             merge_into_main=True
         )
-        (repo_dir / ".git" / "info" / "exclude").write_text(
-            ".env\n", encoding="utf-8"
-        )
+        (repo_dir / ".git" / "info" / "exclude").write_text(".env\n", encoding="utf-8")
         (wt_dir / ".env").write_text("SECRET=1\n", encoding="utf-8")
         runner = make_hybrid_runner(
             MOD.CommandResult(
@@ -483,7 +472,9 @@ class CleanupWorktreeTests(unittest.TestCase):
         self.assertEqual(clean_outcome.exit_code, 0)
         self.assertFalse(wt_dir.exists())
 
-    def test_idempotent_repeat_run_succeeds_even_with_unrelated_dirty_main(self) -> None:
+    def test_idempotent_repeat_run_succeeds_even_with_unrelated_dirty_main(
+        self,
+    ) -> None:
         repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree(
             merge_into_main=True
         )

@@ -39,7 +39,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-
 PR_VIEW_FIELDS = "number,url,state,mergedAt,headRefName,headRefOid,baseRefName"
 
 
@@ -56,9 +55,7 @@ class CommandRunner(Protocol):
     ) -> CommandResult: ...
 
 
-def default_runner(
-    args: list[str], cwd: str | Path | None = None
-) -> CommandResult:
+def default_runner(args: list[str], cwd: str | Path | None = None) -> CommandResult:
     try:
         proc = subprocess.run(
             args,
@@ -408,7 +405,8 @@ def synthesize_no_pr(
         )
     if not exists or oid is None:
         return None, blocked(
-            "pr_not_found", f"No pull request found and local branch {target!r} does not exist."
+            "pr_not_found",
+            f"No pull request found and local branch {target!r} does not exist.",
         )
     if not is_ancestor(runner, main_repo, oid, base_ref):
         return None, blocked(
@@ -505,7 +503,6 @@ def run_cleanup(
         )
         if no_pr_block is not None or pr_data is None:
             return no_pr_block  # type: ignore[return-value]
-
 
     pr_number = pr_data.get("number")
     pr_url = pr_data.get("url")
@@ -763,9 +760,7 @@ def run_cleanup(
 
     # 8. Check cleanliness of the checkout that will be modified
     need_checkout_base = (
-        not is_linked
-        and branch_exists
-        and primary_wt.branch == target_branch
+        not is_linked and branch_exists and primary_wt.branch == target_branch
     )
     if target_worktree is not None or need_checkout_base:
         status_dir = target_worktree if target_worktree is not None else main_repo

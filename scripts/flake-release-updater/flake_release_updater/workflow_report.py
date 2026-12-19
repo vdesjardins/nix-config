@@ -12,10 +12,11 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
-from .models import PlanStatus, SCHEMA_VERSION
+from .models import SCHEMA_VERSION, PlanStatus
 
 MAX_LIST_ITEMS = 50
 MAX_PR_BODY_CHARS = 60_000
@@ -259,11 +260,15 @@ def _read_fix_notes(path: Path | None) -> str:
     if path is not None and path.is_file() and not path.is_symlink():
         with path.open(encoding="utf-8", errors="replace") as stream:
             raw = stream.read(MAX_FIX_NOTES_CHARS + 1)
-        notes = "".join(c for c in raw[:MAX_FIX_NOTES_CHARS] if c.isprintable() or c in "\n\t").strip()
+        notes = "".join(
+            c for c in raw[:MAX_FIX_NOTES_CHARS] if c.isprintable() or c in "\n\t"
+        ).strip()
         if notes:
             # Keep Markdown lists and emphasis but do not embed raw HTML.
             notes = notes.replace("<", "&lt;")
-            return notes + ("\n\n... (notes truncated)" if len(raw) > MAX_FIX_NOTES_CHARS else "")
+            return notes + (
+                "\n\n... (notes truncated)" if len(raw) > MAX_FIX_NOTES_CHARS else ""
+            )
     return "AI-assisted fixes were applied, but no structured fix notes were recorded."
 
 
@@ -286,7 +291,9 @@ def render_pr_body(
     ]
     if formatter_notes:
         lines.append("### Automatic formatting")
-        _append_bounded(lines, [f"- {_safe_inline_code(note)}" for note in formatter_notes])
+        _append_bounded(
+            lines, [f"- {_safe_inline_code(note)}" for note in formatter_notes]
+        )
         lines.append("")
     lines.append("### Release Input Changes")
 
@@ -345,7 +352,11 @@ def render_pr_body(
                 lines,
                 [
                     f"  - {_safe_inline_code('[' + str(err['code']) + ']')}"
-                    + (f" ({_safe_inline_code(err['input_name'])})" if err.get("input_name") else "")
+                    + (
+                        f" ({_safe_inline_code(err['input_name'])})"
+                        if err.get("input_name")
+                        else ""
+                    )
                     + f": {_safe_text(err['message'])}"
                     for err in errors
                 ],
@@ -357,7 +368,9 @@ def render_pr_body(
     packages = []
     other = []
     for path in lock_and_package_files:
-        (packages if path == "flake.lock" or path.startswith("packages/") else other).append(path)
+        (
+            packages if path == "flake.lock" or path.startswith("packages/") else other
+        ).append(path)
     lines.extend(["", "### Lock & Package Changes"])
     if packages:
         _append_bounded(
@@ -441,7 +454,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.lock_failure_diagnostic:
         if args.release_report is None:
-            print("ERROR: --release-report is required for --lock-failure-diagnostic", file=sys.stderr)
+            print(
+                "ERROR: --release-report is required for --lock-failure-diagnostic",
+                file=sys.stderr,
+            )
             return 2
         try:
             report = load_and_validate_apply_report(args.release_report)
@@ -454,7 +470,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     report: dict[str, Any] | None = None
     if update_flake_enabled:
         if args.release_report is None:
-            print("ERROR: --release-report is required when UPDATE_FLAKE=true", file=sys.stderr)
+            print(
+                "ERROR: --release-report is required when UPDATE_FLAKE=true",
+                file=sys.stderr,
+            )
             return 2
         try:
             report = load_and_validate_apply_report(args.release_report)
@@ -466,7 +485,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.flake_path is not None and args.flake_path.is_file():
         final_flake_text = args.flake_path.read_text(encoding="utf-8")
 
-    release_updates = summarize_release_updates(report, final_flake_text=final_flake_text)
+    release_updates = summarize_release_updates(
+        report, final_flake_text=final_flake_text
+    )
 
     if args.agent_summary_out is not None:
         args.agent_summary_out.write_text(
@@ -478,7 +499,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if not args.summary:
-        print("ERROR: --summary is required when rendering PR/result outputs", file=sys.stderr)
+        print(
+            "ERROR: --summary is required when rendering PR/result outputs",
+            file=sys.stderr,
+        )
         return 2
 
     changed_files: list[str] = []
@@ -502,7 +526,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.pr_body_out is not None:
         pr_body = render_pr_body(
-            ai_fix_summary=_read_fix_notes(args.ai_fix_notes_file) if args.ai_assisted == "true" else None,
+            ai_fix_summary=_read_fix_notes(args.ai_fix_notes_file)
+            if args.ai_assisted == "true"
+            else None,
             summary=args.summary,
             commit_msg=commit_msg,
             release_updates=release_updates,

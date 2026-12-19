@@ -8,13 +8,13 @@ import io
 import json
 import urllib.error
 import urllib.parse
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 import jsonschema
 import pytest
-
 from flake_release_updater.github_resolver import (
     DEFAULT_MAX_RETRIES,
     DEFAULT_TIMEOUT_SECONDS,
@@ -47,7 +47,9 @@ from flake_release_updater.models import (
 )
 
 SCHEMAS_DIR = Path(__file__).resolve().parent.parent / "schemas"
-CANDIDATE_SCHEMA = json.loads((SCHEMAS_DIR / "candidate.schema.json").read_text(encoding="utf-8"))
+CANDIDATE_SCHEMA = json.loads(
+    (SCHEMAS_DIR / "candidate.schema.json").read_text(encoding="utf-8")
+)
 
 
 class MockTransport:
@@ -67,7 +69,9 @@ class MockTransport:
     ) -> HttpResponse:
         self.calls.append((url, dict(headers)))
         if url not in self._routes:
-            return HttpResponse(status=404, headers={}, body=b'{"message":"Not Found"}', url=url)
+            return HttpResponse(
+                status=404, headers={}, body=b'{"message":"Not Found"}', url=url
+            )
 
         entry = self._routes[url]
         if isinstance(entry, list):
@@ -116,7 +120,10 @@ def _make_input(
     github = (
         GitHubRefInfo(owner=owner, repo=repo, ref=ref)
         if classification
-        not in (InputClassification.UNSUPPORTED_URL_FORM, InputClassification.DYNAMIC_URL)
+        not in (
+            InputClassification.UNSUPPORTED_URL_FORM,
+            InputClassification.DYNAMIC_URL,
+        )
         else None
     )
     resolved_ref_span = (span if ref else None) if ref_span is ... else ref_span
@@ -193,10 +200,15 @@ def test_pagination_numeric_semver_gt9_and_prerelease_filtering() -> None:
                 _release("v2.0.0", draft=True, release_id=11),
                 _release("v2.1.0", prerelease=True, release_id=12),
                 _release("v3.0.0-rc.1", prerelease=False, release_id=13),
-                _release("", release_id=15),  # empty tag_name filtered as ineligible, not api_error
+                _release(
+                    "", release_id=15
+                ),  # empty tag_name filtered as ineligible, not api_error
             ],
             headers=[
-                ("Link", f'<{page2_url}>; rel="prev next", <{page2_url}>; title="a,b"; rel="last"')
+                (
+                    "Link",
+                    f'<{page2_url}>; rel="prev next", <{page2_url}>; title="a,b"; rel="last"',
+                )
             ],
         ),
         page2_url: _json_response(
@@ -205,7 +217,9 @@ def test_pagination_numeric_semver_gt9_and_prerelease_filtering() -> None:
     }
 
     transport = MockTransport(routes)
-    resolver = GitHubReleaseResolver(transport=transport, token=None, sleep_fn=lambda _: None)
+    resolver = GitHubReleaseResolver(
+        transport=transport, token=None, sleep_fn=lambda _: None
+    )
     result = resolver.resolve_input(_make_input("tool", ref="v1.9.0"))
 
     assert result.status == PlanStatus.UPDATE_PLANNED
@@ -225,21 +239,31 @@ def test_pagination_numeric_semver_gt9_and_prerelease_filtering() -> None:
 def test_repeated_link_headers_and_numeric_repository_pagination() -> None:
     """Preserves repeated Link headers and canonicalizes /repositories/{id}/releases links."""
     page1_url = f"{GITHUB_API_ORIGIN}/repos/example/tool/releases?per_page=100"
-    page2_canonical = f"{GITHUB_API_ORIGIN}/repos/example/tool/releases?per_page=100&page=2"
+    page2_canonical = (
+        f"{GITHUB_API_ORIGIN}/repos/example/tool/releases?per_page=100&page=2"
+    )
     routes: dict[str, Any] = {
         **_ref_routes("example", "tool", "v1.0.0", is_tag=True),
         **_ref_routes("example", "tool", "v2.0.0", is_tag=True),
         page1_url: _json_response(
             [_release("v1.0.0")],
             headers=[
-                ("Link", f'<{GITHUB_API_ORIGIN}/repositories/42/releases?per_page=100&page=2>; rel="next"'),
-                ("Link", f'<{GITHUB_API_ORIGIN}/repositories/42/releases?per_page=100&page=2>; rel="last"'),
+                (
+                    "Link",
+                    f'<{GITHUB_API_ORIGIN}/repositories/42/releases?per_page=100&page=2>; rel="next"',
+                ),
+                (
+                    "Link",
+                    f'<{GITHUB_API_ORIGIN}/repositories/42/releases?per_page=100&page=2>; rel="last"',
+                ),
             ],
         ),
         page2_canonical: _json_response([_release("v2.0.0")]),
     }
 
-    resolver = GitHubReleaseResolver(transport=MockTransport(routes), token=None, sleep_fn=lambda _: None)
+    resolver = GitHubReleaseResolver(
+        transport=MockTransport(routes), token=None, sleep_fn=lambda _: None
+    )
     result = resolver.resolve_input(_make_input("tool", ref="v1.0.0"))
     assert result.status == PlanStatus.UPDATE_PLANNED
     assert result.target_ref == "v2.0.0"
@@ -248,7 +272,9 @@ def test_repeated_link_headers_and_numeric_repository_pagination() -> None:
 def test_matching_refs_pagination_catches_second_page_branch_collision() -> None:
     """A target head found on page 2 of matching-refs produces target_ref_collision."""
     heads_p1 = f"{GITHUB_API_ORIGIN}/repos/example/tool/git/matching-refs/heads/v1.8.0"
-    heads_p2 = f"{GITHUB_API_ORIGIN}/repos/example/tool/git/matching-refs/heads/v1.8.0?page=2"
+    heads_p2 = (
+        f"{GITHUB_API_ORIGIN}/repos/example/tool/git/matching-refs/heads/v1.8.0?page=2"
+    )
     routes: dict[str, Any] = {
         **_ref_routes("example", "tool", "v1.7.0", is_tag=True),
         f"{GITHUB_API_ORIGIN}/repos/example/tool/git/matching-refs/tags/v1.8.0": _json_response(
@@ -264,7 +290,9 @@ def test_matching_refs_pagination_catches_second_page_branch_collision() -> None
         ),
     }
 
-    resolver = GitHubReleaseResolver(transport=MockTransport(routes), token=None, sleep_fn=lambda _: None)
+    resolver = GitHubReleaseResolver(
+        transport=MockTransport(routes), token=None, sleep_fn=lambda _: None
+    )
     result = resolver.resolve_input(_make_input("tool", ref="v1.7.0"))
     assert result.status == PlanStatus.TARGET_REF_COLLISION
 
@@ -298,7 +326,9 @@ def test_custom_version_regex_unsafe_tag_and_captured_prerelease_excluded() -> N
         ),
     )
 
-    resolver = GitHubReleaseResolver(transport=MockTransport(routes), token=None, sleep_fn=lambda _: None)
+    resolver = GitHubReleaseResolver(
+        transport=MockTransport(routes), token=None, sleep_fn=lambda _: None
+    )
     result = resolver.resolve_input(record)
     assert result.status == PlanStatus.UPDATE_PLANNED
     assert result.target_ref == "release-1.12.3"
@@ -319,7 +349,9 @@ def test_equal_version_aliases_and_deterministic_tie_breaking() -> None:
     routes_tie: dict[str, Any] = {
         **_ref_routes("example", "tool", "v1.7.0", is_tag=True),
         **_ref_routes("example", "tool", "1.8.0", is_tag=True),
-        releases_url: _json_response([_release("v1.8.0+z"), _release("v1.8.0+a"), _release("1.8.0")]),
+        releases_url: _json_response(
+            [_release("v1.8.0+z"), _release("v1.8.0+a"), _release("1.8.0")]
+        ),
     }
     res_tie = GitHubReleaseResolver(
         transport=MockTransport(routes_tie), token=None, sleep_fn=lambda _: None
@@ -347,7 +379,9 @@ def test_no_downgrade_no_releases_and_branch_only_target_no_fallback() -> None:
 
     routes_empty: dict[str, Any] = {
         **_ref_routes("example", "empty", "v1.0.0", is_tag=True),
-        f"{GITHUB_API_ORIGIN}/repos/example/empty/releases?per_page=100": _json_response([]),
+        f"{GITHUB_API_ORIGIN}/repos/example/empty/releases?per_page=100": _json_response(
+            []
+        ),
     }
     assert (
         GitHubReleaseResolver(
@@ -376,7 +410,12 @@ def test_no_downgrade_no_releases_and_branch_only_target_no_fallback() -> None:
 def test_authoritative_ref_checks_and_order_independent_validation() -> None:
     """Distinguishes branch/collision/missing and validates all matching-refs entries."""
     routes_branch = _ref_routes(
-        "example", "b", "v1.7.0", is_tag=False, is_branch=True, extra_tags=["v1.7.0-extra"]
+        "example",
+        "b",
+        "v1.7.0",
+        is_tag=False,
+        is_branch=True,
+        extra_tags=["v1.7.0-extra"],
     )
     assert (
         GitHubReleaseResolver(
@@ -403,15 +442,21 @@ def test_authoritative_ref_checks_and_order_independent_validation() -> None:
 def test_non_candidate_inputs_and_inventory_with_errors_make_zero_calls() -> None:
     """Non-candidates and inputs with existing report.errors make zero network calls."""
     transport = MockTransport({})
-    resolver = GitHubReleaseResolver(transport=transport, token=None, sleep_fn=lambda _: None)
+    resolver = GitHubReleaseResolver(
+        transport=transport, token=None, sleep_fn=lambda _: None
+    )
 
     report = InventoryReport(
         flake_path="flake.nix",
         flake_sha256="0" * 64,
         inputs=[
-            _make_input("z_commit", ref="a" * 40, classification=InputClassification.COMMIT_PIN),
             _make_input(
-                "y_branch", ref="main", classification=InputClassification.BRANCH_OR_NON_SEMVER
+                "z_commit", ref="a" * 40, classification=InputClassification.COMMIT_PIN
+            ),
+            _make_input(
+                "y_branch",
+                ref="main",
+                classification=InputClassification.BRANCH_OR_NON_SEMVER,
             ),
             _make_input("x_noref", ref=None, classification=InputClassification.NO_REF),
             _make_input(
@@ -420,7 +465,11 @@ def test_non_candidate_inputs_and_inventory_with_errors_make_zero_calls() -> Non
                 classification=InputClassification.SKIPPED_BY_ANNOTATION,
                 annotation=Annotation(kind=AnnotationKind.SKIP, line=1),
             ),
-            _make_input("a_bad_ann", ref="v1.0.0", classification=InputClassification.CANDIDATE_SEMVER),
+            _make_input(
+                "a_bad_ann",
+                ref="v1.0.0",
+                classification=InputClassification.CANDIDATE_SEMVER,
+            ),
         ],
         errors=[
             PlanError(
@@ -491,7 +540,10 @@ def test_transient_recovery_and_rate_limit_header_sanitization() -> None:
         releases_url: _json_response([_release("v1.7.0")]),
     }
     res = GitHubReleaseResolver(
-        transport=MockTransport(routes), token=None, max_retries=2, sleep_fn=lambda _: None
+        transport=MockTransport(routes),
+        token=None,
+        max_retries=2,
+        sleep_fn=lambda _: None,
     ).resolve_input(_make_input("tool", ref="v1.7.0"))
     assert res.status == PlanStatus.UP_TO_DATE
 
@@ -517,7 +569,12 @@ def test_strict_json_parsing_and_path_validation_edge_cases() -> None:
     tags_url = f"{GITHUB_API_ORIGIN}/repos/example/tool/git/matching-refs/tags/v1.7.0"
     # NaN in JSON
     routes_nan = {
-        tags_url: HttpResponse(status=200, headers={}, body=b'[{"ref": "refs/tags/v1.7.0", "x": NaN}]', url=tags_url)
+        tags_url: HttpResponse(
+            status=200,
+            headers={},
+            body=b'[{"ref": "refs/tags/v1.7.0", "x": NaN}]',
+            url=tags_url,
+        )
     }
     res_nan = GitHubReleaseResolver(
         transport=MockTransport(routes_nan), token=None, sleep_fn=lambda _: None
@@ -532,7 +589,9 @@ def test_strict_json_parsing_and_path_validation_edge_cases() -> None:
         **_ref_routes("example", "tool", "v1.7.0", is_tag=True),
         rel_url: _json_response(
             [_release("v1.7.0")],
-            headers={"Link": f'<{GITHUB_API_ORIGIN}/repos/example/tool/releases-extra?page=2>; rel="next"'},
+            headers={
+                "Link": f'<{GITHUB_API_ORIGIN}/repos/example/tool/releases-extra?page=2>; rel="next"'
+            },
         ),
     }
     res_suffix = GitHubReleaseResolver(
@@ -552,7 +611,10 @@ def test_strict_json_parsing_and_path_validation_edge_cases() -> None:
         )
     }
     res_redir = GitHubReleaseResolver(
-        transport=MockTransport(routes_redir), token=None, max_requests=1, sleep_fn=lambda _: None
+        transport=MockTransport(routes_redir),
+        token=None,
+        max_requests=1,
+        sleep_fn=lambda _: None,
     ).resolve_input(_make_input("tool", ref="v1.7.0"))
     assert res_redir.status == PlanStatus.ERROR
     assert res_redir.error is not None
@@ -582,7 +644,9 @@ def test_constructor_ceilings_and_per_run_cache_isolation() -> None:
             _json_response([_release("v1.8.0")]),
         ],
     }
-    resolver = GitHubReleaseResolver(transport=MockTransport(routes), token=None, sleep_fn=lambda _: None)
+    resolver = GitHubReleaseResolver(
+        transport=MockTransport(routes), token=None, sleep_fn=lambda _: None
+    )
     inv = InventoryReport(
         flake_path="flake.nix",
         flake_sha256="0" * 64,
@@ -599,7 +663,12 @@ def test_urllib_transport_offline_opener_edge_cases() -> None:
     """Exercises UrllibTransport directly with an offline fake opener."""
 
     class _FakeResp:
-        def __init__(self, body: bytes, status: int = 200, headers: list[tuple[str, str]] | None = None):
+        def __init__(
+            self,
+            body: bytes,
+            status: int = 200,
+            headers: list[tuple[str, str]] | None = None,
+        ):
             self._body = body
             self.status = status
             self.headers = email.message.Message()
@@ -609,7 +678,7 @@ def test_urllib_transport_offline_opener_edge_cases() -> None:
         def read(self, n: int = -1) -> bytes:
             return self._body[:n] if n >= 0 else self._body
 
-        def __enter__(self) -> "_FakeResp":
+        def __enter__(self) -> _FakeResp:
             return self
 
         def __exit__(self, *args: object) -> None:
@@ -655,7 +724,9 @@ def test_urllib_transport_offline_opener_edge_cases() -> None:
     http_err = urllib.error.HTTPError(url, 302, "Found", hdrs, io.BytesIO(b"ignored"))
     opener_302 = _FakeOpener(http_err)
     t_302 = UrllibTransport(opener=opener_302)  # type: ignore[arg-type]
-    resp_302 = t_302.get(url, {"Authorization": "Bearer secret"}, timeout=5.0, max_bytes=1024)
+    resp_302 = t_302.get(
+        url, {"Authorization": "Bearer secret"}, timeout=5.0, max_bytes=1024
+    )
     assert resp_302.status == 302
     assert resp_302.get_header("Location") == "https://evil.example/steal"
     assert opener_302.seen_urls == [url]  # never sent credential to evil.example

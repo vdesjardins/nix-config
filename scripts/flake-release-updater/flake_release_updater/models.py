@@ -228,10 +228,20 @@ def validate_inventory(report: InventoryReport) -> None:
         if item.ref_span is not None:
             _check_span(item.ref_span, f"{item.name}.ref_span")
         if item.annotation is not None:
-            if item.annotation.kind == AnnotationKind.SKIP and item.annotation.pattern is not None:
-                raise ContractViolationError(f"{item.name}: skip annotation must not set pattern")
-            if item.annotation.kind == AnnotationKind.VERSION_REGEX and not item.annotation.pattern:
-                raise ContractViolationError(f"{item.name}: version_regex requires pattern")
+            if (
+                item.annotation.kind == AnnotationKind.SKIP
+                and item.annotation.pattern is not None
+            ):
+                raise ContractViolationError(
+                    f"{item.name}: skip annotation must not set pattern"
+                )
+            if (
+                item.annotation.kind == AnnotationKind.VERSION_REGEX
+                and not item.annotation.pattern
+            ):
+                raise ContractViolationError(
+                    f"{item.name}: version_regex requires pattern"
+                )
         if item.classification in (
             InputClassification.CANDIDATE_SEMVER,
             InputClassification.CANDIDATE_CUSTOM_REGEX,
@@ -241,7 +251,10 @@ def validate_inventory(report: InventoryReport) -> None:
                     f"{item.name}: candidate classification requires github metadata and ref_span"
                 )
         if item.classification == InputClassification.CANDIDATE_CUSTOM_REGEX:
-            if item.annotation is None or item.annotation.kind != AnnotationKind.VERSION_REGEX:
+            if (
+                item.annotation is None
+                or item.annotation.kind != AnnotationKind.VERSION_REGEX
+            ):
                 raise ContractViolationError(
                     f"{item.name}: candidate_custom_regex requires version_regex annotation"
                 )
@@ -295,15 +308,21 @@ def validate_plan(report: PlanReport) -> None:
                     f"{entry.input_name}: candidate.version {cand.version!r} != {expected_ver!r}"
                 )
             _check_span(entry.edit_span, f"{entry.input_name}.edit_span")
-            edit_spans.append((entry.edit_span.start_byte, entry.edit_span.end_byte, entry.input_name))
+            edit_spans.append(
+                (entry.edit_span.start_byte, entry.edit_span.end_byte, entry.input_name)
+            )
         elif entry.status == PlanStatus.UP_TO_DATE:
             up_to_date += 1
             if entry.edit_span is not None or entry.error_code is not None:
-                raise ContractViolationError(f"{entry.input_name}: up_to_date cannot have edit_span/error_code")
+                raise ContractViolationError(
+                    f"{entry.input_name}: up_to_date cannot have edit_span/error_code"
+                )
         elif entry.status == PlanStatus.ERROR:
             entry_errors += 1
             if entry.error_code is None or entry.edit_span is not None:
-                raise ContractViolationError(f"{entry.input_name}: error requires error_code and null edit_span")
+                raise ContractViolationError(
+                    f"{entry.input_name}: error requires error_code and null edit_span"
+                )
         else:
             skipped += 1
             if entry.edit_span is not None or entry.error_code is not None:
@@ -312,7 +331,7 @@ def validate_plan(report: PlanReport) -> None:
                 )
 
     edit_spans.sort()
-    for prev, curr in zip(edit_spans, edit_spans[1:]):
+    for prev, curr in zip(edit_spans, edit_spans[1:], strict=False):
         if curr[0] < prev[1]:
             raise ContractViolationError(
                 f"overlapping edit spans between {prev[2]} and {curr[2]}"
@@ -323,14 +342,20 @@ def validate_plan(report: PlanReport) -> None:
     if report.summary.updates != updates:
         raise ContractViolationError("summary.updates does not match update entries")
     if report.summary.up_to_date != up_to_date:
-        raise ContractViolationError("summary.up_to_date does not match up_to_date entries")
+        raise ContractViolationError(
+            "summary.up_to_date does not match up_to_date entries"
+        )
     if report.summary.skipped != skipped:
         raise ContractViolationError("summary.skipped does not match skipped entries")
-    if report.summary.errors < entry_errors or report.summary.errors != max(entry_errors, len(report.errors)):
+    if report.summary.errors < entry_errors or report.summary.errors != max(
+        entry_errors, len(report.errors)
+    ):
         if report.summary.errors != len(report.errors):
             raise ContractViolationError("summary.errors does not match len(errors)")
     if entry_errors > 0 and len(report.errors) < entry_errors:
-        raise ContractViolationError("error entries present without matching errors[] records")
+        raise ContractViolationError(
+            "error entries present without matching errors[] records"
+        )
 
 
 def _enum_to_value(obj: Any) -> Any:

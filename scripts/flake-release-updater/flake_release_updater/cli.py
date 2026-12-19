@@ -22,8 +22,9 @@ import contextlib
 import json
 import os
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence, TextIO
+from typing import TextIO
 
 from .discovery import load_nix_language
 from .editor import apply_flake_updates
@@ -273,7 +274,11 @@ def main(
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             args = parser.parse_args(argv)
     except SystemExit as exc:
-        code = exc.code if isinstance(exc.code, int) else int(ExitCode.USAGE_OR_SCHEMA_ERROR)
+        code = (
+            exc.code
+            if isinstance(exc.code, int)
+            else int(ExitCode.USAGE_OR_SCHEMA_ERROR)
+        )
         return code
 
     flake_path, lock_path = _resolve_flake_paths(

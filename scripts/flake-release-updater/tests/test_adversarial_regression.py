@@ -14,12 +14,11 @@ import json
 import os
 import shutil
 import subprocess
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, Callable, Mapping
+from typing import Any
 
 import pytest
-from hypothesis import given, settings, strategies as st
-
 from flake_release_updater import (
     ContractViolationError,
     ExitCode,
@@ -29,15 +28,17 @@ from flake_release_updater import (
     validate_plan,
     workflow_report,
 )
-from flake_release_updater.planner import (
-    discover_and_annotate,
-    plan_flake_updates,
-)
 from flake_release_updater.github_resolver import (
     GitHubReleaseResolver,
     HttpResponse,
     TransportError,
 )
+from flake_release_updater.planner import (
+    discover_and_annotate,
+    plan_flake_updates,
+)
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 FAKE_SECRET_TOKEN = "ghp_ADVERSARIAL_SUPER_SECRET_TOKEN_9876543210"
 
@@ -47,7 +48,10 @@ class SyntheticGitHubTransport:
 
     def __init__(
         self,
-        routes: Mapping[str, HttpResponse | Exception | Callable[[str, Mapping[str, str]], HttpResponse]],
+        routes: Mapping[
+            str,
+            HttpResponse | Exception | Callable[[str, Mapping[str, str]], HttpResponse],
+        ],
     ) -> None:
         self._routes = dict(routes)
         self.calls: list[tuple[str, dict[str, str]]] = []
@@ -335,7 +339,9 @@ def test_e2e_cli_and_simulated_dagu_ordering_full_matrix(tmp_path: Path) -> None
     }
 
     # 1. discover: read-only, offline; assert flake.nix wins over stale flake.lock
-    rc, disc_out, disc_err = _run_cli(["discover", "--flake-root", str(tmp_path), "--format", "json"])
+    rc, disc_out, disc_err = _run_cli(
+        ["discover", "--flake-root", str(tmp_path), "--format", "json"]
+    )
     assert rc == 0, disc_err
     assert _snapshot_tree(tmp_path) == before_snap
     _assert_no_secret_leak(FAKE_SECRET_TOKEN, disc_out, disc_err)
@@ -385,7 +391,12 @@ def test_e2e_cli_and_simulated_dagu_ordering_full_matrix(tmp_path: Path) -> None
 
     # Non-candidates must never be queried
     called_urls = [u for u, _ in plan_transport.calls]
-    for forbidden in ("example/pinned", "NixOS/nixpkgs", "example/sha-repo", "example/dyn"):
+    for forbidden in (
+        "example/pinned",
+        "NixOS/nixpkgs",
+        "example/sha-repo",
+        "example/dyn",
+    ):
         assert not any(forbidden in u for u in called_urls)
 
     # 3. apply (simulating Dagu update_flake_releases step)
@@ -436,7 +447,9 @@ def test_e2e_cli_and_simulated_dagu_ordering_full_matrix(tmp_path: Path) -> None
     # which tests/default.nix supplies via pkgs.nix): prove Nix itself parses and
     # evaluates the rewritten flake.nix inputs attrset to the exact expected new URLs.
     nix_inst = shutil.which("nix-instantiate")
-    assert nix_inst is not None, "nix-instantiate must be available for offline Nix evaluation"
+    assert nix_inst is not None, (
+        "nix-instantiate must be available for offline Nix evaluation"
+    )
     eval_proc = subprocess.run(
         [
             nix_inst,
@@ -453,7 +466,9 @@ def test_e2e_cli_and_simulated_dagu_ordering_full_matrix(tmp_path: Path) -> None
     assert eval_proc.returncode == 0, eval_proc.stderr
     evaluated_inputs = json.loads(eval_proc.stdout)
     assert evaluated_inputs["pi"]["url"] == "github:earendil-works/pi/v1.10.2"
-    assert evaluated_inputs["custom_tool"]["url"] == "github:example/custom/release-1.10.0"
+    assert (
+        evaluated_inputs["custom_tool"]["url"] == "github:example/custom/release-1.10.0"
+    )
     assert (
         evaluated_inputs["subpkg"]["url"]
         == "github:example/monorepo/v2.0.0?dir=packages/app&shallow=1"
@@ -468,8 +483,12 @@ def test_e2e_cli_and_simulated_dagu_ordering_full_matrix(tmp_path: Path) -> None
     post_pi = next(i for i in post_inventory.inputs if i.name == "pi")
     assert post_pi.github is not None and post_pi.github.ref == "v1.10.2"
     initial_lock_obj["nodes"]["pi"]["original"]["ref"] = post_pi.github.ref
-    initial_lock_obj["nodes"]["pi"]["locked"]["rev"] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    flake_lock.write_text(json.dumps(initial_lock_obj, indent=2) + "\n", encoding="utf-8")
+    initial_lock_obj["nodes"]["pi"]["locked"]["rev"] = (
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    )
+    flake_lock.write_text(
+        json.dumps(initial_lock_obj, indent=2) + "\n", encoding="utf-8"
+    )
 
     report_path = tmp_path / "flake-release-update.json"
     summary_path = tmp_path / "flake-release-update-summary.txt"
@@ -552,8 +571,12 @@ def test_ambiguous_ref_and_branch_only_preserved_end_to_end(tmp_path: Path) -> N
     }
 
     transport = SyntheticGitHubTransport(routes)
-    resolver = GitHubReleaseResolver(transport=transport, token=FAKE_SECRET_TOKEN, sleep_fn=lambda _: None)
-    rc, out, err = _run_cli(["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=resolver)
+    resolver = GitHubReleaseResolver(
+        transport=transport, token=FAKE_SECRET_TOKEN, sleep_fn=lambda _: None
+    )
+    rc, out, err = _run_cli(
+        ["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=resolver
+    )
     assert rc == 0, err
     payload = json.loads(out)
     statuses = {e["input_name"]: e["status"] for e in payload["entries"]}
@@ -591,8 +614,12 @@ def test_adversarial_comment_association_and_duplicate_inputs_fail_closed(
     before_snap = _snapshot_tree(tmp_path)
 
     transport = SyntheticGitHubTransport({})
-    resolver = GitHubReleaseResolver(transport=transport, token=FAKE_SECRET_TOKEN, sleep_fn=lambda _: None)
-    rc, out, err = _run_cli(["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=resolver)
+    resolver = GitHubReleaseResolver(
+        transport=transport, token=FAKE_SECRET_TOKEN, sleep_fn=lambda _: None
+    )
+    rc, out, err = _run_cli(
+        ["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=resolver
+    )
     assert rc == int(ExitCode.CONFIG_OR_SOURCE_ERROR), f"stdout={out}\nstderr={err}"
     assert transport.calls == []
     assert _snapshot_tree(tmp_path) == before_snap
@@ -659,7 +686,9 @@ def test_pagination_rate_limit_and_api_failure_abort_atomically(tmp_path: Path) 
         max_retries=1,
         sleep_fn=lambda _: None,
     )
-    rc, out, err = _run_cli(["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=resolver)
+    rc, out, err = _run_cli(
+        ["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=resolver
+    )
     assert rc == int(ExitCode.OPERATIONAL_ERROR)
     assert _snapshot_tree(tmp_path) == before_snap
     _assert_no_secret_leak(FAKE_SECRET_TOKEN, out, err)
@@ -699,7 +728,9 @@ def test_timeout_and_cancellation_fail_cleanly_without_partial_writes(
         max_retries=1,
         sleep_fn=lambda _: None,
     )
-    rc, out, err = _run_cli(["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=resolver)
+    rc, out, err = _run_cli(
+        ["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=resolver
+    )
     assert rc == int(ExitCode.OPERATIONAL_ERROR)
     assert _snapshot_tree(tmp_path) == before_snap
     _assert_no_secret_leak(FAKE_SECRET_TOKEN, out, err)
@@ -728,7 +759,9 @@ def test_timeout_and_cancellation_fail_cleanly_without_partial_writes(
         ),
     }
 
-    def _interrupt_replace(_src: str | os.PathLike[str], _dst: str | os.PathLike[str]) -> None:
+    def _interrupt_replace(
+        _src: str | os.PathLike[str], _dst: str | os.PathLike[str]
+    ) -> None:
         raise KeyboardInterrupt("interrupted during replace")
 
     monkeypatch.setattr(os, "replace", _interrupt_replace)
@@ -738,7 +771,10 @@ def test_timeout_and_cancellation_fail_cleanly_without_partial_writes(
         sleep_fn=lambda _: None,
     )
     with pytest.raises(KeyboardInterrupt):
-        _run_cli(["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=cancel_resolver)
+        _run_cli(
+            ["apply", "--flake-root", str(tmp_path), "--format", "json"],
+            resolver=cancel_resolver,
+        )
     # Original flake.nix intact and temp file cleaned up
     assert _snapshot_tree(tmp_path) == before_snap
 
@@ -748,9 +784,21 @@ def test_timeout_and_cancellation_fail_cleanly_without_partial_writes(
     [
         (b"{not valid json", int(ExitCode.OPERATIONAL_ERROR), "error"),
         (b'{"not": "a list"}', int(ExitCode.OPERATIONAL_ERROR), "error"),
-        (b'[{"tag_name": "v2.0.0", "draft": NaN}]', int(ExitCode.OPERATIONAL_ERROR), "error"),
-        (b'[{"draft": false, "prerelease": false}]', int(ExitCode.OPERATIONAL_ERROR), "error"),
-        (b'[{"tag_name": "v2.0.0/../evil", "draft": false, "prerelease": false}]', 0, "no_stable_releases"),
+        (
+            b'[{"tag_name": "v2.0.0", "draft": NaN}]',
+            int(ExitCode.OPERATIONAL_ERROR),
+            "error",
+        ),
+        (
+            b'[{"draft": false, "prerelease": false}]',
+            int(ExitCode.OPERATIONAL_ERROR),
+            "error",
+        ),
+        (
+            b'[{"tag_name": "v2.0.0/../evil", "draft": false, "prerelease": false}]',
+            0,
+            "no_stable_releases",
+        ),
     ],
 )
 def test_malformed_remote_data_rejected_atomically(
@@ -811,8 +859,12 @@ def test_malformed_remote_data_rejected_atomically(
     }
 
     transport = SyntheticGitHubTransport(routes)
-    resolver = GitHubReleaseResolver(transport=transport, token=FAKE_SECRET_TOKEN, sleep_fn=lambda _: None)
-    rc, out, err = _run_cli(["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=resolver)
+    resolver = GitHubReleaseResolver(
+        transport=transport, token=FAKE_SECRET_TOKEN, sleep_fn=lambda _: None
+    )
+    rc, out, err = _run_cli(
+        ["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=resolver
+    )
     assert rc == expected_rc, f"rc={rc}, stderr={err}, stdout={out}"
     payload = json.loads(out)
     entries = {e["input_name"]: e for e in payload["entries"]}
@@ -825,20 +877,22 @@ def test_malformed_remote_data_rejected_atomically(
     _assert_no_secret_leak(FAKE_SECRET_TOKEN, out, err)
 
 
-def test_concurrent_modification_between_discovery_and_apply_aborts(tmp_path: Path) -> None:
+def test_concurrent_modification_between_discovery_and_apply_aborts(
+    tmp_path: Path,
+) -> None:
     """Concurrent edits to flake.nix during resolution trigger edit_conflict and preserve the new file."""
     flake_nix = tmp_path / "flake.nix"
     flake_nix.write_text(
         '{\n  inputs.a.url = "github:example/a/v1.0.0";\n  outputs = { self, ... }: {};\n}\n',
         encoding="utf-8",
     )
-    concurrent_text = (
-        '{\n  # concurrent edit\n  inputs.a.url = "github:example/a/v1.0.0";\n  outputs = { self, ... }: {};\n}\n'
-    )
+    concurrent_text = '{\n  # concurrent edit\n  inputs.a.url = "github:example/a/v1.0.0";\n  outputs = { self, ... }: {};\n}\n'
 
     def _mutate_during_fetch(url: str, _headers: Mapping[str, str]) -> HttpResponse:
         flake_nix.write_text(concurrent_text, encoding="utf-8")
-        return _json_response(url, [{"tag_name": "v2.0.0", "draft": False, "prerelease": False}])
+        return _json_response(
+            url, [{"tag_name": "v2.0.0", "draft": False, "prerelease": False}]
+        )
 
     routes: dict[str, Any] = {
         "https://api.github.com/repos/example/a/git/matching-refs/tags/v1.0.0": _json_response(
@@ -861,8 +915,12 @@ def test_concurrent_modification_between_discovery_and_apply_aborts(tmp_path: Pa
     }
 
     transport = SyntheticGitHubTransport(routes)
-    resolver = GitHubReleaseResolver(transport=transport, token=FAKE_SECRET_TOKEN, sleep_fn=lambda _: None)
-    rc, out, _err = _run_cli(["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=resolver)
+    resolver = GitHubReleaseResolver(
+        transport=transport, token=FAKE_SECRET_TOKEN, sleep_fn=lambda _: None
+    )
+    rc, out, _err = _run_cli(
+        ["apply", "--flake-root", str(tmp_path), "--format", "json"], resolver=resolver
+    )
     assert rc == int(ExitCode.OPERATIONAL_ERROR)
     payload = json.loads(out)
     assert any(e["code"] == "edit_conflict" for e in payload["errors"])
@@ -1092,9 +1150,13 @@ def test_pbt_apply_byte_preservation_and_idempotence(
         token=FAKE_SECRET_TOKEN,
         sleep_fn=lambda _: None,
     )
-    rc1, out1, err1 = _run_cli(["apply", "--flake-root", str(tmp_dir), "--format", "json"], resolver=resolver1)
+    rc1, out1, err1 = _run_cli(
+        ["apply", "--flake-root", str(tmp_dir), "--format", "json"], resolver=resolver1
+    )
     assert rc1 == 0, err1
-    expected_bytes = initial_bytes.replace(old_url.encode("utf-8"), new_url.encode("utf-8"), 1)
+    expected_bytes = initial_bytes.replace(
+        old_url.encode("utf-8"), new_url.encode("utf-8"), 1
+    )
     assert flake_nix.read_bytes() == expected_bytes
 
     # Second apply: strict idempotent no-op
@@ -1103,7 +1165,9 @@ def test_pbt_apply_byte_preservation_and_idempotence(
         token=FAKE_SECRET_TOKEN,
         sleep_fn=lambda _: None,
     )
-    rc2, out2, err2 = _run_cli(["apply", "--flake-root", str(tmp_dir), "--format", "json"], resolver=resolver2)
+    rc2, out2, err2 = _run_cli(
+        ["apply", "--flake-root", str(tmp_dir), "--format", "json"], resolver=resolver2
+    )
     assert rc2 == 0, err2
     payload2 = json.loads(out2)
     assert payload2["summary"]["updates"] == 0

@@ -34,7 +34,11 @@ def check_timewarrior():
             timeout=5,
         )
         return True
-    except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired):
+    except (
+        subprocess.CalledProcessError,
+        FileNotFoundError,
+        subprocess.TimeoutExpired,
+    ):
         return False
 
 
@@ -155,9 +159,7 @@ def generate_report(intervals, sort_by="hours"):
             "count": stats["count"],
             "total_hours": round(stats["total_hours"], 2),
             "days_worked": len(stats["days"]),
-            "avg_hours_per_session": round(
-                stats["total_hours"] / stats["count"], 2
-            )
+            "avg_hours_per_session": round(stats["total_hours"] / stats["count"], 2)
             if stats["count"] > 0
             else 0,
         }
@@ -219,9 +221,7 @@ def format_report(report):
     lines.append("=" * 60)
     lines.append("BY TAG")
     lines.append("=" * 60)
-    lines.append(
-        f"{'Tag':<30} {'Count':>6} {'Hours':>8} {'Avg/Session':>12}"
-    )
+    lines.append(f"{'Tag':<30} {'Count':>6} {'Hours':>8} {'Avg/Session':>12}")
     lines.append("-" * 60)
 
     for tag_info in report["by_tag"]:

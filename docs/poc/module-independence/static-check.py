@@ -36,7 +36,9 @@ def extract_attrpath(node, source: bytes) -> list[str]:
     return parts
 
 
-def check_file(path: Path, parser: Parser, own_namespace: str | None = None) -> list[dict]:
+def check_file(
+    path: Path, parser: Parser, own_namespace: str | None = None
+) -> list[dict]:
     source = path.read_bytes()
     tree = parser.parse(source)
     violations: list[dict] = []
@@ -50,7 +52,11 @@ def check_file(path: Path, parser: Parser, own_namespace: str | None = None) -> 
                 if root == "config":
                     parts = extract_attrpath(attrpath, source)
                     line = node.start_point[0] + 1
-                    if len(parts) >= 2 and parts[0] == "xdg" and parts[1] == "configFile":
+                    if (
+                        len(parts) >= 2
+                        and parts[0] == "xdg"
+                        and parts[1] == "configFile"
+                    ):
                         violations.append(
                             {
                                 "file": str(path),
@@ -68,11 +74,7 @@ def check_file(path: Path, parser: Parser, own_namespace: str | None = None) -> 
                                 "message": f"Reads generated file config.{'.'.join(parts)}; use a neutral helper or explicit option instead.",
                             }
                         )
-                    elif (
-                        own_namespace
-                        and len(parts) >= 2
-                        and parts[0] == "modules"
-                    ):
+                    elif own_namespace and len(parts) >= 2 and parts[0] == "modules":
                         full = ".".join(parts)
                         if not full.startswith(own_namespace):
                             violations.append(
@@ -100,7 +102,9 @@ def main(argv: list[str]) -> int:
             file_str, ns = arg, None
         path = Path(file_str)
         violations = check_file(path, parser, ns)
-        results.append({"file": str(path), "ok": len(violations) == 0, "violations": violations})
+        results.append(
+            {"file": str(path), "ok": len(violations) == 0, "violations": violations}
+        )
     print(json.dumps(results, indent=2))
     return 0
 

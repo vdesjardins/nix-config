@@ -6,14 +6,13 @@ import hashlib
 import json
 import os
 import stat
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 import jsonschema
 import pytest
-from referencing import Registry, Resource
-
 from flake_release_updater.editor import (
     EditConflictError,
     _apply_plan_to_file,
@@ -36,13 +35,18 @@ from flake_release_updater.planner import (
     format_plan_json,
     plan_flake_updates,
 )
+from referencing import Registry, Resource
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[1] / "schemas"
 
 
 def _load_plan_validator() -> jsonschema.Draft202012Validator:
-    plan_schema = json.loads((SCHEMAS_DIR / "plan.schema.json").read_text(encoding="utf-8"))
-    cand_schema = json.loads((SCHEMAS_DIR / "candidate.schema.json").read_text(encoding="utf-8"))
+    plan_schema = json.loads(
+        (SCHEMAS_DIR / "plan.schema.json").read_text(encoding="utf-8")
+    )
+    cand_schema = json.loads(
+        (SCHEMAS_DIR / "candidate.schema.json").read_text(encoding="utf-8")
+    )
     registry = Registry().with_resources(
         [
             ("candidate.schema.json", Resource.from_contents(cand_schema)),
@@ -67,9 +71,15 @@ class FakeTransport:
     ) -> HttpResponse:
         self.calls.append(url)
         if url not in self.responses:
-            return HttpResponse(status=404, headers={}, body=b'{"message":"Not Found"}', url=url)
+            return HttpResponse(
+                status=404, headers={}, body=b'{"message":"Not Found"}', url=url
+            )
         status, payload = self.responses[url]
-        body = json.dumps(payload).encode("utf-8") if not isinstance(payload, bytes) else payload
+        body = (
+            json.dumps(payload).encode("utf-8")
+            if not isinstance(payload, bytes)
+            else payload
+        )
         return HttpResponse(status=status, headers={}, body=body, url=url)
 
 
@@ -124,7 +134,7 @@ def test_byte_level_preservation_crlf_multibyte_multiple_atomic_updates_and_idem
         "  };\r\n"
         "  outputs = _: {};\r\n"
         "}\r\n"
-    ).encode("utf-8")
+    ).encode()
     expected_bytes = original_bytes.replace(
         b"v1.7.0?dir=pkg&shallow=1", b"v1.10.0?dir=pkg&shallow=1"
     ).replace(b"release-2.0.0?submodules=1", b"release-2.3.4?submodules=1")
@@ -138,7 +148,9 @@ def test_byte_level_preservation_crlf_multibyte_multiple_atomic_updates_and_idem
 
     responses: dict[str, tuple[int, Any]] = {}
     responses.update(_repo_responses("earendil-works", "pi", "v1.7.0", "v1.10.0"))
-    responses.update(_repo_responses("example", "tool", "release-2.0.0", "release-2.3.4"))
+    responses.update(
+        _repo_responses("example", "tool", "release-2.0.0", "release-2.3.4")
+    )
     resolver = GitHubReleaseResolver(transport=FakeTransport(responses), token=None)
 
     report1 = apply_flake_updates(flake_path, resolver=resolver)
@@ -180,7 +192,9 @@ def test_apply_aborts_without_writing_when_any_input_has_error(tmp_path: Path) -
     orig_bytes = flake_path.read_bytes()
 
     responses = _repo_responses("earendil-works", "pi", "v1.7.0", "v1.8.0")
-    responses["https://api.github.com/repos/example/broken/git/matching-refs/tags/v1.0.0"] = (
+    responses[
+        "https://api.github.com/repos/example/broken/git/matching-refs/tags/v1.0.0"
+    ] = (
         500,
         {"message": "Internal Server Error"},
     )
@@ -198,12 +212,16 @@ def test_apply_aborts_without_writing_when_any_input_has_error(tmp_path: Path) -
 
 def test_symlinks_fifos_and_wrong_destination_rejected(tmp_path: Path) -> None:
     real_flake = tmp_path / "real-flake.nix"
-    real_flake.write_text('{\n  inputs.pi.url = "github:earendil-works/pi/v1.7.0";\n}\n')
+    real_flake.write_text(
+        '{\n  inputs.pi.url = "github:earendil-works/pi/v1.7.0";\n}\n'
+    )
     link_flake = tmp_path / "flake.nix"
     link_flake.symlink_to(real_flake)
 
     resolver = GitHubReleaseResolver(
-        transport=FakeTransport(_repo_responses("earendil-works", "pi", "v1.7.0", "v1.8.0")),
+        transport=FakeTransport(
+            _repo_responses("earendil-works", "pi", "v1.7.0", "v1.8.0")
+        ),
         token=None,
     )
 
@@ -228,7 +246,9 @@ def test_symlinks_fifos_and_wrong_destination_rejected(tmp_path: Path) -> None:
     assert sibling.read_bytes() == real_flake.read_bytes()
 
 
-def test_concurrent_edit_stale_noop_and_apply_report_replay_rejected(tmp_path: Path) -> None:
+def test_concurrent_edit_stale_noop_and_apply_report_replay_rejected(
+    tmp_path: Path,
+) -> None:
     original_text = '{\n  inputs.pi.url = "github:earendil-works/pi/v1.7.0";\n}\n'
     flake_path = tmp_path / "flake.nix"
     flake_path.write_text(original_text, encoding="utf-8")
@@ -238,17 +258,23 @@ def test_concurrent_edit_stale_noop_and_apply_report_replay_rejected(tmp_path: P
     plan, inventory = plan_flake_updates(flake_path, resolver=resolver)
 
     # 1. Concurrent modification on disk before apply.
-    concurrent_text = '{\n  # edited\n  inputs.pi.url = "github:earendil-works/pi/v1.7.0";\n}\n'
+    concurrent_text = (
+        '{\n  # edited\n  inputs.pi.url = "github:earendil-works/pi/v1.7.0";\n}\n'
+    )
     flake_path.write_text(concurrent_text, encoding="utf-8")
     report = _apply_plan_to_file(flake_path, plan, inventory=inventory)
     assert report.errors[0].code == ErrorCode.EDIT_CONFLICT
     assert flake_path.read_text(encoding="utf-8") == concurrent_text
 
     # 2. Stale no-op plan fails when file drifts or disappears.
-    flake_path.write_text('{\n  inputs.pi.url = "github:earendil-works/pi/v1.8.0";\n}\n')
+    flake_path.write_text(
+        '{\n  inputs.pi.url = "github:earendil-works/pi/v1.8.0";\n}\n'
+    )
     noop_plan, noop_inv = plan_flake_updates(flake_path, resolver=resolver)
     assert noop_plan.summary.updates == 0
-    flake_path.write_text('{\n  # drifted\n  inputs.pi.url = "github:earendil-works/pi/v1.8.0";\n}\n')
+    flake_path.write_text(
+        '{\n  # drifted\n  inputs.pi.url = "github:earendil-works/pi/v1.8.0";\n}\n'
+    )
     drifted_noop = _apply_plan_to_file(flake_path, noop_plan, inventory=noop_inv)
     assert drifted_noop.errors[0].code == ErrorCode.EDIT_CONFLICT
 
@@ -264,7 +290,9 @@ def test_concurrent_edit_stale_noop_and_apply_report_replay_rejected(tmp_path: P
     assert replay.errors[0].code == ErrorCode.SCHEMA_ERROR
 
 
-def test_span_conflicts_classified_as_edit_conflict_and_no_secret_leakage(tmp_path: Path) -> None:
+def test_span_conflicts_classified_as_edit_conflict_and_no_secret_leakage(
+    tmp_path: Path,
+) -> None:
     secret_sentinel = "SUPER_SECRET_TOKEN_12345"
     original_text = (
         f'{{\n  description = "{secret_sentinel}";\n'
@@ -392,7 +420,9 @@ def test_interruption_during_replace_cleans_up_temp_file(
     resolver = GitHubReleaseResolver(transport=FakeTransport(responses), token=None)
     plan, inventory = plan_flake_updates(flake_path, resolver=resolver)
 
-    def _interrupt_replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
+    def _interrupt_replace(
+        src: str | os.PathLike[str], dst: str | os.PathLike[str]
+    ) -> None:
         raise KeyboardInterrupt("simulated cancellation")
 
     monkeypatch.setattr(os, "replace", _interrupt_replace)

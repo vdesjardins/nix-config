@@ -8,8 +8,6 @@ import os
 import re
 from pathlib import Path
 
-import pytest
-
 from flake_release_updater.cli import main as cli_main
 from flake_release_updater.github_resolver import GitHubReleaseResolver, HttpResponse
 from flake_release_updater.models import InputClassification, PlanStatus
@@ -35,7 +33,9 @@ def test_doc_examples_parse_cleanly_with_actual_parser_and_cli(tmp_path: Path) -
     """Every copyable Nix example in docs/FLAKE_RELEASE_UPDATES.md must parse with 0 errors."""
     assert DOC_PATH.is_file(), f"Missing operator doc: {DOC_PATH}"
     blocks = _extract_nix_blocks(DOC_PATH.read_text(encoding="utf-8"))
-    assert len(blocks) == 6, f"Expected 6 copyable nix blocks in doc, found {len(blocks)}"
+    assert len(blocks) == 6, (
+        f"Expected 6 copyable nix blocks in doc, found {len(blocks)}"
+    )
 
     expected_by_input = {
         "tool-dotted": InputClassification.CANDIDATE_SEMVER,
@@ -55,7 +55,9 @@ def test_doc_examples_parse_cleanly_with_actual_parser_and_cli(tmp_path: Path) -
 
         report = discover_and_annotate(flake, grammar_path=_grammar_path())
         assert report.errors == [], f"Example {idx} had errors: {report.errors}"
-        assert len(report.inputs) == 1, f"Example {idx} expected 1 input, got {report.inputs}"
+        assert len(report.inputs) == 1, (
+            f"Example {idx} expected 1 input, got {report.inputs}"
+        )
 
         rec = report.inputs[0]
         seen[rec.name] = rec.classification
@@ -83,7 +85,9 @@ def test_doc_examples_parse_cleanly_with_actual_parser_and_cli(tmp_path: Path) -
     assert seen == expected_by_input
 
 
-def test_reproducible_pi_shaped_fixture_with_skip_and_custom_tag(tmp_path: Path) -> None:
+def test_reproducible_pi_shaped_fixture_with_skip_and_custom_tag(
+    tmp_path: Path,
+) -> None:
     """Offline fixture exercising a Pi-shaped update alongside skip, custom-tag, branch, and no-ref inputs."""
     flake_text = """\
 {
@@ -112,7 +116,9 @@ def test_reproducible_pi_shaped_fixture_with_skip_and_custom_tag(tmp_path: Path)
     flake_path = tmp_path / "flake.nix"
     lock_path = tmp_path / "flake.lock"
     flake_path.write_text(flake_text, encoding="utf-8")
-    lock_original = json.dumps({"root": "root", "nodes": {"root": {"inputs": {}}}}) + "\n"
+    lock_original = (
+        json.dumps({"root": "root", "nodes": {"root": {"inputs": {}}}}) + "\n"
+    )
     lock_path.write_text(lock_original, encoding="utf-8")
 
     routes: dict[str, tuple[int, object, dict[str, str]]] = {
@@ -130,11 +136,41 @@ def test_reproducible_pi_shaped_fixture_with_skip_and_custom_tag(tmp_path: Path)
         "https://api.github.com/repos/earendil-works/pi/releases?per_page=100": (
             200,
             [
-                {"id": 1, "tag_name": "v1.7.0", "draft": False, "prerelease": False, "published_at": "2026-09-01T00:00:00Z"},
-                {"id": 2, "tag_name": "v1.10.0", "draft": False, "prerelease": False, "published_at": "2026-10-01T00:00:00Z"},
-                {"id": 3, "tag_name": "v1.8.1", "draft": False, "prerelease": False, "published_at": "2026-11-01T00:00:00Z"},
-                {"id": 4, "tag_name": "v2.0.0-rc.1", "draft": False, "prerelease": True, "published_at": "2026-12-01T00:00:00Z"},
-                {"id": 5, "tag_name": "v9.0.0", "draft": True, "prerelease": False, "published_at": "2026-12-02T00:00:00Z"},
+                {
+                    "id": 1,
+                    "tag_name": "v1.7.0",
+                    "draft": False,
+                    "prerelease": False,
+                    "published_at": "2026-09-01T00:00:00Z",
+                },
+                {
+                    "id": 2,
+                    "tag_name": "v1.10.0",
+                    "draft": False,
+                    "prerelease": False,
+                    "published_at": "2026-10-01T00:00:00Z",
+                },
+                {
+                    "id": 3,
+                    "tag_name": "v1.8.1",
+                    "draft": False,
+                    "prerelease": False,
+                    "published_at": "2026-11-01T00:00:00Z",
+                },
+                {
+                    "id": 4,
+                    "tag_name": "v2.0.0-rc.1",
+                    "draft": False,
+                    "prerelease": True,
+                    "published_at": "2026-12-01T00:00:00Z",
+                },
+                {
+                    "id": 5,
+                    "tag_name": "v9.0.0",
+                    "draft": True,
+                    "prerelease": False,
+                    "published_at": "2026-12-02T00:00:00Z",
+                },
             ],
             {},
         ),
@@ -162,8 +198,18 @@ def test_reproducible_pi_shaped_fixture_with_skip_and_custom_tag(tmp_path: Path)
         "https://api.github.com/repos/example-org/custom-tool/releases?per_page=100": (
             200,
             [
-                {"id": 10, "tag_name": "release-1.2.0", "draft": False, "prerelease": False},
-                {"id": 11, "tag_name": "release-1.3.0", "draft": False, "prerelease": False},
+                {
+                    "id": 10,
+                    "tag_name": "release-1.2.0",
+                    "draft": False,
+                    "prerelease": False,
+                },
+                {
+                    "id": 11,
+                    "tag_name": "release-1.3.0",
+                    "draft": False,
+                    "prerelease": False,
+                },
                 {"id": 12, "tag_name": "v9.9.9", "draft": False, "prerelease": False},
             ],
             {},
@@ -193,7 +239,9 @@ def test_reproducible_pi_shaped_fixture_with_skip_and_custom_tag(tmp_path: Path)
         ) -> HttpResponse:
             del timeout, max_bytes
             called_urls.append(url)
-            assert "frozen-tool" not in url, "Skipped input must never trigger GitHub API calls"
+            assert "frozen-tool" not in url, (
+                "Skipped input must never trigger GitHub API calls"
+            )
             status, body, headers = routes[url]
             return HttpResponse(
                 status=status,
@@ -244,20 +292,20 @@ def test_reproducible_pi_shaped_fixture_with_skip_and_custom_tag(tmp_path: Path)
     apply_entries = {e["input_name"]: e for e in apply_data["entries"]}
     assert apply_entries["pi"]["status"] == PlanStatus.UPDATED.value
     assert apply_entries["custom-tool"]["status"] == PlanStatus.UPDATED.value
-    expected_text = (
-        flake_text
-        .replace("github:earendil-works/pi/v1.7.0", "github:earendil-works/pi/v1.10.0", 1)
-        .replace(
-            "github:example-org/custom-tool/release-1.2.0",
-            "github:example-org/custom-tool/release-1.3.0",
-            1,
-        )
+    expected_text = flake_text.replace(
+        "github:earendil-works/pi/v1.7.0", "github:earendil-works/pi/v1.10.0", 1
+    ).replace(
+        "github:example-org/custom-tool/release-1.2.0",
+        "github:example-org/custom-tool/release-1.3.0",
+        1,
     )
     assert flake_path.read_bytes() == expected_text.encode("utf-8")
     assert lock_path.read_bytes() == lock_original.encode("utf-8")
 
 
-def test_documented_major_line_regex_allows_minor_and_rejects_major(tmp_path: Path) -> None:
+def test_documented_major_line_regex_allows_minor_and_rejects_major(
+    tmp_path: Path,
+) -> None:
     """The major-line regex documented in Section 1 must allow v1.x and reject v2.0.0."""
     doc_text = DOC_PATH.read_text(encoding="utf-8")
     pattern = r"^v(?<version>1\.[0-9]+\.[0-9]+)$"

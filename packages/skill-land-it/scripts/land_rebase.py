@@ -16,7 +16,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-
 PROTECTED_BRANCHES = frozenset({"main", "master", "develop", "trunk"})
 
 
@@ -97,7 +96,9 @@ def preflight(
 ) -> dict[str, Any]:
     git_dir = resolve_git_dir(cwd)
     if git_dir is None:
-        return fail("not_a_git_repo", "Current directory is not inside a Git repository.")
+        return fail(
+            "not_a_git_repo", "Current directory is not inside a Git repository."
+        )
 
     if is_jj_repo(cwd):
         return fail(
@@ -156,7 +157,9 @@ def preflight(
             )
 
     target_ref = f"{remote}/{base}"
-    target_oid = git_stdout(["rev-parse", "--verify", f"refs/remotes/{target_ref}"], cwd)
+    target_oid = git_stdout(
+        ["rev-parse", "--verify", f"refs/remotes/{target_ref}"], cwd
+    )
     if not target_oid:
         return fail(
             "missing_target_base",
@@ -170,7 +173,9 @@ def preflight(
         return fail("missing_head", "Could not resolve HEAD commit.")
 
     # Check task branch upstream if configured
-    upstream_ref = git_stdout(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], cwd)
+    upstream_ref = git_stdout(
+        ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], cwd
+    )
     upstream_oid: str | None = None
     upstream_remote: str | None = None
     upstream_branch: str | None = None
@@ -179,10 +184,14 @@ def preflight(
         if fetch:
             # Refresh upstream tracking ref without failing if remote branch was deleted
             run_git(["fetch", "--prune", upstream_remote, upstream_branch], cwd)
-        upstream_oid = git_stdout(["rev-parse", "--verify", f"refs/remotes/{upstream_ref}"], cwd)
+        upstream_oid = git_stdout(
+            ["rev-parse", "--verify", f"refs/remotes/{upstream_ref}"], cwd
+        )
         if upstream_oid:
             # Fail if remote task branch has commits not in local HEAD
-            is_ancestor = run_git(["merge-base", "--is-ancestor", upstream_oid, head_oid], cwd)
+            is_ancestor = run_git(
+                ["merge-base", "--is-ancestor", upstream_oid, head_oid], cwd
+            )
             if is_ancestor.returncode != 0:
                 return fail(
                     "upstream_diverged",
@@ -194,9 +203,16 @@ def preflight(
                     head_oid=head_oid,
                 )
 
-    already_based = run_git(["merge-base", "--is-ancestor", target_oid, head_oid], cwd).returncode == 0
-    ahead_count_raw = git_stdout(["rev-list", "--count", f"{target_oid}..{head_oid}"], cwd)
-    ahead_count = int(ahead_count_raw) if ahead_count_raw and ahead_count_raw.isdigit() else 0
+    already_based = (
+        run_git(["merge-base", "--is-ancestor", target_oid, head_oid], cwd).returncode
+        == 0
+    )
+    ahead_count_raw = git_stdout(
+        ["rev-list", "--count", f"{target_oid}..{head_oid}"], cwd
+    )
+    ahead_count = (
+        int(ahead_count_raw) if ahead_count_raw and ahead_count_raw.isdigit() else 0
+    )
 
     if already_based:
         status = "up_to_date"
@@ -265,7 +281,9 @@ def do_rebase(
         if fetch_again.returncode == 0
         else check["target_oid"]
     )
-    target_advanced = latest_target_oid is not None and latest_target_oid != check["target_oid"]
+    target_advanced = (
+        latest_target_oid is not None and latest_target_oid != check["target_oid"]
+    )
 
     return {
         **check,
@@ -329,8 +347,12 @@ def main(argv: list[str] | None = None) -> int:
 
     for name in ("preflight", "rebase"):
         sub = subparsers.add_parser(name)
-        sub.add_argument("--remote", required=True, help="Target remote name (e.g. origin).")
-        sub.add_argument("--base", required=True, help="Target base branch name (e.g. main).")
+        sub.add_argument(
+            "--remote", required=True, help="Target remote name (e.g. origin)."
+        )
+        sub.add_argument(
+            "--base", required=True, help="Target base branch name (e.g. main)."
+        )
         sub.add_argument(
             "--allow-protected",
             action="store_true",

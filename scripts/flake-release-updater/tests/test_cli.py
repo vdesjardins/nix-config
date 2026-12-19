@@ -8,16 +8,14 @@ import os
 import shutil
 import stat
 import subprocess
-import sys
 from pathlib import Path
 from typing import Any
 
 import jsonschema
 import pytest
-from referencing import Registry, Resource
-
 from flake_release_updater import cli
 from flake_release_updater.github_resolver import GitHubReleaseResolver, HttpResponse
+from referencing import Registry, Resource
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 INFRA_NU = REPO_ROOT / "infra.nu"
@@ -54,11 +52,15 @@ class FakeTransport:
     ) -> HttpResponse:
         self.seen_headers.append(dict(headers))
         if url not in self._responses:
-            return HttpResponse(status=404, headers={}, body=b'{"message":"Not Found"}', url=url)
+            return HttpResponse(
+                status=404, headers={}, body=b'{"message":"Not Found"}', url=url
+            )
         return self._responses[url]
 
 
-def _make_pi_upgrade_resolver(target_tag: str = "v1.8.0") -> tuple[GitHubReleaseResolver, FakeTransport]:
+def _make_pi_upgrade_resolver(
+    target_tag: str = "v1.8.0",
+) -> tuple[GitHubReleaseResolver, FakeTransport]:
     base = "https://api.github.com/repos/earendil-works/pi"
     releases_body = json.dumps(
         [
@@ -74,7 +76,10 @@ def _make_pi_upgrade_resolver(target_tag: str = "v1.8.0") -> tuple[GitHubRelease
     ).encode("utf-8")
     responses = {
         f"{base}/releases?per_page=100": HttpResponse(
-            status=200, headers={"Content-Type": "application/json"}, body=releases_body, url=f"{base}/releases?per_page=100"
+            status=200,
+            headers={"Content-Type": "application/json"},
+            body=releases_body,
+            url=f"{base}/releases?per_page=100",
         ),
         f"{base}/git/matching-refs/tags/v1.7.0": HttpResponse(
             status=200,
@@ -83,7 +88,10 @@ def _make_pi_upgrade_resolver(target_tag: str = "v1.8.0") -> tuple[GitHubRelease
             url=f"{base}/git/matching-refs/tags/v1.7.0",
         ),
         f"{base}/git/matching-refs/heads/v1.7.0": HttpResponse(
-            status=200, headers={}, body=b"[]", url=f"{base}/git/matching-refs/heads/v1.7.0"
+            status=200,
+            headers={},
+            body=b"[]",
+            url=f"{base}/git/matching-refs/heads/v1.7.0",
         ),
         f"{base}/git/matching-refs/tags/{target_tag}": HttpResponse(
             status=200,
@@ -92,7 +100,10 @@ def _make_pi_upgrade_resolver(target_tag: str = "v1.8.0") -> tuple[GitHubRelease
             url=f"{base}/git/matching-refs/tags/{target_tag}",
         ),
         f"{base}/git/matching-refs/heads/{target_tag}": HttpResponse(
-            status=200, headers={}, body=b"[]", url=f"{base}/git/matching-refs/heads/{target_tag}"
+            status=200,
+            headers={},
+            body=b"[]",
+            url=f"{base}/git/matching-refs/heads/{target_tag}",
         ),
     }
     transport = FakeTransport(responses)
@@ -110,10 +121,14 @@ def _validate_schema(data: dict[str, Any], schema_name: str) -> None:
         resources.append((schema["$id"], Resource.from_contents(schema)))
         resources.append((path.name, Resource.from_contents(schema)))
     registry = Registry().with_resources(resources)
-    jsonschema.Draft202012Validator(_load_schema(schema_name), registry=registry).validate(data)
+    jsonschema.Draft202012Validator(
+        _load_schema(schema_name), registry=registry
+    ).validate(data)
 
 
-def test_cli_discover_offline_with_spaces_and_valid_json(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_discover_offline_with_spaces_and_valid_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     monkeypatch.delenv("GH_TOKEN", raising=False)
 
@@ -124,7 +139,9 @@ def test_cli_discover_offline_with_spaces_and_valid_json(tmp_path: Path, monkeyp
 
     out = io.StringIO()
     err = io.StringIO()
-    rc = cli.main(["discover", "--flake-root", str(fixture_dir)], stdout=out, stderr=err)
+    rc = cli.main(
+        ["discover", "--flake-root", str(fixture_dir)], stdout=out, stderr=err
+    )
 
     assert rc == 0
     assert err.getvalue() == ""
@@ -140,7 +157,9 @@ def test_cli_plan_and_dry_run_preserve_files(tmp_path: Path) -> None:
     flake_file = fixture_dir / "flake.nix"
     lock_file = fixture_dir / "flake.lock"
     flake_file.write_text(SAMPLE_FLAKE, encoding="utf-8")
-    lock_file.write_text('{"root":"root","nodes":{"root":{"inputs":{}}}}\n', encoding="utf-8")
+    lock_file.write_text(
+        '{"root":"root","nodes":{"root":{"inputs":{}}}}\n', encoding="utf-8"
+    )
     orig_flake = flake_file.read_bytes()
     orig_lock = lock_file.read_bytes()
 
@@ -170,13 +189,20 @@ def test_cli_apply_updates_only_flake_nix_and_preserves_lock(tmp_path: Path) -> 
     flake_file = fixture_dir / "flake.nix"
     lock_file = fixture_dir / "flake.lock"
     flake_file.write_text(SAMPLE_FLAKE, encoding="utf-8")
-    lock_file.write_text('{"root":"root","nodes":{"root":{"inputs":{}}}}\n', encoding="utf-8")
+    lock_file.write_text(
+        '{"root":"root","nodes":{"root":{"inputs":{}}}}\n', encoding="utf-8"
+    )
     orig_lock = lock_file.read_bytes()
 
     resolver, _ = _make_pi_upgrade_resolver("v1.8.0")
     out = io.StringIO()
     err = io.StringIO()
-    rc = cli.main(["apply", "--flake-root", str(fixture_dir)], stdout=out, stderr=err, resolver=resolver)
+    rc = cli.main(
+        ["apply", "--flake-root", str(fixture_dir)],
+        stdout=out,
+        stderr=err,
+        resolver=resolver,
+    )
 
     assert rc == 0
     assert err.getvalue() == ""
@@ -184,7 +210,9 @@ def test_cli_apply_updates_only_flake_nix_and_preserves_lock(tmp_path: Path) -> 
     _validate_schema(data, "plan.schema.json")
     assert data["mode"] == "apply"
     assert data["summary"]["updates"] == 1
-    assert 'url = "github:earendil-works/pi/v1.8.0";' in flake_file.read_text(encoding="utf-8")
+    assert 'url = "github:earendil-works/pi/v1.8.0";' in flake_file.read_text(
+        encoding="utf-8"
+    )
     assert lock_file.read_bytes() == orig_lock
 
 
@@ -203,7 +231,12 @@ def test_cli_apply_read_only_destination_fails_cleanly(tmp_path: Path) -> None:
         resolver, _ = _make_pi_upgrade_resolver("v1.8.0")
         out = io.StringIO()
         err = io.StringIO()
-        rc = cli.main(["apply", "--flake-root", str(fixture_dir)], stdout=out, stderr=err, resolver=resolver)
+        rc = cli.main(
+            ["apply", "--flake-root", str(fixture_dir)],
+            stdout=out,
+            stderr=err,
+            resolver=resolver,
+        )
         assert rc == 1
         data = json.loads(out.getvalue())
         _validate_schema(data, "plan.schema.json")
@@ -213,7 +246,9 @@ def test_cli_apply_read_only_destination_fails_cleanly(tmp_path: Path) -> None:
         fixture_dir.chmod(stat.S_IRWXU)
 
 
-def test_cli_missing_grammar_reports_clear_stderr_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_missing_grammar_reports_clear_stderr_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.delenv("TREE_SITTER_NIX_GRAMMAR", raising=False)
     out = io.StringIO()
     err = io.StringIO()
@@ -255,7 +290,13 @@ def test_cli_preflight_precedence_token_env_over_missing_grammar(
     out = io.StringIO()
     err = io.StringIO()
     rc = cli.main(
-        ["plan", "--flake-root", str(tmp_path), "--token-env", "UNSET_TOKEN_FOR_PRECEDENCE"],
+        [
+            "plan",
+            "--flake-root",
+            str(tmp_path),
+            "--token-env",
+            "UNSET_TOKEN_FOR_PRECEDENCE",
+        ],
         stdout=out,
         stderr=err,
     )
@@ -325,7 +366,9 @@ def test_cli_annotation_error_exits_3_with_clean_json(tmp_path: Path) -> None:
     assert data["errors"][0]["code"] == "annotation_error"
 
 
-def test_infra_nu_discover_from_arbitrary_cwd_with_spaces_fixture(tmp_path: Path) -> None:
+def test_infra_nu_discover_from_arbitrary_cwd_with_spaces_fixture(
+    tmp_path: Path,
+) -> None:
     nu_bin = shutil.which("nu")
     if nu_bin is None:
         pytest.skip("nu not found in PATH")
@@ -341,7 +384,14 @@ def test_infra_nu_discover_from_arbitrary_cwd_with_spaces_fixture(tmp_path: Path
     env.pop("GH_TOKEN", None)
 
     proc = subprocess.run(
-        [nu_bin, str(INFRA_NU), "flake-release-update", "discover", "--flake-root", str(fixture_dir)],
+        [
+            nu_bin,
+            str(INFRA_NU),
+            "flake-release-update",
+            "discover",
+            "--flake-root",
+            str(fixture_dir),
+        ],
         cwd=arbitrary_cwd,
         env=env,
         capture_output=True,
@@ -398,7 +448,14 @@ def test_infra_nu_ignores_shadowing_module_in_caller_cwd(tmp_path: Path) -> None
     env = os.environ.copy()
     env["PYTHONPATH"] = str(caller_cwd)
     proc = subprocess.run(
-        [nu_bin, str(INFRA_NU), "flake-release-update", "discover", "--flake-root", str(fixture_dir)],
+        [
+            nu_bin,
+            str(INFRA_NU),
+            "flake-release-update",
+            "discover",
+            "--flake-root",
+            str(fixture_dir),
+        ],
         cwd=caller_cwd,
         env=env,
         capture_output=True,
@@ -411,7 +468,9 @@ def test_infra_nu_ignores_shadowing_module_in_caller_cwd(tmp_path: Path) -> None
     _validate_schema(data, "inventory.schema.json")
 
 
-def test_infra_nu_help_forwarding_and_default_root_from_unrelated_cwd(tmp_path: Path) -> None:
+def test_infra_nu_help_forwarding_and_default_root_from_unrelated_cwd(
+    tmp_path: Path,
+) -> None:
     nu_bin = shutil.which("nu")
     if nu_bin is None:
         pytest.skip("nu not found in PATH")

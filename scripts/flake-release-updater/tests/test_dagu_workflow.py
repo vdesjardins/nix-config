@@ -10,12 +10,22 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from flake_release_updater import validate_diagnostics, workflow_report
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DAG_PATH = REPO_ROOT / "hosts" / "modules" / "linux" / "shared" / "dagu" / "dags" / "nix-update.yaml"
-DAGU_NIX_PATH = REPO_ROOT / "hosts" / "modules" / "linux" / "shared" / "dagu" / "default.nix"
+DAG_PATH = (
+    REPO_ROOT
+    / "hosts"
+    / "modules"
+    / "linux"
+    / "shared"
+    / "dagu"
+    / "dags"
+    / "nix-update.yaml"
+)
+DAGU_NIX_PATH = (
+    REPO_ROOT / "hosts" / "modules" / "linux" / "shared" / "dagu" / "default.nix"
+)
 
 
 def _load_dag_docs() -> list[dict[str, Any]]:
@@ -124,14 +134,20 @@ def test_dag_structure_ordering_and_gating() -> None:
     # Gated on UPDATE_FLAKE and never swallows failures
     for step_name in ("update_flake_releases", "update_flake"):
         step = steps[step_name]
-        assert step["preconditions"] == [{"condition": "${UPDATE_FLAKE}", "expected": "true"}]
+        assert step["preconditions"] == [
+            {"condition": "${UPDATE_FLAKE}", "expected": "true"}
+        ]
         cont = step.get("continue_on") or {}
         assert cont.get("skipped") is True
         assert not cont.get("failure", False), f"{step_name} must not swallow failures"
 
     # Artifact cleanup on next run
     prepare_run = steps["prepare_repo"]["run"]
-    assert any(line.strip().startswith("rm -f ") and "/var/lib/dagu/ai-fix-notes.md" in line.split() for line in prepare_run.splitlines())
+    assert any(
+        line.strip().startswith("rm -f ")
+        and "/var/lib/dagu/ai-fix-notes.md" in line.split()
+        for line in prepare_run.splitlines()
+    )
     for artifact in (
         "/var/lib/dagu/flake-release-update.json",
         "/var/lib/dagu/flake-release-update.json.tmp",
@@ -158,10 +174,13 @@ def test_dag_structure_ordering_and_gating() -> None:
 
     # Fail-before-push, safe PR query, and SIGPIPE-free first-line extraction
     commit_run = steps["commit_and_pr"]["run"]
-    assert "--ai-fix-notes-file /var/lib/dagu/ai-fix-notes.md" in commit_run.split("--pr-body-out")[0]
+    assert (
+        "--ai-fix-notes-file /var/lib/dagu/ai-fix-notes.md"
+        in commit_run.split("--pr-body-out")[0]
+    )
     assert commit_run.index("--pr-body-out") < commit_run.index("git push --force")
     assert "gh pr list --head chore/nix-update --state open" in commit_run
-    assert 'FIRST="${MSG%%$\'\\n\'*}"' in commit_run
+    assert "FIRST=\"${MSG%%$'\\n'*}\"" in commit_run
     assert "head -n 1" not in commit_run
 
     # check_changes fails closed on git status error
@@ -171,7 +190,14 @@ def test_dag_structure_ordering_and_gating() -> None:
 
     # AI repair guardrail
     pi_fix_prompt = _step_map(fix_dag)["pi_fix"]["with"]["prompt"]
-    for required in ("append", "Attempt ${ATTEMPT}/3", "/var/lib/dagu/ai-fix-notes.md", "Triggering failure", "Root cause", "Changes made"):
+    for required in (
+        "append",
+        "Attempt ${ATTEMPT}/3",
+        "/var/lib/dagu/ai-fix-notes.md",
+        "Triggering failure",
+        "Root cause",
+        "Changes made",
+    ):
         assert required in pi_fix_prompt
     assert "unsupported or ambiguous release refs" in pi_fix_prompt
 
@@ -238,7 +264,9 @@ def test_dag_simulation_noop_skips_pr() -> None:
 
 
 @pytest.mark.parametrize("failing_step", ["update_flake_releases", "update_flake"])
-def test_dag_simulation_fatal_failures_block_downstream_and_ai_fix(failing_step: str) -> None:
+def test_dag_simulation_fatal_failures_block_downstream_and_ai_fix(
+    failing_step: str,
+) -> None:
     main_dag, _ = _load_dag_docs()
     statuses, failed = _simulate_dag(
         main_dag,
@@ -254,7 +282,9 @@ def test_dag_simulation_fatal_failures_block_downstream_and_ai_fix(failing_step:
     assert statuses["notify_discord"] == "not_run"
 
 
-def test_workflow_report_separates_release_and_lock_package_changes(tmp_path: Path) -> None:
+def test_workflow_report_separates_release_and_lock_package_changes(
+    tmp_path: Path,
+) -> None:
     release_report = tmp_path / "flake-release-update.json"
     release_report.write_text(
         json.dumps(
@@ -297,9 +327,13 @@ def test_workflow_report_separates_release_and_lock_package_changes(tmp_path: Pa
         encoding="utf-8",
     )
     commit_msg = tmp_path / "commit-msg.txt"
-    commit_msg.write_text("chore(nix): update pi to v1.8.0 and refresh locks\n", encoding="utf-8")
+    commit_msg.write_text(
+        "chore(nix): update pi to v1.8.0 and refresh locks\n", encoding="utf-8"
+    )
     changed_files = tmp_path / "changed-files.txt"
-    changed_files.write_text("flake.nix\nflake.lock\npackages/foo/default.nix\n", encoding="utf-8")
+    changed_files.write_text(
+        "flake.nix\nflake.lock\npackages/foo/default.nix\n", encoding="utf-8"
+    )
 
     pr_body_out = tmp_path / "pr-body.md"
     result_json_out = tmp_path / "last-update-result.json"
@@ -347,10 +381,21 @@ def test_workflow_report_separates_release_and_lock_package_changes(tmp_path: Pa
     assert result["release_updates"]["updated"] == [
         {"input_name": "pi", "current_ref": "v1.7.0", "target_ref": "v1.8.0"}
     ]
-    assert result["lock_and_package_files"] == ["flake.lock", "packages/foo/default.nix"]
+    assert result["lock_and_package_files"] == [
+        "flake.lock",
+        "packages/foo/default.nix",
+    ]
 
 
-@pytest.mark.parametrize("notes", [None, "  \n", "#### Attempt 1/3\n- **Root cause**: LuaJIT mismatch", "<tag>\x00" + "x" * 15_000])
+@pytest.mark.parametrize(
+    "notes",
+    [
+        None,
+        "  \n",
+        "#### Attempt 1/3\n- **Root cause**: LuaJIT mismatch",
+        "<tag>\x00" + "x" * 15_000,
+    ],
+)
 def test_ai_fix_summary(tmp_path: Path, notes: str | None) -> None:
     path = tmp_path / "notes.md"
     if notes is not None:
@@ -358,11 +403,30 @@ def test_ai_fix_summary(tmp_path: Path, notes: str | None) -> None:
     changed = tmp_path / "files"
     changed.write_text("flake.lock\npackages/pkg/patch.diff\ntests/example.py\n")
     out = tmp_path / "body"
-    assert workflow_report.main([
-        "--update-flake-enabled", "false", "--summary", "Repaired", "--ai-assisted", "true",
-        "--ai-fix-notes-file", str(path), "--pr-body-out", str(out), "--changed-files-file", str(changed),
-    ]) == 0
-    summary, files = out.read_text().split("### AI Fix Summary")[1].split("### Lock & Package Changes")
+    assert (
+        workflow_report.main(
+            [
+                "--update-flake-enabled",
+                "false",
+                "--summary",
+                "Repaired",
+                "--ai-assisted",
+                "true",
+                "--ai-fix-notes-file",
+                str(path),
+                "--pr-body-out",
+                str(out),
+                "--changed-files-file",
+                str(changed),
+            ]
+        )
+        == 0
+    )
+    summary, files = (
+        out.read_text()
+        .split("### AI Fix Summary")[1]
+        .split("### Lock & Package Changes")
+    )
     if not notes or not notes.strip():
         assert "no structured fix notes were recorded" in summary
     elif notes.startswith("<"):
@@ -419,8 +483,20 @@ def test_workflow_report_when_update_flake_skipped(tmp_path: Path) -> None:
             {
                 "schema_version": "1.0",
                 "mode": "plan",
-                "summary": {"total": 1, "updates": 1, "up_to_date": 0, "skipped": 0, "errors": 0},
-                "entries": [{"input_name": "pi", "status": "update_planned", "reason": "planned"}],
+                "summary": {
+                    "total": 1,
+                    "updates": 1,
+                    "up_to_date": 0,
+                    "skipped": 0,
+                    "errors": 0,
+                },
+                "entries": [
+                    {
+                        "input_name": "pi",
+                        "status": "update_planned",
+                        "reason": "planned",
+                    }
+                ],
                 "errors": [],
             }
         ),
@@ -428,8 +504,16 @@ def test_workflow_report_when_update_flake_skipped(tmp_path: Path) -> None:
             {
                 "schema_version": "1.0",
                 "mode": "apply",
-                "summary": {"total": 1, "updates": 0, "up_to_date": 0, "skipped": 0, "errors": 1},
-                "entries": [{"input_name": "pi", "status": "error", "reason": "api error"}],
+                "summary": {
+                    "total": 1,
+                    "updates": 0,
+                    "up_to_date": 0,
+                    "skipped": 0,
+                    "errors": 1,
+                },
+                "entries": [
+                    {"input_name": "pi", "status": "error", "reason": "api error"}
+                ],
                 "errors": [{"code": "api_error", "input_name": "pi", "message": "503"}],
             }
         ),
@@ -454,14 +538,22 @@ def test_workflow_report_rejects_invalid_or_missing_apply_report_when_enabled(
     assert rc == 1
 
 
-def test_lock_failure_diagnostic_reports_partial_update(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_lock_failure_diagnostic_reports_partial_update(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     report_path = tmp_path / "flake-release-update.json"
     report_path.write_text(
         json.dumps(
             {
                 "schema_version": "1.0",
                 "mode": "apply",
-                "summary": {"total": 1, "updates": 1, "up_to_date": 0, "skipped": 0, "errors": 0},
+                "summary": {
+                    "total": 1,
+                    "updates": 1,
+                    "up_to_date": 0,
+                    "skipped": 0,
+                    "errors": 0,
+                },
                 "entries": [
                     {
                         "input_name": "pi",
@@ -476,7 +568,9 @@ def test_lock_failure_diagnostic_reports_partial_update(tmp_path: Path, capsys: 
         ),
         encoding="utf-8",
     )
-    rc = workflow_report.main(["--lock-failure-diagnostic", "--release-report", str(report_path)])
+    rc = workflow_report.main(
+        ["--lock-failure-diagnostic", "--release-report", str(report_path)]
+    )
     assert rc == 0
     out = capsys.readouterr().out
     assert "PARTIAL UPDATE FAILURE" in out
@@ -490,7 +584,13 @@ def test_reconciles_reverted_flake_edit_and_escapes_markdown(tmp_path: Path) -> 
             {
                 "schema_version": "1.0",
                 "mode": "apply",
-                "summary": {"total": 1, "updates": 1, "up_to_date": 0, "skipped": 0, "errors": 0},
+                "summary": {
+                    "total": 1,
+                    "updates": 1,
+                    "up_to_date": 0,
+                    "skipped": 0,
+                    "errors": 0,
+                },
                 "entries": [
                     {
                         "input_name": "pi",
@@ -507,10 +607,14 @@ def test_reconciles_reverted_flake_edit_and_escapes_markdown(tmp_path: Path) -> 
     )
     # Final flake.nix reverted back to v1.7.0 during repair
     flake_path = tmp_path / "flake.nix"
-    flake_path.write_text('inputs.pi.url = "github:earendil-works/pi/v1.7.0";\n', encoding="utf-8")
+    flake_path.write_text(
+        'inputs.pi.url = "github:earendil-works/pi/v1.7.0";\n', encoding="utf-8"
+    )
 
     commit_msg = tmp_path / "commit-msg.txt"
-    commit_msg.write_text("chore(nix): update\n\n```\ncode block in msg\n```\n", encoding="utf-8")
+    commit_msg.write_text(
+        "chore(nix): update\n\n```\ncode block in msg\n```\n", encoding="utf-8"
+    )
     changed_files = tmp_path / "changed-files.txt"
     changed_files.write_text("flake.nix\npackages/a`b/default.nix\n", encoding="utf-8")
     pr_body_out = tmp_path / "pr-body.md"
@@ -553,7 +657,9 @@ def test_reconciles_reverted_flake_edit_and_escapes_markdown(tmp_path: Path) -> 
     assert "flake.nix" in result["lock_and_package_files"]
 
 
-def test_inner_redirect_isolates_devshell_stdout_and_secret_stderr(tmp_path: Path) -> None:
+def test_inner_redirect_isolates_devshell_stdout_and_secret_stderr(
+    tmp_path: Path,
+) -> None:
     """Simulate a devShell wrapper that emits a stdout banner and a secret marker on stderr."""
     out_json = tmp_path / "out.json"
     raw_err = tmp_path / "raw.err"
@@ -564,7 +670,13 @@ def test_inner_redirect_isolates_devshell_stdout_and_secret_stderr(tmp_path: Pat
         {
             "schema_version": "1.0",
             "mode": "apply",
-            "summary": {"total": 1, "updates": 1, "up_to_date": 0, "skipped": 0, "errors": 0},
+            "summary": {
+                "total": 1,
+                "updates": 1,
+                "up_to_date": 0,
+                "skipped": 0,
+                "errors": 0,
+            },
             "entries": [
                 {
                     "input_name": "pi",
@@ -613,11 +725,15 @@ def test_inner_redirect_isolates_devshell_stdout_and_secret_stderr(tmp_path: Pat
     assert secret_marker not in summary_text
 
 
-def test_validate_diagnostics_extracts_buried_error_and_drv_from_noisy_log(tmp_path: Path) -> None:
+def test_validate_diagnostics_extracts_buried_error_and_drv_from_noisy_log(
+    tmp_path: Path,
+) -> None:
     """Ensure errors buried more than 150 lines before EOF are still surfaced."""
     drv = "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-broken-pkg-1.0.drv"
     parent_drv = "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-home-manager-path.drv"
-    noisy_lines = [f"copying path '/nix/store/{i:032x}-dep-{i}' from cache..." for i in range(250)]
+    noisy_lines = [
+        f"copying path '/nix/store/{i:032x}-dep-{i}' from cache..." for i in range(250)
+    ]
     log_content = "\n".join(
         [
             "building '/nix/store/cccccccccccccccccccccccccccccccc-other.drv'...",
@@ -651,11 +767,15 @@ def test_validate_diagnostics_extracts_buried_error_and_drv_from_noisy_log(tmp_p
     assert "=== STEP LOG TAIL" in report
 
 
-def test_validate_diagnostics_handles_nix_multiline_cannot_build_format(tmp_path: Path) -> None:
+def test_validate_diagnostics_handles_nix_multiline_cannot_build_format(
+    tmp_path: Path,
+) -> None:
     """Match the real Nix 2.28+ multi-line error format observed on falcon."""
     root_drv = "/nix/store/9h6nfh7qwxvmbgkhab9dgykdr3qsk7wa-openshell-0.1.12.drv"
     hm_drv = "/nix/store/29cwnwi37pfyl7dhlhmc70cdskjjh7ah-home-manager-path.drv"
-    noisy_lines = [f"building '/nix/store/{i:032x}-bun-pkg-{i}.drv'..." for i in range(600)]
+    noisy_lines = [
+        f"building '/nix/store/{i:032x}-bun-pkg-{i}.drv'..." for i in range(600)
+    ]
     log_content = "\n".join(
         [
             f"error: Cannot build '{root_drv}'.",
@@ -721,7 +841,9 @@ def test_dag_validate_and_revalidate_diagnostics_and_fail_fast_ordering() -> Non
     revalidate_run = fix_steps["revalidate"]["run"]
     assert "validate.sh validate" in validate_run
     assert "validate.sh revalidate" in revalidate_run
-    assert validate_diagnostics.order_targets_for_revalidation("v-system\nvince-v-home".replace("PLACEHOLDER", ""))[:3] == ["prek", "v-system", "vince-v-home"]
+    assert validate_diagnostics.order_targets_for_revalidation(
+        "v-system\nvince-v-home".replace("PLACEHOLDER", "")
+    )[:3] == ["prek", "v-system", "vince-v-home"]
 
     pi_fix_prompt = fix_steps["pi_fix"]["with"]["prompt"]
     assert "/var/lib/dagu/validate.log" in pi_fix_prompt
@@ -736,7 +858,9 @@ def test_validation_runner(tmp_path: Path, retry_fails: bool) -> None:
     state = tmp_path / "state"
     state.mkdir()
     stub = tmp_path / "nix"
-    stub.write_text(f'#!{shutil.which("bash")}\n' + '''
+    stub.write_text(
+        f"#!{shutil.which('bash')}\n"
+        + """
 if [[ $1 == develop ]]; then
   echo prek >> calls
   if [[ ! -e formatted ]]; then
@@ -748,10 +872,17 @@ if [[ $1 == develop ]]; then
 fi
 target=${!#}; target=${target##*/}; echo "$target" >> calls
 [[ $target != v-system && $target != vince-v-home ]]
-''')
+"""
+    )
     stub.chmod(0o755)
-    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "DAGU_VALIDATION_STATE": str(state),
-           "DAGU_VALIDATION_ROOTS": str(tmp_path / "roots"), "RETRY_FAILS": str(retry_fails)}
+    env = {
+        **os.environ,
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "DAGU_VALIDATION_STATE": str(state),
+        "DAGU_VALIDATION_ROOTS": str(tmp_path / "roots"),
+        "RETRY_FAILS": str(retry_fails),
+    }
+
     def run(*cmd: str, check: bool = True) -> subprocess.CompletedProcess:
         return subprocess.run(cmd, cwd=tmp_path, env=env, check=check)
 
@@ -765,7 +896,10 @@ target=${!#}; target=${target##*/}; echo "$target" >> calls
     (tmp_path / "lock").write_text("unrelated update")
     script = str(scripts / "flake-release-updater/validate.sh")
     assert run("bash", script, "validate", check=False).returncode == 1
-    assert (tmp_path / "calls").read_text().splitlines() == ["prek", *validate_diagnostics.DEFAULT_TARGETS]
+    assert (tmp_path / "calls").read_text().splitlines() == [
+        "prek",
+        *validate_diagnostics.DEFAULT_TARGETS,
+    ]
     expected = (["prek"] if retry_fails else []) + ["v-system", "vince-v-home"]
     assert (state / "failed-step.txt").read_text().splitlines() == expected
     report = (state / "validate-issues.txt").read_text()
@@ -775,14 +909,22 @@ target=${!#}; target=${target##*/}; echo "$target" >> calls
         assert not notes.exists()
     else:
         assert notes.read_text().splitlines() == ["Hooks: shfmt", "sample"]
-        body = workflow_report.render_pr_body(summary="Clean", commit_msg="", release_updates={"ran": False},
-            lock_and_package_files=[], formatter_notes=notes.read_text().splitlines())
+        body = workflow_report.render_pr_body(
+            summary="Clean",
+            commit_msg="",
+            release_updates={"ran": False},
+            lock_and_package_files=[],
+            formatter_notes=notes.read_text().splitlines(),
+        )
         assert "### Automatic formatting\n- `Hooks: shfmt`\n- `sample`" in body
     (tmp_path / "calls").unlink()
     env["RETRY_FAILS"] = "False"
     assert run("bash", script, "revalidate", check=False).returncode == 1
     assert (tmp_path / "calls").read_text().splitlines() == ["prek", "v-system"]
-    assert (state / "failed-step.txt").read_text().splitlines() == ["v-system", "vince-v-home"]
+    assert (state / "failed-step.txt").read_text().splitlines() == [
+        "v-system",
+        "vince-v-home",
+    ]
 
 
 def test_dag_explicitly_uses_bash_shell() -> None:
@@ -790,5 +932,3 @@ def test_dag_explicitly_uses_bash_shell() -> None:
     main_dag, fix_dag = _load_dag_docs()
     assert main_dag.get("shell") == "bash"
     assert fix_dag.get("shell") == "bash"
-
-

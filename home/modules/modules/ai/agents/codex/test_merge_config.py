@@ -1,13 +1,15 @@
 """Regression tests for writable Codex config and Nix-owned settings."""
 
 import importlib.util
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 import tomlkit
 
-spec = importlib.util.spec_from_file_location("merge_config", Path(__file__).with_name("merge-config.py"))
+spec = importlib.util.spec_from_file_location(
+    "merge_config", Path(__file__).with_name("merge-config.py")
+)
 merger = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(merger)
 
@@ -40,7 +42,9 @@ class MergeConfigTests(unittest.TestCase):
         self.assertEqual(self.destination.stat().st_mode & 0o777, 0o600)
 
     def test_removes_disabled_module_and_preserves_runtime_changes(self):
-        self.apply('[mcp_servers.git]\ncommand = "old"\n[mcp_servers.keep]\ncommand = "keep"\n')
+        self.apply(
+            '[mcp_servers.git]\ncommand = "old"\n[mcp_servers.keep]\ncommand = "keep"\n'
+        )
         with self.destination.open("a") as output:
             output.write('[projects."/work"]\ntrust_level = "trusted"\n')
         result = self.apply('[mcp_servers.keep]\ncommand = "new"\n')

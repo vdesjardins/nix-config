@@ -1,10 +1,6 @@
 """Unit tests for tag_fuzzy_search.py script."""
 
-import json
-import sys
 from pathlib import Path
-from typing import List, Dict, Any
-import pytest
 
 
 class TestTagFuzzySearchImports:
@@ -12,11 +8,6 @@ class TestTagFuzzySearchImports:
 
     def test_imports_available(self):
         """Verify all required stdlib modules can be imported."""
-        import json
-        import subprocess
-        import difflib
-        from datetime import datetime
-        from pathlib import Path
 
         # If we get here without exception, all imports are available
         assert True
@@ -51,7 +42,7 @@ class TestTagFuzzySearchFunctions:
         script_path = Path(__file__).parent.parent / "scripts" / "tag_fuzzy_search.py"
         content = script_path.read_text()
         assert "def " in content  # Has functions
-        assert ("SequenceMatcher" in content or "difflib" in content)
+        assert "SequenceMatcher" in content or "difflib" in content
 
     def test_main_function_exists(self):
         """Verify main function is defined."""

@@ -15,7 +15,9 @@ from pathlib import Path
 SCRIPT_PATH = Path(
     os.environ.get(
         "DISPATCH_SCRIPT_PATH",
-        str(Path(__file__).resolve().parent.parent / "scripts" / "dispatch_worktree.py"),
+        str(
+            Path(__file__).resolve().parent.parent / "scripts" / "dispatch_worktree.py"
+        ),
     )
 )
 sys.path.insert(0, str(SCRIPT_PATH.parent))
@@ -40,7 +42,9 @@ def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _make_git_repo_with_remote(base: Path, repo_name: str = "demo-repo") -> tuple[Path, Path]:
+def _make_git_repo_with_remote(
+    base: Path, repo_name: str = "demo-repo"
+) -> tuple[Path, Path]:
     """Create a bare origin remote and a local clone with one commit."""
     remote = base / f"{repo_name}.git"
     remote.mkdir(parents=True)
@@ -88,7 +92,9 @@ class TestUnitHelpers(unittest.TestCase):
         )
         self.assertEqual(dw.detect_multiplexer("auto", {"HERDR_ENV": "1"}), "herdr-app")
         self.assertEqual(dw.detect_multiplexer("rex", {"HERDR_ENV": "1"}), "rex")
-        self.assertEqual(dw.detect_multiplexer("herdr-app", {"REX_BLOCK": "1"}), "herdr-app")
+        self.assertEqual(
+            dw.detect_multiplexer("herdr-app", {"REX_BLOCK": "1"}), "herdr-app"
+        )
 
     def test_detect_multiplexer_ambiguous_and_missing(self) -> None:
         with self.assertRaises(dw.DispatchError) as ctx:
@@ -109,7 +115,9 @@ class TestUnitHelpers(unittest.TestCase):
 
             # Missing settings.json -> default
             env = {"HOME": str(home), "HERDR_APP_HOME": str(herdr_home)}
-            self.assertEqual(dw.resolve_worktrees_root(env), home / ".herdr" / "worktrees")
+            self.assertEqual(
+                dw.resolve_worktrees_root(env), home / ".herdr" / "worktrees"
+            )
 
             # Tilde expansion with spaces
             settings = herdr_home / "settings.json"
@@ -132,7 +140,9 @@ class TestUnitHelpers(unittest.TestCase):
             self.assertEqual(ctx2.exception.exit_code, dw.EXIT_USAGE)
 
             # Non-string directory
-            settings.write_text(json.dumps({"worktrees": {"directory": 123}}), encoding="utf-8")
+            settings.write_text(
+                json.dumps({"worktrees": {"directory": 123}}), encoding="utf-8"
+            )
             with self.assertRaises(dw.DispatchError) as ctx3:
                 dw.resolve_worktrees_root(env)
             self.assertEqual(ctx3.exception.exit_code, dw.EXIT_USAGE)
@@ -276,7 +286,9 @@ print(json.dumps({{"space": "sp-1", "pane": "pn-1", "terminal": "tm-1"}}))
             self.assertTrue(data["envrc_present"])
             self.assertTrue(data["needs_envrc_approval"])
             self.assertTrue(Path(data["worktree_path"]).is_dir())
-            self.assertFalse(calls_log.exists(), "must not call direnv or herdr-app when untrusted")
+            self.assertFalse(
+                calls_log.exists(), "must not call direnv or herdr-app when untrusted"
+            )
 
             # Second run with --allow-envrc reuses worktree, approves direnv, and launches
             code2, data2 = self._run_cli(

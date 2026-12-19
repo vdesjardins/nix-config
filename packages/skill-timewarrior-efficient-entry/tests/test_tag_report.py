@@ -1,10 +1,6 @@
 """Unit tests for tag_report.py script."""
 
-import json
-import sys
 from pathlib import Path
-from typing import List, Dict, Any
-import pytest
 
 
 class TestTagReportImports:
@@ -12,10 +8,6 @@ class TestTagReportImports:
 
     def test_imports_available(self):
         """Verify all required stdlib modules can be imported."""
-        import json
-        import subprocess
-        from datetime import datetime, timedelta
-        from pathlib import Path
 
         # If we get here without exception, all imports are available
         assert True

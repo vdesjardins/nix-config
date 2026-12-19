@@ -57,7 +57,9 @@ def fetch_ccusage(today: str) -> dict[str, Any] | None:
     binary = shutil.which("ccusage")
     if not binary:
         return None
-    data = run_json([binary, "daily", "--json", "--by-agent", "--offline", "--since", today])
+    data = run_json(
+        [binary, "daily", "--json", "--by-agent", "--offline", "--since", today]
+    )
     if not isinstance(data, dict):
         return None
     daily = data.get("daily")
@@ -112,13 +114,18 @@ def build_payload(
             text = "󰚩 $0.00"
 
         lines.append("<b>AI Agent Usage (Today)</b>")
-        lines.append(f"Total: <b>${total_cost:.2f}</b> ({format_tokens(total_tokens)} tokens)")
+        lines.append(
+            f"Total: <b>${total_cost:.2f}</b> ({format_tokens(total_tokens)} tokens)"
+        )
 
         agents = ccusage_day.get("agents")
         if isinstance(agents, list) and agents:
             sorted_agents = sorted(
                 (a for a in agents if isinstance(a, dict)),
-                key=lambda a: (float(a.get("totalCost") or 0.0), int(a.get("totalTokens") or 0)),
+                key=lambda a: (
+                    float(a.get("totalCost") or 0.0),
+                    int(a.get("totalTokens") or 0),
+                ),
                 reverse=True,
             )
             for agent in sorted_agents:
@@ -137,7 +144,9 @@ def build_payload(
         lines.append("<b>Provider Quotas</b>")
         for entry in quotas:
             provider = str(entry.get("provider") or "Unknown")
-            account = entry.get("account") if isinstance(entry.get("account"), dict) else {}
+            account = (
+                entry.get("account") if isinstance(entry.get("account"), dict) else {}
+            )
             plan = entry.get("plan")
             suffix = account.get("label") or plan
             header = f"{provider} ({suffix})" if suffix else provider
@@ -159,7 +168,9 @@ def build_payload(
 
     if lines:
         lines.append("")
-    lines.append('<span size="small" alpha="70%">Left-click: tokscale TUI | Right-click: refresh</span>')
+    lines.append(
+        '<span size="small" alpha="70%">Left-click: tokscale TUI | Right-click: refresh</span>'
+    )
 
     if max_used >= 90.0:
         css_class = "critical"
@@ -178,7 +189,9 @@ def build_payload(
 def write_cache(path: pathlib.Path, payload: dict[str, str]) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp_name = tempfile.mkstemp(prefix=".waybar-ai-usage-", dir=str(path.parent))
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=".waybar-ai-usage-", dir=str(path.parent)
+        )
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 json.dump(payload, handle)

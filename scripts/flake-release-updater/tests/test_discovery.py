@@ -6,10 +6,6 @@ import json
 from pathlib import Path
 
 import jsonschema
-from hypothesis import given, settings
-from hypothesis import strategies as st
-from referencing import Registry, Resource
-
 from flake_release_updater import (
     SAFE_REF_RE,
     DeclarationForm,
@@ -19,6 +15,9 @@ from flake_release_updater import (
     validate_inventory,
 )
 from flake_release_updater.discovery import discover_flake_inputs, discover_flake_source
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS_DIR = ROOT / "schemas"
@@ -31,7 +30,9 @@ def _inventory_validator() -> jsonschema.Draft202012Validator:
         resources.append((schema["$id"], Resource.from_contents(schema)))
         resources.append((path.name, Resource.from_contents(schema)))
     registry = Registry().with_resources(resources)
-    schema = json.loads((SCHEMAS_DIR / "inventory.schema.json").read_text(encoding="utf-8"))
+    schema = json.loads(
+        (SCHEMAS_DIR / "inventory.schema.json").read_text(encoding="utf-8")
+    )
     return jsonschema.Draft202012Validator(schema, registry=registry)
 
 
@@ -145,7 +146,9 @@ def test_representative_repo_shapes_spans_and_classifications() -> None:
         },
     }
 
-    report = discover_flake_source(source, flake_path="/repo/flake.nix", lock_data=lock_data)
+    report = discover_flake_source(
+        source, flake_path="/repo/flake.nix", lock_data=lock_data
+    )
     validate_inventory(report)
     _inventory_validator().validate(report.to_dict())
     assert report.errors == []
@@ -173,7 +176,9 @@ def test_representative_repo_shapes_spans_and_classifications() -> None:
         source[pi.url_span.start_byte : pi.url_span.end_byte]
         == b'"github:earendil-works/pi/v1.7.0"'
     )
-    assert source[pi.binding_span.start_byte : pi.binding_span.end_byte].startswith(b"pi = {")
+    assert source[pi.binding_span.start_byte : pi.binding_span.end_byte].startswith(
+        b"pi = {"
+    )
     assert pi.lock_corroboration.status == LockCorroborationStatus.MATCHED
 
     # nixpkgs: case-insensitive owner match via nodes[root].inputs indirection (nixpkgs_6)
@@ -226,11 +231,19 @@ def test_representative_repo_shapes_spans_and_classifications() -> None:
     assert source[top.ref_span.start_byte : top.ref_span.end_byte] == b"v2.1.0"
 
     # Prerelease and custom tag are conservatively non-SemVer (until nix-dsm.3 annotations)
-    assert by_name["prerelease-pin"].classification == InputClassification.BRANCH_OR_NON_SEMVER
-    assert by_name["custom-tag"].classification == InputClassification.BRANCH_OR_NON_SEMVER
+    assert (
+        by_name["prerelease-pin"].classification
+        == InputClassification.BRANCH_OR_NON_SEMVER
+    )
+    assert (
+        by_name["custom-tag"].classification == InputClassification.BRANCH_OR_NON_SEMVER
+    )
 
     # Non-GitHub inputs
-    assert by_name["supported-systems"].classification == InputClassification.UNSUPPORTED_URL_FORM
+    assert (
+        by_name["supported-systems"].classification
+        == InputClassification.UNSUPPORTED_URL_FORM
+    )
     assert (
         by_name["supported-systems"].lock_corroboration.status
         == LockCorroborationStatus.NOT_APPLICABLE
@@ -262,7 +275,9 @@ def test_unsupported_url_forms_and_disallowed_query_params() -> None:
   };
 }
 """
-    report = discover_flake_source(source, lock_data={"root": "root", "nodes": {"root": {}}})
+    report = discover_flake_source(
+        source, lock_data={"root": "root", "nodes": {"root": {}}}
+    )
     validate_inventory(report)
     _inventory_validator().validate(report.to_dict())
     assert report.errors == []
@@ -276,7 +291,9 @@ def test_unsupported_url_forms_and_disallowed_query_params() -> None:
 
 def test_missing_and_malformed_lock_files(tmp_path: Path) -> None:
     flake = tmp_path / "flake.nix"
-    flake.write_text('{ inputs.pi.url = "github:earendil-works/pi/v1.7.0"; }\n', encoding="utf-8")
+    flake.write_text(
+        '{ inputs.pi.url = "github:earendil-works/pi/v1.7.0"; }\n', encoding="utf-8"
+    )
 
     # Missing flake.lock
     missing_report = discover_flake_inputs(flake)
@@ -332,7 +349,9 @@ def test_adversarial_query_values_and_url_boundaries() -> None:
   };
 }
 """
-    report = discover_flake_source(source, lock_data={"root": "root", "nodes": {"root": {}}})
+    report = discover_flake_source(
+        source, lock_data={"root": "root", "nodes": {"root": {}}}
+    )
     validate_inventory(report)
     _inventory_validator().validate(report.to_dict())
     assert report.errors == []
@@ -407,7 +426,9 @@ def test_dynamic_and_empty_attrpaths_fail_closed_consistently() -> None:
 def test_metadata_only_nested_flake_false_and_lock_hardening(tmp_path: Path) -> None:
     # Separate metadata-only nested block updates is_flake on dotted URL input
     source = b'{ inputs.x.url = "github:o/r/v1.2.3"; inputs.x = { flake = false; }; }\n'
-    report = discover_flake_source(source, lock_data={"root": "root", "nodes": {"root": {}}})
+    report = discover_flake_source(
+        source, lock_data={"root": "root", "nodes": {"root": {}}}
+    )
     validate_inventory(report)
     _inventory_validator().validate(report.to_dict())
     assert report.errors == []
@@ -416,12 +437,17 @@ def test_metadata_only_nested_flake_false_and_lock_hardening(tmp_path: Path) -> 
 
     # Deeply nested JSON (RecursionError) in flake.lock yields malformed_lock without crashing
     flake = tmp_path / "flake.nix"
-    flake.write_text('{ inputs.pi.url = "github:earendil-works/pi/v1.7.0"; }\n', encoding="utf-8")
+    flake.write_text(
+        '{ inputs.pi.url = "github:earendil-works/pi/v1.7.0"; }\n', encoding="utf-8"
+    )
     (tmp_path / "flake.lock").write_text("[" * 5000 + "]" * 5000, encoding="utf-8")
     deep_report = discover_flake_inputs(flake)
     validate_inventory(deep_report)
     _inventory_validator().validate(deep_report.to_dict())
-    assert deep_report.inputs[0].lock_corroboration.status == LockCorroborationStatus.MALFORMED_LOCK
+    assert (
+        deep_report.inputs[0].lock_corroboration.status
+        == LockCorroborationStatus.MALFORMED_LOCK
+    )
 
     # Ill-typed original.ref (int 42) and non-dict nodes[root].inputs ([]) -> malformed_lock
     bad_ref_type = discover_flake_source(
@@ -430,11 +456,16 @@ def test_metadata_only_nested_flake_false_and_lock_hardening(tmp_path: Path) -> 
             "root": "root",
             "nodes": {
                 "root": {"inputs": {"x": "x"}},
-                "x": {"original": {"type": "github", "owner": "o", "repo": "r", "ref": 42}},
+                "x": {
+                    "original": {"type": "github", "owner": "o", "repo": "r", "ref": 42}
+                },
             },
         },
     )
-    assert bad_ref_type.inputs[0].lock_corroboration.status == LockCorroborationStatus.MALFORMED_LOCK
+    assert (
+        bad_ref_type.inputs[0].lock_corroboration.status
+        == LockCorroborationStatus.MALFORMED_LOCK
+    )
 
     bad_root_inputs = discover_flake_source(
         b'{ inputs.x.url = "github:o/r"; }\n',
@@ -449,8 +480,10 @@ def test_metadata_only_nested_flake_false_and_lock_hardening(tmp_path: Path) -> 
 def test_multibyte_utf8_exact_byte_spans_and_columns() -> None:
     source = (
         '{ /* é */ inputs."工具" = { url = /* π */ "github:o/r/v1.2.3"; flake = false; }; }\n'
-    ).encode("utf-8")
-    report = discover_flake_source(source, lock_data={"root": "root", "nodes": {"root": {}}})
+    ).encode()
+    report = discover_flake_source(
+        source, lock_data={"root": "root", "nodes": {"root": {}}}
+    )
     validate_inventory(report)
     _inventory_validator().validate(report.to_dict())
     assert report.errors == []
@@ -459,13 +492,14 @@ def test_multibyte_utf8_exact_byte_spans_and_columns() -> None:
     item = report.inputs[0]
     assert item.name == "工具"
     assert item.is_flake is False
-    expected_binding = 'inputs."工具" = { url = /* π */ "github:o/r/v1.2.3"; flake = false; };'.encode(
-        "utf-8"
-    )
+    expected_binding = 'inputs."工具" = { url = /* π */ "github:o/r/v1.2.3"; flake = false; };'.encode()
     expected_url = b'"github:o/r/v1.2.3"'
     expected_ref = b"v1.2.3"
 
-    assert source[item.binding_span.start_byte : item.binding_span.end_byte] == expected_binding
+    assert (
+        source[item.binding_span.start_byte : item.binding_span.end_byte]
+        == expected_binding
+    )
     assert source[item.url_span.start_byte : item.url_span.end_byte] == expected_url
     assert item.ref_span is not None
     assert source[item.ref_span.start_byte : item.ref_span.end_byte] == expected_ref
@@ -480,12 +514,11 @@ def test_multibyte_utf8_exact_byte_spans_and_columns() -> None:
 
 
 _JSON_VALUE = st.recursive(
-    st.none()
-    | st.booleans()
-    | st.integers(-10_000, 10_000)
-    | st.text(max_size=24),
-    lambda children: st.lists(children, max_size=4)
-    | st.dictionaries(st.text(max_size=12), children, max_size=4),
+    st.none() | st.booleans() | st.integers(-10_000, 10_000) | st.text(max_size=24),
+    lambda children: (
+        st.lists(children, max_size=4)
+        | st.dictionaries(st.text(max_size=12), children, max_size=4)
+    ),
     max_leaves=20,
 )
 
@@ -515,8 +548,10 @@ def test_pbt_fuzzed_urls_preserve_span_and_safety_invariants(
     prefix: str, url_body: str
 ) -> None:
     url = prefix + url_body
-    source = f'{{ inputs.pkg.url = "{url}"; }}\n'.encode("utf-8")
-    report = discover_flake_source(source, lock_data={"root": "root", "nodes": {"root": {}}})
+    source = f'{{ inputs.pkg.url = "{url}"; }}\n'.encode()
+    report = discover_flake_source(
+        source, lock_data={"root": "root", "nodes": {"root": {}}}
+    )
     validate_inventory(report)
     _inventory_validator().validate(report.to_dict())
     assert report.errors == []
@@ -527,9 +562,9 @@ def test_pbt_fuzzed_urls_preserve_span_and_safety_invariants(
         assert item.github is not None
         assert item.github.ref is not None
         assert SAFE_REF_RE.fullmatch(item.github.ref)
-        assert source[item.ref_span.start_byte : item.ref_span.end_byte] == item.github.ref.encode(
-            "utf-8"
-        )
+        assert source[
+            item.ref_span.start_byte : item.ref_span.end_byte
+        ] == item.github.ref.encode("utf-8")
     if item.github is not None and item.github.query is not None:
         assert "#" not in item.github.query
         assert not any(ch.isspace() for ch in item.github.query)
@@ -544,7 +579,9 @@ def test_pbt_arbitrary_lock_json_never_crashes(lock_payload: object) -> None:
     _inventory_validator().validate(report.to_dict())
     assert report.errors == []
     assert len(report.inputs) == 1
-    assert isinstance(report.inputs[0].lock_corroboration.status, LockCorroborationStatus)
+    assert isinstance(
+        report.inputs[0].lock_corroboration.status, LockCorroborationStatus
+    )
 
 
 @settings(max_examples=100, deadline=None)
@@ -563,9 +600,11 @@ def test_pbt_utf8_comment_and_quoted_name_exact_spans(
     ref = f"v{major}.{minor}.{patch}"
     url = f"github:owner/repo/{ref}"
     binding_str = f'inputs."{name}" = {{ url = "{url}"; }};'
-    source = f"{{ /* {comment} */ {binding_str} }}\n".encode("utf-8")
+    source = f"{{ /* {comment} */ {binding_str} }}\n".encode()
 
-    report = discover_flake_source(source, lock_data={"root": "root", "nodes": {"root": {}}})
+    report = discover_flake_source(
+        source, lock_data={"root": "root", "nodes": {"root": {}}}
+    )
     validate_inventory(report)
     assert report.errors == []
     assert len(report.inputs) == 1
@@ -574,10 +613,13 @@ def test_pbt_utf8_comment_and_quoted_name_exact_spans(
     assert item.name == name
     assert item.classification == InputClassification.CANDIDATE_SEMVER
     expected_binding = binding_str.encode("utf-8")
-    expected_url = f'"{url}"'.encode("utf-8")
+    expected_url = f'"{url}"'.encode()
     expected_ref = ref.encode("utf-8")
 
-    assert source[item.binding_span.start_byte : item.binding_span.end_byte] == expected_binding
+    assert (
+        source[item.binding_span.start_byte : item.binding_span.end_byte]
+        == expected_binding
+    )
     assert source[item.url_span.start_byte : item.url_span.end_byte] == expected_url
     assert item.ref_span is not None
     assert source[item.ref_span.start_byte : item.ref_span.end_byte] == expected_ref

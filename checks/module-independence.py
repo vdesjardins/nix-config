@@ -145,7 +145,9 @@ def extract_attrpath(node, source: bytes) -> AttrPath:
 def tuple_has_prefix(target: AttrPath, prefix: tuple[str, ...]) -> bool:
     if len(target) < len(prefix):
         return False
-    return all(target[i] is not None and target[i] == prefix[i] for i in range(len(prefix)))
+    return all(
+        target[i] is not None and target[i] == prefix[i] for i in range(len(prefix))
+    )
 
 
 def is_shared_interface(target: AttrPath) -> bool:
@@ -283,7 +285,9 @@ def extract_function_params(node, source: bytes) -> set[str]:
                 name_node = child.child_by_field_name("name")
                 if name_node is not None:
                     names.add(
-                        source[name_node.start_byte : name_node.end_byte].decode("utf-8")
+                        source[name_node.start_byte : name_node.end_byte].decode(
+                            "utf-8"
+                        )
                     )
     return names
 
@@ -415,18 +419,28 @@ def check_file(
                             if attr.type == "inherited_attrs":
                                 for a in attr.children:
                                     if a.type == "identifier":
-                                        aname = source[a.start_byte : a.end_byte].decode("utf-8")
+                                        aname = source[
+                                            a.start_byte : a.end_byte
+                                        ].decode("utf-8")
                                         next_env[aname] = env.get(aname)
                     elif child.type == "inherit_from":
                         expr = child.child_by_field_name("expression")
-                        base = resolve_config_path(expr, source, env) if expr is not None else None
+                        base = (
+                            resolve_config_path(expr, source, env)
+                            if expr is not None
+                            else None
+                        )
                         for attr in child.children:
                             if attr.type == "inherited_attrs":
                                 for a in attr.children:
                                     if a.type == "identifier":
-                                        aname = source[a.start_byte : a.end_byte].decode("utf-8")
+                                        aname = source[
+                                            a.start_byte : a.end_byte
+                                        ].decode("utf-8")
                                         next_env[aname] = (
-                                            base + (aname,) if base is not None else None
+                                            base + (aname,)
+                                            if base is not None
+                                            else None
                                         )
                 # Resolve simple aliases against outer + already-resolved let bindings.
                 for name, expr in simple_bindings:
@@ -474,16 +488,33 @@ def check_file(
                         if child.type == "inherited_attrs":
                             for attr in child.children:
                                 if attr.type == "identifier":
-                                    aname = source[attr.start_byte : attr.end_byte].decode("utf-8")
-                                    record_read(attr.start_point[0] + 1, base + (aname,))
+                                    aname = source[
+                                        attr.start_byte : attr.end_byte
+                                    ].decode("utf-8")
+                                    record_read(
+                                        attr.start_point[0] + 1, base + (aname,)
+                                    )
                                 elif attr.type == "string_expression":
-                                    if any(sub.type == "interpolation" for sub in attr.children):
-                                        record_read(attr.start_point[0] + 1, base + (None,))
+                                    if any(
+                                        sub.type == "interpolation"
+                                        for sub in attr.children
+                                    ):
+                                        record_read(
+                                            attr.start_point[0] + 1, base + (None,)
+                                        )
                                     else:
-                                        raw = source[attr.start_byte : attr.end_byte].decode("utf-8")
-                                        if len(raw) >= 2 and raw[0] == '"' and raw[-1] == '"':
+                                        raw = source[
+                                            attr.start_byte : attr.end_byte
+                                        ].decode("utf-8")
+                                        if (
+                                            len(raw) >= 2
+                                            and raw[0] == '"'
+                                            and raw[-1] == '"'
+                                        ):
                                             raw = raw[1:-1]
-                                        record_read(attr.start_point[0] + 1, base + (raw,))
+                                        record_read(
+                                            attr.start_point[0] + 1, base + (raw,)
+                                        )
                     return
 
         for child in node.children:

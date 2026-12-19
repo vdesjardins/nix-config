@@ -20,8 +20,7 @@ Options:
 import json
 import subprocess
 import sys
-from datetime import datetime, timedelta
-from pathlib import Path
+from datetime import datetime
 
 
 def check_timewarrior():
@@ -34,7 +33,11 @@ def check_timewarrior():
             timeout=5,
         )
         return True
-    except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired):
+    except (
+        subprocess.CalledProcessError,
+        FileNotFoundError,
+        subprocess.TimeoutExpired,
+    ):
         return False
 
 
