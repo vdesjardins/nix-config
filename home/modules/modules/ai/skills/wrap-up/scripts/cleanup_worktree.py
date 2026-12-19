@@ -9,9 +9,10 @@ Deterministic stdlib-only helper for Step 2 of wrap-up:
      mutation so newer local commits or unrelated worktrees are never deleted.
   4. Short-circuits idempotently (`already_clean`, exit 0) when neither the
      target worktree nor the local branch remains.
-  5. Checks `git status --porcelain --untracked-files=all --ignored=matching` on
-     the checkout being modified, blocking on uncommitted changes or ignored
-     local files (unless `--allow-ignored` is passed).
+  5. Checks `git status --porcelain --untracked-files=all` on the checkout being
+     modified, blocking on tracked changes (staged or not) and non-ignored
+     untracked files. Git-ignored files never block; they are removed with the
+     worktree.
   6. Runs mutations from the primary checkout, including when invoked inside
      the linked worktree. Safely removes the linked worktree and deletes the local branch (`git branch -d`,
      falling back to CAS `git update-ref -d refs/heads/<branch> <headRefOid>`
@@ -21,7 +22,7 @@ Exit codes:
   0: Cleanup completed (`cleaned`), already clean (`already_clean`), or
      dry-run succeeded (`dry_run`).
   2: Blocked by non-transient state (PR not MERGED, OID/branch mismatch, dirty
-     worktree, ignored files in worktree, locked worktree, bare repo, or branch checked out elsewhere).
+     worktree, locked worktree, bare repo, or branch checked out elsewhere).
   4: CLI/API/git/OS error (e.g. missing `gh`/`git`, API failure, invalid JSON,
      not a git repo).
 """
@@ -288,31 +289,22 @@ def list_worktrees(
 
 
 def check_worktree_status(
-    runner: CommandRunner, target_dir: Path, *, check_ignored: bool
+    runner: CommandRunner, target_dir: Path
 ) -> tuple[str, str | None]:
-    """Return (state, detail) where state is 'clean' | 'dirty' | 'ignored' | 'error'."""
+    """Return (state, detail) where state is 'clean' | 'dirty' | 'error'."""
     cmd = ["git", "status", "--porcelain", "--untracked-files=all"]
-    if check_ignored:
-        cmd.append("--ignored=matching")
     res = runner(cmd, cwd=target_dir)
     if res.returncode != 0:
         err = (res.stderr or res.stdout).strip()
         return "error", err or "git status --porcelain failed"
 
     dirty_lines: list[str] = []
-    ignored_lines: list[str] = []
     for line in res.stdout.splitlines():
-        if not line:
-            continue
-        if line.startswith("!! "):
-            ignored_lines.append(line)
-        else:
+        if line:
             dirty_lines.append(line)
 
     if dirty_lines:
         return "dirty", "\n".join(dirty_lines)
-    if check_ignored and ignored_lines:
-        return "ignored", "\n".join(ignored_lines)
     return "clean", None
 
 
@@ -353,7 +345,6 @@ def run_cleanup(
     process_cwd: Path | None = None,
     dry_run: bool = False,
     prune: bool = False,
-    allow_ignored: bool = False,
     runner: CommandRunner = default_runner,
 ) -> CleanupOutcome:
     actual_process_cwd = _resolve_path(
@@ -686,11 +677,7 @@ def run_cleanup(
     )
     if target_worktree is not None or need_checkout_base:
         status_dir = target_worktree if target_worktree is not None else main_repo
-        status_state, status_detail = check_worktree_status(
-            runner,
-            status_dir,
-            check_ignored=(target_worktree is not None and not allow_ignored),
-        )
+        status_state, status_detail = check_worktree_status(runner, status_dir)
         if status_state == "error":
             return CleanupOutcome(
                 status="error",
@@ -716,27 +703,6 @@ def run_cleanup(
                 message=(
                     f"Uncommitted changes detected in {status_dir}; "
                     "refusing to remove worktree or delete local branch."
-                ),
-                exit_code=2,
-                pr_number=pr_number,
-                pr_url=pr_url,
-                pr_state=pr_state,
-                head_oid=head_oid,
-                branch=target_branch,
-                base_branch=base_ref,
-                is_linked_worktree=is_linked,
-                worktree_path=str(target_worktree) if target_worktree else None,
-                main_repo_path=str(main_repo),
-                cwd_in_worktree=cwd_in_worktree,
-                dry_run=dry_run,
-            )
-        if status_state == "ignored":
-            return CleanupOutcome(
-                status="blocked",
-                reason="ignored_files_present",
-                message=(
-                    f"Ignored local files detected in {status_dir} (pass --allow-ignored "
-                    "to remove them with the worktree)."
                 ),
                 exit_code=2,
                 pr_number=pr_number,
@@ -1014,11 +980,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Also run `git fetch --prune` after cleanup.",
     )
-    parser.add_argument(
-        "--allow-ignored",
-        action="store_true",
-        help="Allow removing a linked worktree that contains gitignored local files.",
-    )
     return parser.parse_args(argv)
 
 
@@ -1032,7 +993,6 @@ def main(argv: list[str] | None = None) -> int:
         cwd=Path(args.cwd) if args.cwd else None,
         dry_run=args.dry_run,
         prune=args.prune,
-        allow_ignored=args.allow_ignored,
     )
     print(json.dumps(outcome.to_dict(), indent=2))
     return outcome.exit_code

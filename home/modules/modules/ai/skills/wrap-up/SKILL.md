@@ -83,14 +83,15 @@ Run this step only after the remote PR is confirmed `MERGED`.
    this skill's directory) while staying in the target repository checkout,
    passing the exact PR URL or number verified in Step 1. The helper re-verifies
    `gh pr view` reports `state == "MERGED"` and matches `headRefOid`, checks
-   `git status --porcelain --untracked-files=all --ignored=matching`, removes
+   `git status --porcelain --untracked-files=all` (Git-ignored files such as
+   build output never block and are removed with the worktree), removes
    the verified linked worktree from the main checkout even when invoked
    inside the linked worktree, and deletes the local branch (`-d`, or
    `git update-ref -d` pinned to `headRefOid` for squashed/rebased PRs):
 
    ```bash
    python3 <skill-dir>/scripts/cleanup_worktree.py \
-     [--dry-run] --prune [--allow-ignored] <pr-url-or-number>
+     [--dry-run] --prune <pr-url-or-number>
    ```
 
 2. **Handle the helper's JSON output and exit code**:
@@ -101,8 +102,8 @@ Run this step only after the remote PR is confirmed `MERGED`.
      review `planned_commands` and re-run without `--dry-run` to execute.
    - **`status: "blocked"` (exit 2)** — PR is not `MERGED` (`OPEN`, `CLOSED`,
      or not found), local tip does not match `headRefOid`, worktree/branch
-     mismatch, locked worktree, uncommitted changes (`dirty_worktree`), or
-     ignored local files (`ignored_files_present`): **Stop and report the exact
+     mismatch, locked worktree, or tracked changes or non-ignored
+     untracked files (`dirty_worktree`): **Stop and report the exact
      reason.** Leave the worktree and local branch intact.
    - **`status: "error"` (exit 4)** — `gh`, `git`, or OS error: **Stop and
      report the error** without forcing destructive cleanup.
