@@ -57,18 +57,22 @@ different provider without a configured CLI, stop and report the gap.
      the strategy flag so `gh pr merge` enqueues the PR normally. **Never pass
      `--admin`** or disable branch protections.
 
-   - **`status: "blocked"` (exit 2)** — failed, cancelled, or stale checks;
-     head commit changed; draft; conflicts; missing required reviews; behind
-     base; policy block; closed PR; or no PR found: **Stop and report the
-     exact reason and failing/missing checks.** Leave the worktree and local
-     branch intact.
+   - **`status: "blocked"`, `reason: "no_pr"` (exit 2)**: There is nothing to
+     wait for or merge. Skip the rest of Step 1 without polling and continue to
+     Step 2, which verifies the branch is safe to remove without a PR.
+
+   - **Any other `status: "blocked"` (exit 2)** — failed, cancelled, or stale
+     checks; head commit changed; draft; conflicts; missing required reviews;
+     behind base; policy block; or closed PR: **Stop and report the exact
+     reason and failing/missing checks.** Leave the worktree and local branch
+     intact.
 
    - **`status: "timeout"` (exit 3)** or **`status: "error"` (exit 4)** —
      pending/missing checks timed out or CLI/API/rate-limit errors persisted:
      **Stop and report the timeout or API error.** Never treat empty check
      output or API errors as success, and leave local state intact.
 
-3. **Confirm merge completion before Step 2**:
+3. **Confirm merge completion before Step 2** (skip when there is no PR):
    - Re-query `gh pr view <pr_number> --json state,mergedAt,url`.
    - Proceed to Step 2 **only** when `state` is `MERGED`.
    - If `gh pr merge` fails, or if the PR was enqueued in a merge queue and is
@@ -77,11 +81,17 @@ different provider without a configured CLI, stop and report the gap.
 
 ## Step 2: Remove Worktree and Delete Local Branch
 
-Run this step only after the remote PR is confirmed `MERGED`.
+Run this step only after the remote PR is confirmed `MERGED`, or when Step 1
+reported `no_pr`. An open PR never reaches this step.
 
 1. **Run the deterministic cleanup helper** (`scripts/cleanup_worktree.py` from
    this skill's directory) while staying in the target repository checkout,
-   passing the exact PR URL or number verified in Step 1. The helper re-verifies
+   passing the exact PR URL or number verified in Step 1 (omit it when there is
+   no PR; the helper then uses the current branch, or `--branch`). With no PR
+   the helper treats the branch as cleanable only when its tip is already
+   contained in the base branch (e.g. no commits or modifications to land); the
+   same cleanliness checks apply and no merge wait happens. Otherwise it
+   re-verifies
    `gh pr view` reports `state == "MERGED"` and matches `headRefOid`, checks
    `git status --porcelain --untracked-files=all` (Git-ignored files such as
    build output never block and are removed with the worktree), removes
@@ -100,8 +110,9 @@ Run this step only after the remote PR is confirmed `MERGED`.
      directory for subsequent commands; the original directory may be gone.
    - **`status: "dry_run"` (exit 0)**: Verification passed with no mutations;
      review `planned_commands` and re-run without `--dry-run` to execute.
-   - **`status: "blocked"` (exit 2)** — PR is not `MERGED` (`OPEN`, `CLOSED`,
-     or not found), local tip does not match `headRefOid`, worktree/branch
+   - **`status: "blocked"` (exit 2)** — PR is not `MERGED` (`OPEN` or
+     `CLOSED`), no PR exists and the branch has commits missing from the base
+     branch (`unmerged_commits`), local tip does not match `headRefOid`, worktree/branch
      mismatch, locked worktree, or tracked changes or non-ignored
      untracked files (`dirty_worktree`): **Stop and report the exact
      reason.** Leave the worktree and local branch intact.
@@ -129,6 +140,7 @@ Run this step only after the remote PR is confirmed `MERGED`.
 Provide a concise summary covering:
 
 - **PR**: merged (or already merged) with URL, verified head SHA, check summary,
-  and merge method; or the exact blocker/timeout/error if stopped.
+  and merge method; "no PR" when none existed; or the exact
+  blocker/timeout/error if stopped.
 - **Cleanup**: worktree removal and local/remote branch deletion status.
 - **Ticket**: updated ticket link/ID, or why no ticket update was needed.
