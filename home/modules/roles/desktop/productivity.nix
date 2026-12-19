@@ -13,7 +13,13 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules.desktop.tools.logseq.enable = true;
-    modules.desktop.tools.spacedrive.enable = false;
+    modules.desktop.tools = {
+      logseq.enable = true;
+      obsidian = {
+        enable = true;
+        vaults.main = {};
+      };
+      spacedrive.enable = false;
+    };
   };
 }
