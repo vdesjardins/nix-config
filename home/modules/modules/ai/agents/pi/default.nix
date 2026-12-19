@@ -7,7 +7,7 @@
 }: let
   inherit (lib) mkIf;
   inherit (lib.options) mkEnableOption mkOption;
-  inherit (lib.types) attrsOf anything either lines listOf package str;
+  inherit (lib.types) attrsOf anything either lines listOf package path str;
 
   cfg = config.modules.ai.agents.pi;
 
@@ -95,6 +95,15 @@ in {
           Review the staged changes for bugs and security issues.
         '';
       };
+    };
+
+    extensions = mkOption {
+      type = attrsOf path;
+      default = {};
+      description = ''
+        Extension files installed to ~/.pi/agent/extensions/<name>, loaded by
+        pi on start. Each owning module registers its own entry.
+      '';
     };
 
     keybindings = mkOption {
@@ -211,7 +220,12 @@ in {
           name: content:
             lib.nameValuePair ".pi/agent/prompts/${name}.md" {text = content;}
         )
-        cfg.prompts;
+        cfg.prompts
+        // lib.mapAttrs' (
+          name: source:
+            lib.nameValuePair ".pi/agent/extensions/${name}" {inherit source;}
+        )
+        cfg.extensions;
     };
 
     # Inject piEnv vars into Hyprland env directives when Hyprland is enabled.

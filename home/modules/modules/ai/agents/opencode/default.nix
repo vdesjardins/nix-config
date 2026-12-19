@@ -27,6 +27,15 @@ in {
   options.modules.ai.agents.opencode = {
     enable = mkEnableOption "opencode";
 
+    plugins = mkOption {
+      type = types.attrsOf types.path;
+      default = {};
+      description = ''
+        Plugin files installed to ~/.config/opencode/plugins/<name>. Each
+        owning module registers its own entry.
+      '';
+    };
+
     daemon = {
       enable = mkOption {
         type = types.bool;
@@ -251,42 +260,47 @@ in {
       };
     };
 
-    xdg.configFile = {
-      "opencode/dcp.jsonc".text = builtins.toJSON {
-        "$schema" = "https://raw.githubusercontent.com/Opencode-DCP/opencode-dynamic-context-pruning/master/dcp.schema.json";
-        enabled = true;
-        debug = false;
-        pruneNotification = "detailed";
-        pruneNotificationType = "chat";
-        commands = {
+    xdg.configFile =
+      lib.mapAttrs' (
+        name: source: lib.nameValuePair "opencode/plugins/${name}" {inherit source;}
+      )
+      cfg.plugins
+      // {
+        "opencode/dcp.jsonc".text = builtins.toJSON {
+          "$schema" = "https://raw.githubusercontent.com/Opencode-DCP/opencode-dynamic-context-pruning/master/dcp.schema.json";
           enabled = true;
-          protectedTools = [];
-        };
-        turnProtection = {
-          enabled = false;
-          turns = 4;
-        };
-        protectedFilePatterns = [];
-        compress = {
-          permission = "allow";
-          showCompression = false;
-          maxContextLimit = 100000;
-          nudgeFrequency = 10;
-          protectedTools = [];
-        };
-        strategies = {
-          deduplication = {
+          debug = false;
+          pruneNotification = "detailed";
+          pruneNotificationType = "chat";
+          commands = {
             enabled = true;
             protectedTools = [];
           };
-          purgeErrors = {
-            enabled = true;
+          turnProtection = {
+            enabled = false;
             turns = 4;
+          };
+          protectedFilePatterns = [];
+          compress = {
+            permission = "allow";
+            showCompression = false;
+            maxContextLimit = 100000;
+            nudgeFrequency = 10;
             protectedTools = [];
+          };
+          strategies = {
+            deduplication = {
+              enabled = true;
+              protectedTools = [];
+            };
+            purgeErrors = {
+              enabled = true;
+              turns = 4;
+              protectedTools = [];
+            };
           };
         };
       };
-    };
 
     modules.shell.nushell.globalAliases = {
       oc = "opencode2";

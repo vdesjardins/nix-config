@@ -7,6 +7,7 @@
 }: let
   cfg = config.modules.ai.agents.codex;
   toml = pkgs.formats.toml {};
+  json = pkgs.formats.json {};
   python = pkgs.python3.withPackages (ps: [ps.tomlkit]);
   defaultSettings = {
     approval_policy = "never";
@@ -27,8 +28,35 @@
       };
     };
   };
+  hooksFile = "${config.home.homeDirectory}/.codex/hooks.json";
+  # Codex runs a hook only when config.toml holds the SHA-256 of its canonical
+  # JSON (sorted keys, defaults filled in) under a key naming its position in
+  # hooks.json. Every command hook written here is trusted, so owners only
+  # declare hooks. Algorithm: atuin's hook_trust.rs, which matches the hashes
+  # Codex itself reports.
+  snakeCase = lib.replaceStrings lib.upperChars (map (c: "_${c}") lib.lowerChars);
+  eventKey = event: lib.removePrefix "_" (snakeCase event);
+  handlerTrust = event: g: group: h: handler:
+    lib.optional ((handler.type or "") == "command") (lib.nameValuePair "${hooksFile}:${eventKey event}:${toString g}:${toString h}" {
+      trusted_hash = "sha256:${builtins.hashString "sha256" (builtins.toJSON {
+        event_name = eventKey event;
+        hooks = [
+          {
+            async = handler.async or false;
+            inherit (handler) command type;
+            timeout = handler.timeout or 600;
+          }
+        ];
+        matcher = group.matcher or null;
+      })}";
+    });
+  groupTrust = event: g: group: lib.concatLists (lib.imap0 (handlerTrust event g group) (group.hooks or []));
+  trustedHooks = lib.listToAttrs (lib.concatLists (lib.mapAttrsToList (
+      event: groups: lib.concatLists (lib.imap0 (groupTrust event) groups)
+    )
+    cfg.hooks));
   nixConfig = toml.generate "codex-nix-config.toml" (
-    lib.recursiveUpdate (lib.recursiveUpdate defaultSettings cfg.settings) {mcp_servers = cfg.mcpServers;}
+    lib.recursiveUpdate (lib.recursiveUpdate defaultSettings cfg.settings) ({mcp_servers = cfg.mcpServers;} // lib.optionalAttrs (trustedHooks != {}) {hooks.state = trustedHooks;})
   );
 in {
   options.modules.ai.agents.codex = {
@@ -43,6 +71,14 @@ in {
       default = {};
       description = "Nix-managed Codex settings; authentication remains unmanaged.";
     };
+    hooks = lib.mkOption {
+      inherit (json) type;
+      default = {};
+      description = ''
+        Hook events written to ~/.codex/hooks.json. Codex runs a hook only
+        when its hash is trusted; this module records that for each command hook.
+      '';
+    };
     mcpServers = lib.mkOption {
       type = lib.types.attrsOf lib.types.attrs;
       default = {};
@@ -53,7 +89,12 @@ in {
   config = lib.mkIf cfg.enable {
     home = {
       packages = [cfg.package] ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [pkgs.bubblewrap];
-      file.".codex/nix-config.toml".source = nixConfig;
+      file = {
+        ".codex/nix-config.toml".source = nixConfig;
+        ".codex/hooks.json" = lib.mkIf (cfg.hooks != {}) {
+          source = json.generate "codex-hooks.json" {inherit (cfg) hooks;};
+        };
+      };
       # Run before old Home Manager links are cleaned up so migration preserves
       # any existing config, atomically replacing its store symlink if necessary.
       activation.codexSettings = lib.hm.dag.entryBetween ["linkGeneration"] ["writeBoundary"] ''
