@@ -26,7 +26,7 @@
   });
   depIds = name:
     lib.optionals (name == "ai/mcp/browse") ["ai/agents/antigravity" "ai/agents/codex" "ai/agents/claude-code" "ai/agents/pi" "ai/agents/opencode" "ai/tools/diagnose-crash" "shell/nushell"]
-    ++ lib.optionals (builtins.elem name (map (n: "ai/mcp/${n}") ["context7" "exa" "fff" "fluxcd" "git" "github" "grafana" "grep-app" "kubernetes" "memory-service" "nixos" "playwright" "sequential-thinking" "tmux-mcp"])) (["ai/agents/antigravity" "ai/agents/codex" "ai/agents/claude-code" "ai/agents/pi" "ai/tools/diagnose-crash" "shell/nushell" "desktop/editors/nixvim"] ++ ["@nixvim"])
+    ++ lib.optionals (builtins.elem name (map (n: "ai/mcp/${n}") ["context7" "exa" "fff" "fluxcd" "git" "github" "grafana" "grep-app" "kubernetes" "memory-service" "nixos" "playwright" "sequential-thinking" "tmux-mcp"])) (["ai/agents/antigravity" "ai/agents/codex" "ai/agents/claude-code" "ai/agents/pi" "ai/agents/opencode" "ai/tools/diagnose-crash" "shell/nushell" "desktop/editors/nixvim"] ++ ["@nixvim"])
     ++ lib.optionals (builtins.elem name ["ai/commands/common" "shell/tools/jujutsu"]) ["ai/agents/pi" "ai/tools/diagnose-crash" "shell/nushell"]
     ++ lib.optionals (name == "shell/tools/atuin") ["ai/agents/codex" "ai/agents/claude-code" "ai/agents/pi" "ai/agents/opencode" "ai/tools/diagnose-crash" "shell/nushell"]
     ++ lib.optional (name == "ai/agents/pi") "shell/nushell"

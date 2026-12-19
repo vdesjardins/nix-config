@@ -20,7 +20,7 @@ Choose the intended agents explicitly and follow a matching current module:
 | Consumer | Configuration path |
 | --- | --- |
 | Neovim | `modules.desktop.editors.nixvim.ai.mcpServers.<name>` |
-| OpenCode v2 | `programs.opencode.settings.mcp.servers.<name>` |
+| OpenCode | `modules.ai.agents.opencode.mcpServers.<name>` (v2 layout: `mcpServers.servers.<name>`) |
 | Pi | `modules.ai.agents.pi.mcpServers.<name>` |
 | Antigravity CLI | `modules.ai.agents.antigravity.mcpServers.<name>` |
 | Codex CLI | `modules.ai.agents.codex.mcpServers.<name>` |

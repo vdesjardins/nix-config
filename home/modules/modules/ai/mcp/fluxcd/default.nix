@@ -57,7 +57,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.fluxcd = {
+    modules.ai.agents.opencode.mcpServers.fluxcd = {
       enabled = false;
       type = "local";
       command = [(getExe cfg.package) "serve"];

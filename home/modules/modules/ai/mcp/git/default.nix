@@ -48,7 +48,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.git = {
+    modules.ai.agents.opencode.mcpServers.git = {
       enabled = false;
       type = "local";
       command = [(getExe cfg.package)];

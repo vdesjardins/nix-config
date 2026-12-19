@@ -61,7 +61,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.playwright = {
+    modules.ai.agents.opencode.mcpServers.playwright = {
       enabled = false;
       type = "local";
       command = [

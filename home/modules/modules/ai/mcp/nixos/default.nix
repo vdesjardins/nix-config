@@ -48,7 +48,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.nixos = {
+    modules.ai.agents.opencode.mcpServers.nixos = {
       enabled = false;
       type = "local";
       command = [(getExe cfg.package)];

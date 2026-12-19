@@ -50,7 +50,7 @@ in {
     };
 
     # OpenCode v2 uses mcp.servers and disabled, unlike its legacy v1 schema.
-    programs.opencode.settings.mcp.servers.browse = lib.mkIf agents.opencode.enable {
+    modules.ai.agents.opencode.mcpServers.servers.browse = lib.mkIf agents.opencode.enable {
       type = "local";
       command = [command "mcp"];
       disabled = false;

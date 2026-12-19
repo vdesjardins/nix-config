@@ -38,7 +38,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.grep-app = {
+    modules.ai.agents.opencode.mcpServers.grep-app = {
       type = "remote";
       url = "https://mcp.grep.app";
     };

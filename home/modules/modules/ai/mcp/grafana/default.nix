@@ -83,7 +83,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.grafana = {
+    modules.ai.agents.opencode.mcpServers.grafana = {
       enabled = false;
       type = "local";
       command = [(getExe cfg.package)];

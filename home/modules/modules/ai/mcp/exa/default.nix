@@ -63,7 +63,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.exa = {
+    modules.ai.agents.opencode.mcpServers.exa = {
       enabled = false;
       type = "local";
       command = [(getExe cfg.package)];

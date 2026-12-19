@@ -46,7 +46,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.memory_service = {
+    modules.ai.agents.opencode.mcpServers.memory_service = {
       enabled = true;
       type = "local";
       command = [(getExe cfg.package) "server"];
