@@ -231,6 +231,19 @@ def render_credits(entry: dict[str, Any], now: datetime.datetime) -> str | None:
     return f"  {text}"
 
 
+def quota_order(metric: dict[str, Any]) -> tuple[bool, datetime.datetime]:
+    """Sort key: shortest reset window first, weekly always last.
+
+    A window with no reset time is idle (its clock has not started), so it
+    sorts as the shortest rather than being guessed from its label.
+    """
+    weekly = "week" in str(metric.get("label") or "").lower()
+    target = parse_time(metric.get("resets_at")) or datetime.datetime.min.replace(
+        tzinfo=datetime.UTC
+    )
+    return weekly, target
+
+
 def render_quotas(
     quotas: list[dict[str, Any]], now: datetime.datetime
 ) -> tuple[list[str], float]:
@@ -252,7 +265,7 @@ def render_quotas(
         lines.append(
             f"{provider} {span(html.escape(str(plan)), DIM)}" if plan else provider
         )
-        for metric in metrics:
+        for metric in sorted(metrics, key=quota_order):
             label = str(metric.get("label") or "")
             used = float(metric.get("used_percent") or 0.0)
             max_used = max(max_used, used)
