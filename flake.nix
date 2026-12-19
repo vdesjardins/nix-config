@@ -289,6 +289,8 @@
                 entry = "${pkgs.${system}.python3}/bin/python3 ${./checks/isolated-modules.py} ${system}";
               };
               prettier.enable = true;
+              ruff.enable = true;
+              ruff-format.enable = true;
               statix.enable = true;
               stylua.enable = true;
               shellcheck.enable = true;
