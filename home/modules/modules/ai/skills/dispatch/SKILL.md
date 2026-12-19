@@ -83,7 +83,7 @@ safe quoting, JSON stdout, and fail-closed exit codes:
    Git or launching anything:
 
    ```sh
-   python3 scripts/dispatch_worktree.py \
+   scripts/dispatch_worktree.py \
      --repo "$REPO_ROOT" \
      --name "<name>" \
      --task "<issue URL or work description>" \
@@ -133,7 +133,7 @@ User asks: *"Dispatch `<https://github.com/acme/api/issues/42>` to fix the rate
 limiter."*
 
 ```sh
-python3 scripts/dispatch_worktree.py \
+scripts/dispatch_worktree.py \
   --repo "$(git rev-parse --show-toplevel)" \
   --name "gh-42" \
   --task "Work on https://github.com/acme/api/issues/42 - fix rate limiter."
@@ -144,7 +144,7 @@ exits `3` with `envrc_path` in JSON stdout. After reviewing `.envrc` (and
 confirming with the user if trust is uncertain), re-run with `--allow-envrc`:
 
 ```sh
-python3 scripts/dispatch_worktree.py \
+scripts/dispatch_worktree.py \
   --repo "$(git rev-parse --show-toplevel)" \
   --name "gh-42" \
   --task "Work on https://github.com/acme/api/issues/42 - fix rate limiter." \

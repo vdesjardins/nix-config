@@ -42,6 +42,8 @@ in {
   checks.skill-assets = pkgs.runCommand "dispatch-skill-assets" {} ''
     test -f "${skillSource}/SKILL.md"
     test -x "${skillSource}/scripts/dispatch_worktree.py"
+    head -n1 "${skillSource}/scripts/dispatch_worktree.py" | grep -Eq '^#!/nix/store/[^ ]+/bin/python3'
+    ! grep -q 'python3 scripts/' "${skillSource}/SKILL.md"
     test ! -e "${skillSource}/default.nix"
     test ! -e "${skillSource}/tests"
 
