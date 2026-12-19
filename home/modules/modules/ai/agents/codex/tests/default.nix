@@ -11,6 +11,21 @@
   withoutClaude = extend {modules.ai.agents.claude-code.enable = lib.mkForce false;};
   withoutCodex = extend {modules.ai.agents.codex.enable = lib.mkForce false;};
   withoutOpenCode = extend {modules.ai.agents.opencode.enable = lib.mkForce false;};
+  inherit (pkgs) atuin;
+  hookCommand = "${lib.getExe atuin} hook codex";
+  withHook = extend {
+    modules.ai.agents.codex.hooks.PreToolUse = [
+      {
+        matcher = "^Bash$";
+        hooks = [
+          {
+            type = "command";
+            command = hookCommand;
+          }
+        ];
+      }
+    ];
+  };
   claudeEnv = c: c.programs.claude-code.settings.env or {};
 in {
   systems = ["x86_64-linux"];
@@ -22,6 +37,8 @@ in {
     openCodeDoesNotDependOnPi = withoutPi.programs.opencode.package == cfg.programs.opencode.package;
     disablingClaudeRemovesTelemetry = claudeEnv withoutClaude == {};
     disablingCodexRemovesConfig = !(withoutCodex.home.file ? ".codex/nix-config.toml");
+    hookWritesFile = withHook.home.file ? ".codex/hooks.json";
+    noHooksNoFile = !(cfg.home.file ? ".codex/hooks.json") || cfg.modules.ai.agents.codex.hooks != {};
     disablingOpenCodeRemovesService = !(withoutOpenCode.systemd.user.services ? opencode-web);
   };
   checks.exporterConfig = pkgs.runCommand "agent-telemetry-exporter-config" {nativeBuildInputs = [pkgs.python3];} ''
@@ -39,6 +56,36 @@ in {
     PY
     grep -q 'OTEL_EXPORTER_OTLP_ENDPOINT' ${cfg.programs.opencode.package}/bin/opencode2
     grep -q 'http://127.0.0.1:4318' ${cfg.programs.opencode.package}/bin/opencode2
+    touch "$out"
+  '';
+  checks.hookTrust = pkgs.runCommand "codex-hook-trust" {nativeBuildInputs = [atuin pkgs.python3];} ''
+    export HOME="$PWD/home"
+    mkdir -p "$HOME"
+    # The trust hash must be the one atuin's own installer records for Codex.
+    atuin setup --only --agent-history --agents codex >/dev/null
+    python3 - ${withHook.home.file.".codex/nix-config.toml".source} "$HOME/.codex/config.toml" "$HOME/.codex/hooks.json" ${withHook.home.file.".codex/hooks.json".source} <<'PY'
+    import json
+    import sys
+    import tomllib
+
+    def trusted(path, suffix):
+        with open(path, "rb") as source:
+            state = tomllib.load(source)["hooks"]["state"]
+        return {k.split(":", 1)[1]: v["trusted_hash"] for k, v in state.items() if k.endswith(suffix)}
+
+    nix = trusted(sys.argv[1], ":pre_tool_use:0:0")
+    theirs = trusted(sys.argv[2], ":pre_tool_use:0:0")
+    command = json.load(open(sys.argv[3]))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    expected_command = json.load(open(sys.argv[4]))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    assert command.endswith("atuin hook codex") and expected_command.endswith("atuin hook codex")
+    assert list(nix) == list(theirs) == ["pre_tool_use:0:0"], (nix, theirs)
+    # Same command path (the Nix store atuin) gives the same hash.
+    import hashlib
+    h = hashlib.sha256(json.dumps({"event_name": "pre_tool_use", "hooks": [{"async": False, "command": expected_command, "timeout": 600, "type": "command"}], "matcher": "^Bash$"}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    assert nix["pre_tool_use:0:0"] == "sha256:" + h
+    h = hashlib.sha256(json.dumps({"event_name": "pre_tool_use", "hooks": [{"async": False, "command": command, "timeout": 600, "type": "command"}], "matcher": "^Bash$"}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    assert theirs["pre_tool_use:0:0"] == "sha256:" + h
+    PY
     touch "$out"
   '';
 }
