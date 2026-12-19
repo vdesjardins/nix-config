@@ -31,7 +31,7 @@ different provider without a configured CLI, stop and report the gap.
    head SHA, required checks, and mergeability immediately before returning:
 
    ```bash
-   python3 scripts/wait-for-pr-checks.py [--timeout 900] [pr-number-or-branch]
+   scripts/wait-for-pr-checks.py [--timeout 900] [pr-number-or-branch]
    ```
 
    For check-state classification, empty-check-list rules, unavailable policy
@@ -100,7 +100,7 @@ reported `no_pr`. An open PR never reaches this step.
    `git update-ref -d` pinned to `headRefOid` for squashed/rebased PRs):
 
    ```bash
-   python3 <skill-dir>/scripts/cleanup_worktree.py \
+   <skill-dir>/scripts/cleanup_worktree.py \
      [--dry-run] --prune <pr-url-or-number>
    ```
 

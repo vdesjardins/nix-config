@@ -16,6 +16,19 @@
       in
         !(lib.any (excluded: rel == excluded || lib.hasPrefix "${excluded}/" rel) skillExcludedNames);
     };
+
+  # Pins interpreters of bundled scripts to store paths so the skill does not
+  # depend on python3 being on the agent's PATH.
+  patchSkillScripts = {
+    pkgs,
+    name,
+    source,
+  }:
+    pkgs.runCommand name {nativeBuildInputs = [pkgs.python3];} ''
+      cp -r ${source} $out
+      chmod -R u+w $out
+      patchShebangs $out/scripts
+    '';
 in {
-  inherit skillExcludedNames mkSkillSource;
+  inherit skillExcludedNames mkSkillSource patchSkillScripts;
 }
