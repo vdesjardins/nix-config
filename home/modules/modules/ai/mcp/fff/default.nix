@@ -56,7 +56,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.fff = {
+    modules.ai.agents.opencode.mcpServers.fff = {
       enabled = true;
       type = "local";
       command = [fffMcpBin];

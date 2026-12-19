@@ -70,7 +70,7 @@ in {
     # enabling immediate history search with timestamps and metadata.
     # History limit is set to 50,000 to match zsh capability.
 
-    programs.opencode.settings.mcp = lib.mkIf (hasMcp "opencode") {
+    modules.ai.agents.opencode.mcpServers = lib.mkIf (hasMcp "opencode") {
       atuin = {
         type = "local";
         command = [atuin "mcp"];

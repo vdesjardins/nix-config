@@ -66,17 +66,15 @@ in {
       };
     };
 
-    programs = {
-      opencode.settings.mcp.github = {
-        enabled = false;
-        type = "local";
-        command = [(getExe cfg.package) "stdio"];
-      };
-
-      zsh.initContent = ''
-        mkdir -p ~/.local/share/github-cmp-server/
-      '';
+    modules.ai.agents.opencode.mcpServers.github = {
+      enabled = false;
+      type = "local";
+      command = [(getExe cfg.package) "stdio"];
     };
+
+    programs.zsh.initContent = ''
+      mkdir -p ~/.local/share/github-cmp-server/
+    '';
     home.sessionVariables.GITHUB_PERSONAL_ACCESS_TOKEN = cfg.personalAccessToken;
   };
 }

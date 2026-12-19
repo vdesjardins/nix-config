@@ -36,6 +36,17 @@ in {
       '';
     };
 
+    mcpServers = mkOption {
+      type = types.attrsOf types.anything;
+      default = {};
+      description = ''
+        MCP servers merged verbatim into `programs.opencode.settings.mcp`.
+        Each MCP module registers its own entry here when enabled. Entries
+        follow the schema of the key they are written under (for example
+        `servers.<name>` for the OpenCode v2 layout).
+      '';
+    };
+
     daemon = {
       enable = mkOption {
         type = types.bool;
@@ -155,6 +166,8 @@ in {
           ];
 
           plugin = ["@tarquinen/opencode-dcp@latest"];
+
+          mcp = cfg.mcpServers;
 
           permission = {
             "*" = "allow";

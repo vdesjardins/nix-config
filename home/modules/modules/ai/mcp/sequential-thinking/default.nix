@@ -45,7 +45,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.sequential-thinking = {
+    modules.ai.agents.opencode.mcpServers.sequential-thinking = {
       enabled = true;
       type = "local";
       command = [(getExe cfg.package)];

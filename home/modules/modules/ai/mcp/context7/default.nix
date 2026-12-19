@@ -48,7 +48,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.context7 = {
+    modules.ai.agents.opencode.mcpServers.context7 = {
       enabled = false;
       type = "local";
       command = [(getExe cfg.package)];

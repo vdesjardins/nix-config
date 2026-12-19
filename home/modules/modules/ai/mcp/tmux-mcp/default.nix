@@ -58,7 +58,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.tmux-mcp = {
+    modules.ai.agents.opencode.mcpServers.tmux-mcp = {
       enabled = false;
       type = "local";
       command = [

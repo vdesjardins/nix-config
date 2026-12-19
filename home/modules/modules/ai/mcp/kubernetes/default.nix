@@ -48,7 +48,7 @@ in {
       };
     };
 
-    programs.opencode.settings.mcp.kubernetes = {
+    modules.ai.agents.opencode.mcpServers.kubernetes = {
       enabled = false;
       type = "local";
       command = [(getExe cfg.package)];
