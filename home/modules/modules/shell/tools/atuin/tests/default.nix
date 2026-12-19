@@ -12,6 +12,7 @@
 
   withoutAtuin = extend {modules.shell.tools.atuin.enable = lib.mkForce false;};
   onlyPi = extend {modules.shell.tools.atuin.agentHistory.agents = lib.mkForce ["pi"];};
+  onlyCodexMcp = extend {modules.shell.tools.atuin.mcp.agents = lib.mkForce ["codex"];};
   withoutClaude = extend {modules.ai.agents.claude-code.enable = lib.mkForce false;};
   withoutPi = extend {modules.ai.agents.pi.enable = lib.mkForce false;};
   withoutOpenCode = extend {modules.ai.agents.opencode.enable = lib.mkForce false;};
@@ -32,6 +33,11 @@ in {
     disabledAgentsDropHooks = !(withoutCodex.home.file ? ".codex/hooks.json") && !(withoutPi.home.file ? ".pi/agent/extensions/atuin.ts");
     disablingAtuinLeavesNoCodexHooksFile = !(withoutAtuin.home.file ? ".codex/hooks.json");
     disablingOpenCodeDropsPlugin = !(withoutOpenCode.xdg.configFile ? "opencode/plugins/atuin.ts") && withoutOpenCode.programs.atuin.enable;
+    mcpRegisteredForAllAgents = agents.claude-code.mcpServers ? atuin && agents.codex.mcpServers ? atuin && agents.pi.mcpServers ? atuin && cfg.programs.opencode.settings.mcp ? atuin;
+    mcpCommandsAreAbsolute = lib.all (c: lib.hasPrefix "/nix/store/" c) [agents.claude-code.mcpServers.atuin.command agents.codex.mcpServers.atuin.command agents.pi.mcpServers.atuin.command (lib.head cfg.programs.opencode.settings.mcp.atuin.command)];
+    disablingAtuinUnregistersMcp = !(withoutAtuin.modules.ai.agents.claude-code.mcpServers ? atuin) && !(withoutAtuin.modules.ai.agents.codex.mcpServers ? atuin) && !(withoutAtuin.modules.ai.agents.pi.mcpServers ? atuin) && !(withoutAtuin.programs.opencode.settings.mcp ? atuin);
+    mcpSelectionIsHonoured = onlyCodexMcp.modules.ai.agents.codex.mcpServers ? atuin && !(onlyCodexMcp.modules.ai.agents.claude-code.mcpServers ? atuin) && !(onlyCodexMcp.modules.ai.agents.pi.mcpServers ? atuin) && !(onlyCodexMcp.programs.opencode.settings.mcp ? atuin) && onlyCodexMcp.modules.ai.agents.claude-code.settings.hooks != {};
+    mcpIndependentOfHistory = (extend {modules.shell.tools.atuin.agentHistory.agents = lib.mkForce [];}).modules.ai.agents.codex.mcpServers ? atuin;
     enabledAgentsInstallHooks = cfg.home.file ? ".codex/hooks.json" && cfg.home.file ? ".pi/agent/extensions/atuin.ts" && cfg.xdg.configFile ? "opencode/plugins/atuin.ts";
   };
 
@@ -60,6 +66,11 @@ in {
     atuin search --cmd-only -- echo | grep -q user-cmd
     ! atuin search --cmd-only -- echo | grep -q agent-cmd
     atuin search --cmd-only --author '$all-agent' -- "" | grep -q agent-cmd
+
+    # The MCP server speaks stdio and exposes search, with an authors filter that includes agents.
+    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"0"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+      | timeout 20 atuin mcp > mcp.out || true
+    grep -q '"authors"' mcp.out
     touch "$out"
   '';
 }
