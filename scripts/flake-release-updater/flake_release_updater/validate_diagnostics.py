@@ -42,7 +42,9 @@ MAX_DRV_LOG_LINES = 80
 MAX_STEP_TAIL_LINES = 150
 
 
-def extract_failing_derivations(log_text: str, *, limit: int = MAX_DRV_LOGS) -> list[str]:
+def extract_failing_derivations(
+    log_text: str, *, limit: int = MAX_DRV_LOGS
+) -> list[str]:
     """Return unique failing .drv paths in order of appearance, prioritizing direct builder failures."""
     primary: list[str] = []
     secondary: list[str] = []
@@ -107,7 +109,11 @@ def format_failure_report(
     tail_lines: int = MAX_STEP_TAIL_LINES,
 ) -> str:
     """Build a structured diagnostic report for validate-issues.txt."""
-    log_text = step_log_path.read_text(encoding="utf-8", errors="replace") if step_log_path.exists() else ""
+    log_text = (
+        step_log_path.read_text(encoding="utf-8", errors="replace")
+        if step_log_path.exists()
+        else ""
+    )
     lines = log_text.splitlines()
 
     sections: list[str] = [
@@ -133,7 +139,9 @@ def format_failure_report(
             if fetch_drv_logs:
                 drv_log = fetch_nix_log(drv)
                 if drv_log:
-                    sections.append(f"--- nix log {drv} (last {MAX_DRV_LOG_LINES} lines) ---")
+                    sections.append(
+                        f"--- nix log {drv} (last {MAX_DRV_LOG_LINES} lines) ---"
+                    )
                     sections.append(drv_log)
 
     tail = lines[-tail_lines:] if lines else []
@@ -155,10 +163,14 @@ def order_targets_for_revalidation(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Format Nix validation failure diagnostics.")
+    parser = argparse.ArgumentParser(
+        description="Format Nix validation failure diagnostics."
+    )
     sub = parser.add_subparsers(dest="subcommand", required=True)
 
-    fmt = sub.add_parser("format-failure", help="Generate structured diagnostics from a failed step log.")
+    fmt = sub.add_parser(
+        "format-failure", help="Generate structured diagnostics from a failed step log."
+    )
     fmt.add_argument("--step-id", required=True)
     fmt.add_argument("--command", required=True)
     fmt.add_argument("--step-log", required=True, type=Path)
@@ -166,7 +178,9 @@ def main(argv: list[str] | None = None) -> int:
     fmt.add_argument("--output", required=True, type=Path)
     fmt.add_argument("--no-nix-log", action="store_true")
 
-    order = sub.add_parser("order-targets", help="Print revalidation target order, one per line.")
+    order = sub.add_parser(
+        "order-targets", help="Print revalidation target order, one per line."
+    )
     order.add_argument("--failed-step-file", type=Path, default=None)
 
     args = parser.parse_args(argv)

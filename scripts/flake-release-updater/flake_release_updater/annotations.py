@@ -226,7 +226,9 @@ def _find_root_attrset(tree: tree_sitter.Tree) -> tree_sitter.Node | None:
     return None
 
 
-def _extract_attrpath_segments(attrpath_node: tree_sitter.Node, source: bytes) -> list[str]:
+def _extract_attrpath_segments(
+    attrpath_node: tree_sitter.Node, source: bytes
+) -> list[str]:
     """Extract static CST attrpath segments (identifiers and plain quoted strings)."""
     segments: list[str] = []
     for child in attrpath_node.children:
@@ -329,7 +331,11 @@ def _collect_inputs_scope_comments(
                 _visit_root(child)
             elif child.type == "binding":
                 attrpath, _ = _binding_parts(child)
-                segs = _extract_attrpath_segments(attrpath, source) if attrpath is not None else []
+                segs = (
+                    _extract_attrpath_segments(attrpath, source)
+                    if attrpath is not None
+                    else []
+                )
                 if segs and segs[0] == "inputs":
                     top_inputs_start_lines.add(child.start_point.row + 1)
                     top_inputs_end_lines.add(child.end_point.row + 1)
@@ -337,7 +343,9 @@ def _collect_inputs_scope_comments(
 
     _visit_root(root_attrset)
 
-    root_comment_only_by_line = {c.line: c for c in root_direct_comments if c.is_comment_only}
+    root_comment_only_by_line = {
+        c.line: c for c in root_direct_comments if c.is_comment_only
+    }
     included_root_lines: set[int] = set()
 
     for start_line in top_inputs_start_lines:
@@ -401,7 +409,11 @@ def _index_inputs_bindings(
             if child.type != "binding":
                 continue
             attrpath, val = _binding_parts(child)
-            segs = _extract_attrpath_segments(attrpath, source) if attrpath is not None else []
+            segs = (
+                _extract_attrpath_segments(attrpath, source)
+                if attrpath is not None
+                else []
+            )
             is_excluded = (
                 in_subinputs
                 or "follows" in segs
@@ -422,7 +434,11 @@ def _index_inputs_bindings(
             if child.type != "binding":
                 continue
             attrpath, val = _binding_parts(child)
-            segs = _extract_attrpath_segments(attrpath, source) if attrpath is not None else []
+            segs = (
+                _extract_attrpath_segments(attrpath, source)
+                if attrpath is not None
+                else []
+            )
             owner = segs[0] if segs else None
             is_excluded = "follows" in segs or (len(segs) >= 2 and segs[1] == "inputs")
             _record_binding(child, val, owner, is_excluded)
@@ -442,7 +458,11 @@ def _index_inputs_bindings(
             if binding.type != "binding":
                 continue
             attrpath, val = _binding_parts(binding)
-            segs = _extract_attrpath_segments(attrpath, source) if attrpath is not None else []
+            segs = (
+                _extract_attrpath_segments(attrpath, source)
+                if attrpath is not None
+                else []
+            )
             if not segs or segs[0] != "inputs":
                 continue
             if len(segs) == 1:
@@ -452,7 +472,9 @@ def _index_inputs_bindings(
                             _scan_inputs_attrset(sub)
             else:
                 owner = segs[1]
-                is_excluded = "follows" in segs or (len(segs) >= 3 and segs[2] == "inputs")
+                is_excluded = "follows" in segs or (
+                    len(segs) >= 3 and segs[2] == "inputs"
+                )
                 _record_binding(binding, val, owner, is_excluded)
                 if val is not None and val.type == "attrset_expression":
                     for sub in val.children:
@@ -596,20 +618,32 @@ def apply_annotations(
     directive_attachments: dict[int, list[str]] = {
         c.line: [] for c in comments if c.is_directive
     }
-    input_directives: dict[str, list[_CommentEntry]] = {item.name: [] for item in report.inputs}
+    input_directives: dict[str, list[_CommentEntry]] = {
+        item.name: [] for item in report.inputs
+    }
 
     for item in report.inputs:
-        outer_info = binding_by_span.get((item.binding_span.start_byte, item.binding_span.end_byte))
-        url_info = url_binding_by_value_span.get((item.url_span.start_byte, item.url_span.end_byte))
+        outer_info = binding_by_span.get(
+            (item.binding_span.start_byte, item.binding_span.end_byte)
+        )
+        url_info = url_binding_by_value_span.get(
+            (item.url_span.start_byte, item.url_span.end_byte)
+        )
 
         binding_start_line = (
-            outer_info.start_line if outer_info is not None else item.binding_span.start_line
+            outer_info.start_line
+            if outer_info is not None
+            else item.binding_span.start_line
         )
         binding_end_line = (
-            outer_info.end_line if outer_info is not None else item.binding_span.start_line
+            outer_info.end_line
+            if outer_info is not None
+            else item.binding_span.start_line
         )
         binding_end_byte = (
-            outer_info.end_byte if outer_info is not None else item.binding_span.end_byte
+            outer_info.end_byte
+            if outer_info is not None
+            else item.binding_span.end_byte
         )
 
         url_start_line = (
@@ -618,7 +652,9 @@ def apply_annotations(
         url_end_line = (
             url_info.end_line if url_info is not None else item.url_span.start_line
         )
-        url_end_byte = url_info.end_byte if url_info is not None else item.url_span.end_byte
+        url_end_byte = (
+            url_info.end_byte if url_info is not None else item.url_span.end_byte
+        )
 
         candidate_entries: dict[int, _CommentEntry] = {}
 
@@ -635,7 +671,9 @@ def apply_annotations(
 
         # 3. Trailing inline comment on the `url = ...;` terminating line or one-line nested
         #    binding closing line, ONLY if no excluded/other non-URL binding intervenes before it.
-        def _can_attach_inline(end_line: int, target_end_byte: int) -> _CommentEntry | None:
+        def _can_attach_inline(
+            end_line: int, target_end_byte: int, input_name: str = item.name
+        ) -> _CommentEntry | None:
             entry = inline_by_line.get(end_line)
             if entry is None or not entry.is_directive:
                 return None
@@ -652,7 +690,7 @@ def apply_annotations(
                     ):
                         return None
                     # Check if `other` is a non-URL sibling binding (e.g. `a.flake = false;`).
-                    if other.owner_input == item.name:
+                    if other.owner_input == input_name:
                         return None
             return entry
 
@@ -681,7 +719,9 @@ def apply_annotations(
             excluded_match: _BindingSpanInfo | None = None
             if not comment.is_comment_only and comment.line in excluded_by_end_line:
                 excluded_match = excluded_by_end_line[comment.line]
-            elif comment.is_comment_only and (comment.line + 1) in excluded_by_start_line:
+            elif (
+                comment.is_comment_only and (comment.line + 1) in excluded_by_start_line
+            ):
                 excluded_match = excluded_by_start_line[comment.line + 1]
 
             if excluded_match is not None:
@@ -724,7 +764,9 @@ def apply_annotations(
 
     updated_inputs: list[InputRecord] = []
     for item in report.inputs:
-        directives = [d for d in input_directives[item.name] if d.line not in ambiguous_lines]
+        directives = [
+            d for d in input_directives[item.name] if d.line not in ambiguous_lines
+        ]
         if not directives:
             updated_inputs.append(item)
             continue

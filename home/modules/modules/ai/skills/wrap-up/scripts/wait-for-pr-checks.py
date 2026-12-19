@@ -26,9 +26,9 @@ import json
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Protocol
-
+from typing import Any, Protocol
 
 PR_VIEW_FIELDS = (
     "number,url,state,isDraft,mergeable,mergeStateStatus,reviewDecision,"
@@ -123,7 +123,10 @@ def fetch_pr(
     if res.returncode != 0:
         err = (res.stderr or res.stdout).strip()
         lower = err.lower()
-        if "no pull requests found" in lower or "could not resolve to a pull request" in lower:
+        if (
+            "no pull requests found" in lower
+            or "could not resolve to a pull request" in lower
+        ):
             return None, err or "No pull request found for branch", True
         return None, err or f"gh pr view failed with exit code {res.returncode}", False
     try:
@@ -177,7 +180,9 @@ def fetch_branch_policy(
         try:
             data = json.loads(res.stdout)
         except json.JSONDecodeError as exc:
-            return PolicyInfo(source="error", error=f"Invalid JSON from branch protection API: {exc}")
+            return PolicyInfo(
+                source="error", error=f"Invalid JSON from branch protection API: {exc}"
+            )
         contexts: set[str] = set()
         rsc = data.get("required_status_checks") if isinstance(data, dict) else None
         if isinstance(rsc, dict):
@@ -185,7 +190,11 @@ def fetch_branch_policy(
                 if isinstance(ctx, str) and ctx:
                     contexts.add(ctx)
             for chk in rsc.get("checks") or []:
-                if isinstance(chk, dict) and isinstance(chk.get("context"), str) and chk["context"]:
+                if (
+                    isinstance(chk, dict)
+                    and isinstance(chk.get("context"), str)
+                    and chk["context"]
+                ):
                     contexts.add(chk["context"])
         return PolicyInfo(source="branch_protection", required_contexts=contexts)
 
@@ -195,7 +204,9 @@ def fetch_branch_policy(
         return PolicyInfo(source="none")
     if "403" in lower or "forbidden" in lower or "must have admin rights" in lower:
         return PolicyInfo(source="unavailable", error=err)
-    return PolicyInfo(source="error", error=err or f"gh api failed with exit code {res.returncode}")
+    return PolicyInfo(
+        source="error", error=err or f"gh api failed with exit code {res.returncode}"
+    )
 
 
 def _classify_check(check: dict[str, Any]) -> tuple[str, str]:
@@ -206,7 +217,9 @@ def _classify_check(check: dict[str, Any]) -> tuple[str, str]:
         or check.get("workflow")
         or "<unnamed-check>"
     )
-    state = str(check.get("state") or check.get("conclusion") or check.get("status") or "").upper()
+    state = str(
+        check.get("state") or check.get("conclusion") or check.get("status") or ""
+    ).upper()
     bucket = str(check.get("bucket") or "").lower()
 
     if state in FAIL_STATES or bucket in {"fail", "cancel"}:
@@ -333,7 +346,12 @@ def evaluate_snapshot(
     #    pending/failing checks are never silently ignored.
     checks_to_eval = list(required_checks)
     rollup = pr.get("statusCheckRollup")
-    if not checks_to_eval and policy.source != "none" and isinstance(rollup, list) and rollup:
+    if (
+        not checks_to_eval
+        and policy.source != "none"
+        and isinstance(rollup, list)
+        and rollup
+    ):
         checks_to_eval = list(rollup)
 
     passed: list[str] = []
@@ -424,7 +442,11 @@ def evaluate_snapshot(
     # Only permit when either policy confirms zero required checks OR policy is
     # unavailable AND GitHub reports mergeStateStatus in CLEAN_MERGE_STATES.
     if not checks_to_eval:
-        if merge_state in CLEAN_MERGE_STATES and policy.source in {"none", "branch_protection", "unavailable"}:
+        if merge_state in CLEAN_MERGE_STATES and policy.source in {
+            "none",
+            "branch_protection",
+            "unavailable",
+        }:
             return Evaluation(
                 decision="ready",
                 reason="ready_no_required_checks",
@@ -487,7 +509,9 @@ def wait_for_pr_checks(
     consecutive_errors = 0
     last_eval: Evaluation | None = None
 
-    def _result(code: int, ev: Evaluation | None, status: str, reason: str, message: str) -> tuple[int, dict[str, Any]]:
+    def _result(
+        code: int, ev: Evaluation | None, status: str, reason: str, message: str
+    ) -> tuple[int, dict[str, Any]]:
         payload: dict[str, Any] = {
             "status": status,
             "reason": reason,
@@ -514,7 +538,9 @@ def wait_for_pr_checks(
         pr, err, not_found = fetch_pr(runner, pr_ref=pr_ref, repo=repo)
         if not_found:
             return (
-                Evaluation(decision="blocked", reason="no_pr", message=err or "No PR found."),
+                Evaluation(
+                    decision="blocked", reason="no_pr", message=err or "No PR found."
+                ),
                 None,
                 False,
             )
@@ -546,24 +572,36 @@ def wait_for_pr_checks(
             return None, chk_err or "Failed to fetch required checks", True
 
         base_ref = str(pr.get("baseRefName") or "")
-        policy = fetch_branch_policy(runner, base_ref, repo=repo) if base_ref else PolicyInfo(source="unavailable")
+        policy = (
+            fetch_branch_policy(runner, base_ref, repo=repo)
+            if base_ref
+            else PolicyInfo(source="unavailable")
+        )
         if policy.source == "error":
             return None, policy.error or "Failed to fetch branch policy", True
 
-        ev = evaluate_snapshot(pr, req_checks, policy, expected_head_sha=expected_head_sha)
+        ev = evaluate_snapshot(
+            pr, req_checks, policy, expected_head_sha=expected_head_sha
+        )
         return ev, None, False
 
     while True:
         ev, api_err, is_transient = _snapshot()
         if is_transient or api_err:
             consecutive_errors += 1
-            log(f"[wrap-up] API/CLI error ({consecutive_errors}/{max_api_errors}): {api_err}")
+            log(
+                f"[wrap-up] API/CLI error ({consecutive_errors}/{max_api_errors}): {api_err}"
+            )
             if consecutive_errors >= max_api_errors:
-                return _result(4, last_eval, "error", "api_error", api_err or "API error")
+                return _result(
+                    4, last_eval, "error", "api_error", api_err or "API error"
+                )
             elapsed = clock() - start
             remaining = timeout_seconds - elapsed
             if remaining <= 0:
-                return _result(4, last_eval, "error", "api_error_timeout", api_err or "API error")
+                return _result(
+                    4, last_eval, "error", "api_error_timeout", api_err or "API error"
+                )
             sleeper(min(interval, remaining))
             interval = min(max_interval, interval * 2 if interval > 0 else max_interval)
             continue
@@ -599,13 +637,21 @@ def wait_for_pr_checks(
                     f"Pre-merge recheck failed: {final_err}",
                 )
             if final_ev.decision == "already_merged":
-                return _result(0, final_ev, "already_merged", final_ev.reason, final_ev.message)
+                return _result(
+                    0, final_ev, "already_merged", final_ev.reason, final_ev.message
+                )
             if final_ev.decision == "ready":
                 log(f"[wrap-up] Ready: {final_ev.message}")
-                return _result(0, final_ev, "ready_to_merge", final_ev.reason, final_ev.message)
+                return _result(
+                    0, final_ev, "ready_to_merge", final_ev.reason, final_ev.message
+                )
             if final_ev.decision == "blocked":
-                log(f"[wrap-up] Pre-merge recheck blocked ({final_ev.reason}): {final_ev.message}")
-                return _result(2, final_ev, "blocked", final_ev.reason, final_ev.message)
+                log(
+                    f"[wrap-up] Pre-merge recheck blocked ({final_ev.reason}): {final_ev.message}"
+                )
+                return _result(
+                    2, final_ev, "blocked", final_ev.reason, final_ev.message
+                )
             # If final recheck flipped back to "wait", continue polling loop.
             ev = final_ev
             last_eval = ev
@@ -624,7 +670,9 @@ def wait_for_pr_checks(
             )
 
         wait_for = min(interval, remaining)
-        log(f"[wrap-up] {ev.message} (elapsed={elapsed:.0f}s, next poll in {wait_for:.0f}s)")
+        log(
+            f"[wrap-up] {ev.message} (elapsed={elapsed:.0f}s, next poll in {wait_for:.0f}s)"
+        )
         sleeper(wait_for)
         interval = min(max_interval, interval * 2 if interval > 0 else max_interval)
 
@@ -633,12 +681,33 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Wait for required GitHub PR checks and verify merge readiness."
     )
-    parser.add_argument("pr", nargs="?", default=None, help="Optional PR number, URL, or branch.")
-    parser.add_argument("-R", "--repo", default=None, help="Optional [HOST/]OWNER/REPO.")
-    parser.add_argument("--timeout", type=float, default=900.0, help="Max wait seconds (default: 900).")
-    parser.add_argument("--initial-interval", type=float, default=10.0, help="Initial poll interval in seconds.")
-    parser.add_argument("--max-interval", type=float, default=60.0, help="Maximum backoff interval in seconds.")
-    parser.add_argument("--max-api-errors", type=int, default=3, help="Max consecutive API/CLI errors before failing.")
+    parser.add_argument(
+        "pr", nargs="?", default=None, help="Optional PR number, URL, or branch."
+    )
+    parser.add_argument(
+        "-R", "--repo", default=None, help="Optional [HOST/]OWNER/REPO."
+    )
+    parser.add_argument(
+        "--timeout", type=float, default=900.0, help="Max wait seconds (default: 900)."
+    )
+    parser.add_argument(
+        "--initial-interval",
+        type=float,
+        default=10.0,
+        help="Initial poll interval in seconds.",
+    )
+    parser.add_argument(
+        "--max-interval",
+        type=float,
+        default=60.0,
+        help="Maximum backoff interval in seconds.",
+    )
+    parser.add_argument(
+        "--max-api-errors",
+        type=int,
+        default=3,
+        help="Max consecutive API/CLI errors before failing.",
+    )
     args = parser.parse_args(argv)
 
     code, payload = wait_for_pr_checks(

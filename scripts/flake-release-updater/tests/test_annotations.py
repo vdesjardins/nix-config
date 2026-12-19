@@ -8,8 +8,6 @@ from pathlib import Path
 
 import jsonschema
 import pytest
-from referencing import Registry, Resource
-
 from flake_release_updater import (
     AnnotationKind,
     ContractViolationError,
@@ -24,6 +22,7 @@ from flake_release_updater.annotations import (
     parse_strict_stable_semver,
 )
 from flake_release_updater.discovery import discover_flake_source
+from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS_DIR = ROOT / "schemas"
@@ -36,7 +35,9 @@ def _inventory_validator() -> jsonschema.Draft202012Validator:
         resources.append((schema["$id"], Resource.from_contents(schema)))
         resources.append((path.name, Resource.from_contents(schema)))
     registry = Registry().with_resources(resources)
-    schema = json.loads((SCHEMAS_DIR / "inventory.schema.json").read_text(encoding="utf-8"))
+    schema = json.loads(
+        (SCHEMAS_DIR / "inventory.schema.json").read_text(encoding="utf-8")
+    )
     return jsonschema.Draft202012Validator(schema, registry=registry)
 
 
@@ -93,16 +94,25 @@ def test_positive_association_dotted_nested_inline_and_preceding_blocks() -> Non
 
     by_name = {item.name: item for item in report.inputs}
 
-    assert by_name["dotted-skip"].classification == InputClassification.SKIPPED_BY_ANNOTATION
+    assert (
+        by_name["dotted-skip"].classification
+        == InputClassification.SKIPPED_BY_ANNOTATION
+    )
     assert by_name["dotted-skip"].annotation is not None
     assert by_name["dotted-skip"].annotation.kind == AnnotationKind.SKIP
     assert by_name["dotted-skip"].annotation.pattern is None
 
-    assert by_name["inline-skip"].classification == InputClassification.SKIPPED_BY_ANNOTATION
+    assert (
+        by_name["inline-skip"].classification
+        == InputClassification.SKIPPED_BY_ANNOTATION
+    )
     assert by_name["inline-skip"].annotation is not None
     assert by_name["inline-skip"].annotation.kind == AnnotationKind.SKIP
 
-    assert by_name["nested-outer"].classification == InputClassification.CANDIDATE_CUSTOM_REGEX
+    assert (
+        by_name["nested-outer"].classification
+        == InputClassification.CANDIDATE_CUSTOM_REGEX
+    )
     assert by_name["nested-outer"].annotation is not None
     assert by_name["nested-outer"].annotation.kind == AnnotationKind.VERSION_REGEX
     assert (
@@ -114,16 +124,31 @@ def test_positive_association_dotted_nested_inline_and_preceding_blocks() -> Non
     assert ref_span is not None
     assert source[ref_span.start_byte : ref_span.end_byte] == b"release-1.4.2"
 
-    assert by_name["nested-inner"].classification == InputClassification.CANDIDATE_CUSTOM_REGEX
+    assert (
+        by_name["nested-inner"].classification
+        == InputClassification.CANDIDATE_CUSTOM_REGEX
+    )
     assert by_name["nested-inner"].annotation is not None
     assert by_name["nested-inner"].annotation.kind == AnnotationKind.VERSION_REGEX
 
-    assert by_name["nested-inline-url"].classification == InputClassification.SKIPPED_BY_ANNOTATION
-    assert by_name["oneline-nested"].classification == InputClassification.SKIPPED_BY_ANNOTATION
-    assert by_name["top-dotted"].classification == InputClassification.SKIPPED_BY_ANNOTATION
+    assert (
+        by_name["nested-inline-url"].classification
+        == InputClassification.SKIPPED_BY_ANNOTATION
+    )
+    assert (
+        by_name["oneline-nested"].classification
+        == InputClassification.SKIPPED_BY_ANNOTATION
+    )
+    assert (
+        by_name["top-dotted"].classification
+        == InputClassification.SKIPPED_BY_ANNOTATION
+    )
 
     # Block comments are not supported for directives.
-    assert by_name["block-comment-ignored"].classification == InputClassification.CANDIDATE_SEMVER
+    assert (
+        by_name["block-comment-ignored"].classification
+        == InputClassification.CANDIDATE_SEMVER
+    )
     assert by_name["block-comment-ignored"].annotation is None
 
 
@@ -318,7 +343,12 @@ def test_compile_version_regex_rules_and_bounded_re2_execution() -> None:
     compiled = compile_version_regex(r"^release-(?<version>[0-9]+\.[0-9]+\.[0-9]+)$")
     parsed = compiled.match_tag("release-1.2.3")
     assert parsed is not None
-    assert (parsed.major, parsed.minor, parsed.patch, parsed.version) == (1, 2, 3, "1.2.3")
+    assert (parsed.major, parsed.minor, parsed.patch, parsed.version) == (
+        1,
+        2,
+        3,
+        "1.2.3",
+    )
 
     # Full-match required (extra prefix/suffix must not match).
     assert compiled.match_tag("xrelease-1.2.3") is None
@@ -337,7 +367,9 @@ def test_compile_version_regex_rules_and_bounded_re2_execution() -> None:
     with pytest.raises(ValueError, match="named capture group 'version'"):
         compile_version_regex(r"^release-([0-9]+\.[0-9]+\.[0-9]+)$")
     with pytest.raises(ValueError, match="extra named groups"):
-        compile_version_regex(r"^(?<prefix>release)-(?<version>[0-9]+\.[0-9]+\.[0-9]+)$")
+        compile_version_regex(
+            r"^(?<prefix>release)-(?<version>[0-9]+\.[0-9]+\.[0-9]+)$"
+        )
     with pytest.raises(ValueError, match="exactly once"):
         compile_version_regex(
             r"^(?<version>[0-9]+\.[0-9]+\.[0-9]+)-(?<version>[0-9]+\.[0-9]+\.[0-9]+)$"
@@ -422,7 +454,10 @@ def test_multiline_url_declaration_uses_owning_binding_span() -> None:
 """
     valid_report = _discover_and_annotate(valid_multiline)
     assert valid_report.errors == []
-    assert valid_report.inputs[0].classification == InputClassification.SKIPPED_BY_ANNOTATION
+    assert (
+        valid_report.inputs[0].classification
+        == InputClassification.SKIPPED_BY_ANNOTATION
+    )
 
     inside_assignment = b"""{
   inputs = {
@@ -475,7 +510,9 @@ def test_apply_annotations_rejects_mismatched_source_sha256() -> None:
         apply_annotations(report, source_b)
 
 
-def test_quoted_follows_name_not_mislabeled_and_malformed_on_commit_pin_and_utf8() -> None:
+def test_quoted_follows_name_not_mislabeled_and_malformed_on_commit_pin_and_utf8() -> (
+    None
+):
     source = """{
   inputs = {
     "a.follows".url = "github:o/a/v1.0.0";
@@ -491,7 +528,9 @@ def test_quoted_follows_name_not_mislabeled_and_malformed_on_commit_pin_and_utf8
     report = _discover_and_annotate(source)
     by_name = {item.name: item for item in report.inputs}
 
-    assert by_name["héllo-🚀"].classification == InputClassification.SKIPPED_BY_ANNOTATION
+    assert (
+        by_name["héllo-🚀"].classification == InputClassification.SKIPPED_BY_ANNOTATION
+    )
     assert by_name["héllo-🚀"].annotation is not None
     assert by_name["héllo-🚀"].annotation.kind == AnnotationKind.SKIP
 
@@ -499,7 +538,9 @@ def test_quoted_follows_name_not_mislabeled_and_malformed_on_commit_pin_and_utf8
     assert by_name["pin"].annotation is None
 
     assert len(report.errors) == 2
-    assert any(err.input_name == "pin" and err.code == ErrorCode.ANNOTATION_ERROR for err in report.errors)
+    assert any(
+        err.input_name == "pin" and err.code == ErrorCode.ANNOTATION_ERROR
+        for err in report.errors
+    )
     # "a.follows".flake = false is NOT a follows binding; it must be reported as orphaned.
     assert any("orphaned" in err.message and err.line == 4 for err in report.errors)
-

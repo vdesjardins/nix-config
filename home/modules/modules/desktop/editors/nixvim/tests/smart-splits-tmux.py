@@ -47,7 +47,9 @@ def wait(cond, what, timeout=10):
         if cond():
             return
         time.sleep(0.1)
-    sys.exit(f"FAIL: timed out waiting for {what}\n{tmux('capture-pane', '-p', '-t', '0')}\n{tmux('list-panes', '-F', '#{pane_id} active=#{pane_active} zoom=#{window_zoomed_flag} vim=#{@pane-is-vim}')}")
+    sys.exit(
+        f"FAIL: timed out waiting for {what}\n{tmux('capture-pane', '-p', '-t', '0')}\n{tmux('list-panes', '-F', '#{pane_id} active=#{pane_active} zoom=#{window_zoomed_flag} vim=#{@pane-is-vim}')}"
+    )
 
 
 def state():
@@ -62,8 +64,17 @@ def check(name, ok):
     print(("PASS" if ok else "FAIL"), name)
 
 
-tmux("-f", "/dev/null", "new-session", "-d", "-x", "120", "-y", "40",
-     f"{nvim_bin} -u {tmp}/init.lua")
+tmux(
+    "-f",
+    "/dev/null",
+    "new-session",
+    "-d",
+    "-x",
+    "120",
+    "-y",
+    "40",
+    f"{nvim_bin} -u {tmp}/init.lua",
+)
 tmux("split-window", "-h", "-t", "0", "sh")
 tmux("select-pane", "-t", "0")
 tmux("run-shell", f"{backend_plugin}/smart-splits.tmux")
@@ -79,7 +90,10 @@ def key(k):
     time.sleep(0.5)
 
 
-wait(lambda: tmux("show-options", "-pqv", "-t", "0", "@pane-is-vim") != "", "@pane-is-vim on nvim pane")
+wait(
+    lambda: tmux("show-options", "-pqv", "-t", "0", "@pane-is-vim") != "",
+    "@pane-is-vim on nvim pane",
+)
 tmux("send-keys", "-t", "1", "PS1='$ '", "Enter")
 
 C_H, C_L = b"\x08", b"\x0c"

@@ -10,8 +10,9 @@ import unittest
 from pathlib import Path
 from typing import Any
 
-
-SCRIPT_PATH = Path(__file__).resolve().parent.parent / "scripts" / "wait-for-pr-checks.py"
+SCRIPT_PATH = (
+    Path(__file__).resolve().parent.parent / "scripts" / "wait-for-pr-checks.py"
+)
 SPEC = importlib.util.spec_from_file_location("wait_for_pr_checks", SCRIPT_PATH)
 assert SPEC and SPEC.loader
 MOD = importlib.util.module_from_spec(SPEC)
@@ -143,7 +144,11 @@ class WaitForPrChecksTests(unittest.TestCase):
         self.assertEqual(clock.sleeps, [10])
 
     def test_failure_and_cancellation_stop_immediately(self) -> None:
-        for state, bucket in [("FAILURE", "fail"), ("CANCELLED", "cancel"), ("STALE", "fail")]:
+        for state, bucket in [
+            ("FAILURE", "fail"),
+            ("CANCELLED", "cancel"),
+            ("STALE", "fail"),
+        ]:
             with self.subTest(state=state):
                 runner = SequencedRunner(
                     [
@@ -214,7 +219,9 @@ class WaitForPrChecksTests(unittest.TestCase):
         self.assertEqual(payload["reason"], "api_error")
         self.assertEqual(clock.sleeps, [5, 10])
 
-    def test_head_change_during_pre_merge_recheck_invalidates_prior_results(self) -> None:
+    def test_head_change_during_pre_merge_recheck_invalidates_prior_results(
+        self,
+    ) -> None:
         pr_old = make_pr(head_sha="sha_old_11111111", merge_state="CLEAN")
         pr_new = make_pr(head_sha="sha_new_22222222", merge_state="CLEAN")
         runner = SequencedRunner(
@@ -289,7 +296,10 @@ class WaitForPrChecksTests(unittest.TestCase):
             ]
         )
         code2, payload2 = MOD.wait_for_pr_checks(
-            runner_blocked, clock=FakeClock(), sleeper=lambda _: None, log=lambda _: None
+            runner_blocked,
+            clock=FakeClock(),
+            sleeper=lambda _: None,
+            log=lambda _: None,
         )
         self.assertEqual(code2, 2)
         self.assertEqual(payload2["reason"], "missing_check_evidence")

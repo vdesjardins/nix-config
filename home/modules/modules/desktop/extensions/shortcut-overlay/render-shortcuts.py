@@ -10,7 +10,12 @@ from collections import defaultdict
 
 def sanitize_meta(text: str) -> str:
     """Strip control characters that would break Rofi's NUL/US metadata protocol."""
-    return text.replace("\x00", " ").replace("\x1f", " ").replace("\n", " ").replace("\r", " ")
+    return (
+        text.replace("\x00", " ")
+        .replace("\x1f", " ")
+        .replace("\n", " ")
+        .replace("\r", " ")
+    )
 
 
 def build_rows(catalog: dict) -> tuple[list[str], list[dict | None]]:
@@ -40,7 +45,10 @@ def build_rows(catalog: dict) -> tuple[list[str], list[dict | None]]:
         ordered_categories.append("Other")
 
     max_key_len = min(
-        max((len(e.get("key", "")) for cat in ordered_categories for e in grouped[cat]), default=16),
+        max(
+            (len(e.get("key", "")) for cat in ordered_categories for e in grouped[cat]),
+            default=16,
+        ),
         28,
     )
     key_width = max(max_key_len, 16)
@@ -56,7 +64,10 @@ def build_rows(catalog: dict) -> tuple[list[str], list[dict | None]]:
 
         cat_entries = sorted(
             grouped[cat],
-            key=lambda e: ((e.get("title") or e.get("key") or "").lower(), (e.get("key") or "").lower()),
+            key=lambda e: (
+                (e.get("title") or e.get("key") or "").lower(),
+                (e.get("key") or "").lower(),
+            ),
         )
         for entry in cat_entries:
             key = entry.get("key") or ""
@@ -118,11 +129,17 @@ def execute_entry(entry: dict) -> bool:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Render a searchable Rofi shortcut overlay.")
-    parser.add_argument("--catalog", required=True, help="Path to JSON shortcut catalog.")
+    parser = argparse.ArgumentParser(
+        description="Render a searchable Rofi shortcut overlay."
+    )
+    parser.add_argument(
+        "--catalog", required=True, help="Path to JSON shortcut catalog."
+    )
     parser.add_argument("--prompt", default="Shortcuts", help="Rofi prompt text.")
     parser.add_argument("--rofi", help="Path to rofi executable.")
-    parser.add_argument("--theme-str", default="", help="Optional Rofi -theme-str override.")
+    parser.add_argument(
+        "--theme-str", default="", help="Optional Rofi -theme-str override."
+    )
     parser.add_argument(
         "--dump",
         action="store_true",
@@ -160,7 +177,9 @@ def main() -> int:
     if args.theme_str:
         cmd.extend(["-theme-str", args.theme_str])
 
-    result = subprocess.run(cmd, input=payload, text=True, check=False, stdout=subprocess.PIPE)
+    result = subprocess.run(
+        cmd, input=payload, text=True, check=False, stdout=subprocess.PIPE
+    )
     if result.returncode != 0:
         return 0
 

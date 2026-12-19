@@ -1,11 +1,9 @@
 """Conftest for pytest fixtures and configuration."""
 
-import json
-import sys
 from pathlib import Path
-from typing import Dict, List, Any
-import pytest
+from typing import Any
 
+import pytest
 
 # Get the parent directory (skill root)
 SKILL_ROOT = Path(__file__).parent.parent
@@ -13,7 +11,7 @@ SCRIPTS_DIR = SKILL_ROOT / "scripts"
 
 
 @pytest.fixture
-def sample_timewarrior_data() -> List[Dict[str, Any]]:
+def sample_timewarrior_data() -> list[dict[str, Any]]:
     """Sample timewarrior export data for testing."""
     return [
         {
@@ -50,7 +48,7 @@ def sample_timewarrior_data() -> List[Dict[str, Any]]:
 
 
 @pytest.fixture
-def all_tags_from_sample(sample_timewarrior_data) -> List[str]:
+def all_tags_from_sample(sample_timewarrior_data) -> list[str]:
     """Extract all unique tags from sample data."""
     tags = set()
     for interval in sample_timewarrior_data:

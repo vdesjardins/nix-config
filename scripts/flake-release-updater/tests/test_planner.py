@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
 import jsonschema
 import pytest
-from referencing import Registry, Resource
-
 from flake_release_updater.github_resolver import (
     GitHubReleaseResolver,
     HttpResponse,
@@ -34,13 +33,18 @@ from flake_release_updater.planner import (
     format_plan_json,
     plan_flake_updates,
 )
+from referencing import Registry, Resource
 
 SCHEMAS_DIR = Path(__file__).resolve().parents[1] / "schemas"
 
 
 def _load_plan_validator() -> jsonschema.Draft202012Validator:
-    plan_schema = json.loads((SCHEMAS_DIR / "plan.schema.json").read_text(encoding="utf-8"))
-    cand_schema = json.loads((SCHEMAS_DIR / "candidate.schema.json").read_text(encoding="utf-8"))
+    plan_schema = json.loads(
+        (SCHEMAS_DIR / "plan.schema.json").read_text(encoding="utf-8")
+    )
+    cand_schema = json.loads(
+        (SCHEMAS_DIR / "candidate.schema.json").read_text(encoding="utf-8")
+    )
     registry = Registry().with_resources(
         [
             ("candidate.schema.json", Resource.from_contents(cand_schema)),
@@ -67,9 +71,15 @@ class FakeTransport:
     ) -> HttpResponse:
         self.calls.append(url)
         if url not in self.responses:
-            return HttpResponse(status=404, headers={}, body=b'{"message":"Not Found"}', url=url)
+            return HttpResponse(
+                status=404, headers={}, body=b'{"message":"Not Found"}', url=url
+            )
         status, payload = self.responses[url]
-        body = json.dumps(payload).encode("utf-8") if not isinstance(payload, bytes) else payload
+        body = (
+            json.dumps(payload).encode("utf-8")
+            if not isinstance(payload, bytes)
+            else payload
+        )
         return HttpResponse(status=status, headers={}, body=body, url=url)
 
 
@@ -77,7 +87,9 @@ def _tag_ref(tag: str) -> list[dict[str, str]]:
     return [{"ref": f"refs/tags/{tag}"}]
 
 
-def test_plan_flake_updates_deterministic_json_human_and_dry_run_no_writes(tmp_path: Path) -> None:
+def test_plan_flake_updates_deterministic_json_human_and_dry_run_no_writes(
+    tmp_path: Path,
+) -> None:
     flake_text = """\
 {
   inputs = {
@@ -95,7 +107,9 @@ def test_plan_flake_updates_deterministic_json_human_and_dry_run_no_writes(tmp_p
     flake_path = tmp_path / "flake.nix"
     lock_path = tmp_path / "flake.lock"
     flake_path.write_text(flake_text, encoding="utf-8")
-    lock_path.write_text('{"root":"root","nodes":{"root":{"inputs":{}}}}\n', encoding="utf-8")
+    lock_path.write_text(
+        '{"root":"root","nodes":{"root":{"inputs":{}}}}\n', encoding="utf-8"
+    )
 
     orig_flake_bytes = flake_path.read_bytes()
     orig_lock_bytes = lock_path.read_bytes()
@@ -211,7 +225,9 @@ def test_annotation_error_suppresses_remote_calls_for_sibling_semver_candidates(
     assert "[annotation_error]" in format_plan_human(plan)
 
 
-def test_plan_missing_flake_and_source_lock_aliasing_return_io_error(tmp_path: Path) -> None:
+def test_plan_missing_flake_and_source_lock_aliasing_return_io_error(
+    tmp_path: Path,
+) -> None:
     missing_path = tmp_path / "nonexistent-flake.nix"
     transport = FakeTransport({})
     resolver = GitHubReleaseResolver(transport=transport, token=None)
@@ -224,8 +240,12 @@ def test_plan_missing_flake_and_source_lock_aliasing_return_io_error(tmp_path: P
     assert compute_exit_code(plan) == ExitCode.OPERATIONAL_ERROR
 
     flake_path = tmp_path / "flake.nix"
-    flake_path.write_text('{\n  inputs.pi.url = "github:earendil-works/pi/v1.7.0";\n}\n')
-    aliased_plan, _ = plan_flake_updates(flake_path, resolver=resolver, lock_path=flake_path)
+    flake_path.write_text(
+        '{\n  inputs.pi.url = "github:earendil-works/pi/v1.7.0";\n}\n'
+    )
+    aliased_plan, _ = plan_flake_updates(
+        flake_path, resolver=resolver, lock_path=flake_path
+    )
     assert aliased_plan.errors[0].code == ErrorCode.IO_ERROR
     assert "alias" in aliased_plan.errors[0].message
 
@@ -234,7 +254,9 @@ def test_plan_missing_flake_and_source_lock_aliasing_return_io_error(tmp_path: P
     validator.validate(json.loads(format_plan_json(aliased_plan)))
 
 
-def test_build_plan_rejects_inconsistent_resolutions_and_skip_updates(tmp_path: Path) -> None:
+def test_build_plan_rejects_inconsistent_resolutions_and_skip_updates(
+    tmp_path: Path,
+) -> None:
     flake_path = tmp_path / "flake.nix"
     flake_path.write_text(
         """\
@@ -275,7 +297,9 @@ def test_build_plan_rejects_inconsistent_resolutions_and_skip_updates(tmp_path: 
             [
                 up_to_date_pi,
                 skipped_frozen,
-                ResolutionResult(input_name="other", status=PlanStatus.UP_TO_DATE, reason="x"),
+                ResolutionResult(
+                    input_name="other", status=PlanStatus.UP_TO_DATE, reason="x"
+                ),
             ],
         )
 
@@ -286,14 +310,18 @@ def test_build_plan_rejects_inconsistent_resolutions_and_skip_updates(tmp_path: 
             [
                 replace(
                     up_to_date_pi,
-                    error=PlanError(code=ErrorCode.API_ERROR, message="bad", input_name="pi"),
+                    error=PlanError(
+                        code=ErrorCode.API_ERROR, message="bad", input_name="pi"
+                    ),
                 ),
                 skipped_frozen,
             ],
         )
 
     # Attempting to plan an update for a `skip` input is rejected.
-    cand = ReleaseCandidate(tag_name="v2.0.0", version="2.0.0", major=2, minor=0, patch=0)
+    cand = ReleaseCandidate(
+        tag_name="v2.0.0", version="2.0.0", major=2, minor=0, patch=0
+    )
     with pytest.raises(ContractViolationError, match="non-candidate classification"):
         build_plan(
             inventory,
@@ -313,7 +341,9 @@ def test_build_plan_rejects_inconsistent_resolutions_and_skip_updates(tmp_path: 
 
 def test_format_plan_json_rejects_wire_schema_violations(tmp_path: Path) -> None:
     flake_path = tmp_path / "flake.nix"
-    flake_path.write_text('{\n  inputs.pi.url = "github:earendil-works/pi/v1.7.0";\n}\n')
+    flake_path.write_text(
+        '{\n  inputs.pi.url = "github:earendil-works/pi/v1.7.0";\n}\n'
+    )
     inventory = discover_and_annotate(flake_path)
     plan = build_plan(
         inventory,

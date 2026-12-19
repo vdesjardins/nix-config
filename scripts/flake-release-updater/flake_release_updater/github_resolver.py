@@ -18,8 +18,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Callable, Mapping, Protocol, Sequence
+from typing import Any, Protocol
 
 from .annotations import (
     CompiledVersionRegex,
@@ -28,8 +29,8 @@ from .annotations import (
     parse_strict_stable_semver,
 )
 from .models import (
+    SAFE_REF_RE,
     AnnotationKind,
-    ContractViolationError,
     ErrorCode,
     InputClassification,
     InputRecord,
@@ -37,7 +38,6 @@ from .models import (
     PlanError,
     PlanStatus,
     ReleaseCandidate,
-    SAFE_REF_RE,
     validate_inventory,
 )
 
@@ -59,7 +59,9 @@ NUMERIC_REPO_RELEASES_RE = re.compile(r"^/repositories/[0-9]+/releases$")
 AUTH_HEADER_LEAK_RE = re.compile(r"(?i)\b(?:bearer|token)\s+\S+")
 CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
 
-_ALLOWED_PAGINATION_QUERY_KEYS = frozenset({"page", "per_page", "after", "before", "since"})
+_ALLOWED_PAGINATION_QUERY_KEYS = frozenset(
+    {"page", "per_page", "after", "before", "since"}
+)
 _UNSET: Any = object()
 
 _NON_CANDIDATE_STATUS_MAP: dict[InputClassification, tuple[PlanStatus, str]] = {
@@ -179,8 +181,8 @@ class _RunContext:
     """Per-run request budget and caches."""
 
     request_count: int = 0
-    releases_cache: dict[tuple[str, str], list[_ValidatedRelease] | _CachedFailure] = field(
-        default_factory=dict
+    releases_cache: dict[tuple[str, str], list[_ValidatedRelease] | _CachedFailure] = (
+        field(default_factory=dict)
     )
     ref_cache: dict[tuple[str, str, str], _RefCheckOutcome | _CachedFailure] = field(
         default_factory=dict
@@ -286,7 +288,9 @@ def _canonicalize_endpoint_url(
         if allow_numeric_repo_pagination and NUMERIC_REPO_RELEASES_RE.fullmatch(path):
             # Reconstruct pagination query on the verified /repos/{owner}/{repo}/releases path.
             query_pairs = urllib.parse.parse_qsl(parsed.query, keep_blank_values=False)
-            filtered = [(k, v) for k, v in query_pairs if k in _ALLOWED_PAGINATION_QUERY_KEYS]
+            filtered = [
+                (k, v) for k, v in query_pairs if k in _ALLOWED_PAGINATION_QUERY_KEYS
+            ]
             rebuilt_query = urllib.parse.urlencode(filtered)
             canonical_path = f"/repos/{enc_owner}/{enc_repo}/releases"
             return (
@@ -483,7 +487,9 @@ class UrllibTransport:
 
     def __init__(self, opener: urllib.request.OpenerDirector | None = None) -> None:
         self._opener = (
-            opener if opener is not None else urllib.request.build_opener(_NoRedirectHandler())
+            opener
+            if opener is not None
+            else urllib.request.build_opener(_NoRedirectHandler())
         )
 
     def get(
@@ -543,13 +549,19 @@ class UrllibTransport:
         except TimeoutError:
             raise TransportError("request timed out", retryable=True) from None
         except http.client.HTTPException:
-            raise TransportError("HTTP protocol error while reading response", retryable=True) from None
+            raise TransportError(
+                "HTTP protocol error while reading response", retryable=True
+            ) from None
         except urllib.error.URLError as exc:
-            raise TransportError(f"network error: {exc.reason}", retryable=True) from None
+            raise TransportError(
+                f"network error: {exc.reason}", retryable=True
+            ) from None
         except OSError:
             raise TransportError("I/O network error", retryable=True) from None
         except ValueError:
-            raise TransportError("invalid HTTP request parameters", retryable=False) from None
+            raise TransportError(
+                "invalid HTTP request parameters", retryable=False
+            ) from None
 
 
 class _ApiFailure(Exception):
@@ -560,7 +572,9 @@ class _ApiFailure(Exception):
         self.message = message
 
 
-def _validate_positive_int(value: int, name: str, *, upper_bound: int | None = None) -> int:
+def _validate_positive_int(
+    value: int, name: str, *, upper_bound: int | None = None
+) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         raise ValueError(f"{name} must be an integer >= 1")
     if upper_bound is not None and value > upper_bound:
@@ -598,14 +612,18 @@ class GitHubReleaseResolver:
             or timeout <= 0
             or timeout > DEFAULT_TIMEOUT_SECONDS
         ):
-            raise ValueError(f"timeout must be finite and in (0, {DEFAULT_TIMEOUT_SECONDS}]")
+            raise ValueError(
+                f"timeout must be finite and in (0, {DEFAULT_TIMEOUT_SECONDS}]"
+            )
         if (
             isinstance(max_retries, bool)
             or not isinstance(max_retries, int)
             or max_retries < 0
             or max_retries > DEFAULT_MAX_RETRIES
         ):
-            raise ValueError(f"max_retries must be an integer in [0, {DEFAULT_MAX_RETRIES}]")
+            raise ValueError(
+                f"max_retries must be an integer in [0, {DEFAULT_MAX_RETRIES}]"
+            )
 
         _validate_positive_int(max_pages, "max_pages", upper_bound=MAX_PAGES_PER_REPO)
         _validate_positive_int(max_requests, "max_requests")
@@ -621,7 +639,9 @@ class GitHubReleaseResolver:
         else:
             resolved_token = _validate_token(token)
 
-        self._transport: HttpTransport = transport if transport is not None else UrllibTransport()
+        self._transport: HttpTransport = (
+            transport if transport is not None else UrllibTransport()
+        )
         self._token = resolved_token
         self._timeout = float(timeout)
         self._max_retries = max_retries
@@ -663,7 +683,9 @@ class GitHubReleaseResolver:
                         error=err,
                     )
                 )
-            elif global_errors and record.classification not in _NON_CANDIDATE_STATUS_MAP:
+            elif (
+                global_errors and record.classification not in _NON_CANDIDATE_STATUS_MAP
+            ):
                 err = global_errors[0]
                 results.append(
                     ResolutionResult(
@@ -689,7 +711,9 @@ class GitHubReleaseResolver:
         self._last_ctx = ctx
         return self._resolve_input_with_ctx(record, ctx)
 
-    def _resolve_input_with_ctx(self, record: InputRecord, ctx: _RunContext) -> ResolutionResult:
+    def _resolve_input_with_ctx(
+        self, record: InputRecord, ctx: _RunContext
+    ) -> ResolutionResult:
         if record.classification in _NON_CANDIDATE_STATUS_MAP:
             status, reason = _NON_CANDIDATE_STATUS_MAP[record.classification]
             current_ref = record.github.ref if record.github is not None else None
@@ -771,7 +795,9 @@ class GitHubReleaseResolver:
                     ),
                 )
         else:
-            current_semver = parse_strict_stable_semver(current_ref, allow_v_prefix=True)
+            current_semver = parse_strict_stable_semver(
+                current_ref, allow_v_prefix=True
+            )
             if current_semver is None:
                 msg = f"current ref {current_ref!r} does not parse as strict stable SemVer"
                 return ResolutionResult(
@@ -832,7 +858,11 @@ class GitHubReleaseResolver:
 
         # Step 3: Compare by numeric SemVer (major, minor, patch) only.
         max_tuple = max((c.major, c.minor, c.patch) for c in candidates)
-        current_tuple = (current_semver.major, current_semver.minor, current_semver.patch)
+        current_tuple = (
+            current_semver.major,
+            current_semver.minor,
+            current_semver.patch,
+        )
 
         if max_tuple < current_tuple:
             return ResolutionResult(
@@ -960,7 +990,9 @@ class GitHubReleaseResolver:
                         self._sleep(min(0.5 * (2**attempt), 4.0))
                         retry_attempt = True
                         break
-                    raise _ApiFailure(f"network/transport error: {last_error}") from None
+                    raise _ApiFailure(
+                        f"network/transport error: {last_error}"
+                    ) from None
 
                 # Verify effective response URL stayed on the expected endpoint.
                 try:
@@ -983,7 +1015,9 @@ class GitHubReleaseResolver:
                 if status in (301, 302, 303, 307, 308):
                     location = response.get_header("Location")
                     if not location:
-                        raise _ApiFailure(f"HTTP {status} redirect without Location header")
+                        raise _ApiFailure(
+                            f"HTTP {status} redirect without Location header"
+                        )
                     if hop >= MAX_REDIRECTS:
                         raise _ApiFailure(f"too many redirects (>{MAX_REDIRECTS})")
                     try:
@@ -1017,27 +1051,41 @@ class GitHubReleaseResolver:
                     return payload, response
 
                 if status == 401:
-                    raise _ApiFailure("HTTP 401 Unauthorized: invalid or expired GitHub credentials")
+                    raise _ApiFailure(
+                        "HTTP 401 Unauthorized: invalid or expired GitHub credentials"
+                    )
                 if status == 403:
                     remaining = response.get_header("X-RateLimit-Remaining")
-                    reset = _sanitize_rate_limit_reset(response.get_header("X-RateLimit-Reset"))
+                    reset = _sanitize_rate_limit_reset(
+                        response.get_header("X-RateLimit-Reset")
+                    )
                     if remaining == "0":
                         detail = f" (reset={reset})" if reset else ""
                         raise _ApiFailure(f"HTTP 403 rate_limit_exceeded{detail}")
-                    raise _ApiFailure("HTTP 403 Forbidden: access denied or secondary rate limit")
+                    raise _ApiFailure(
+                        "HTTP 403 Forbidden: access denied or secondary rate limit"
+                    )
                 if status == 404:
-                    raise _ApiFailure("HTTP 404 Not Found: repository or endpoint not found")
+                    raise _ApiFailure(
+                        "HTTP 404 Not Found: repository or endpoint not found"
+                    )
                 if status == 429:
-                    retry_after = _sanitize_retry_after(response.get_header("Retry-After"))
+                    retry_after = _sanitize_retry_after(
+                        response.get_header("Retry-After")
+                    )
                     detail = f" (retry-after={retry_after})" if retry_after else ""
-                    raise _ApiFailure(f"HTTP 429 Too Many Requests: rate_limit_exceeded{detail}")
+                    raise _ApiFailure(
+                        f"HTTP 429 Too Many Requests: rate_limit_exceeded{detail}"
+                    )
                 if 500 <= status <= 599:
                     last_error = f"HTTP {status} server error"
                     if attempt < self._max_retries:
                         self._sleep(min(0.5 * (2**attempt), 4.0))
                         retry_attempt = True
                         break
-                    raise _ApiFailure(f"{last_error} after {self._max_retries + 1} attempts")
+                    raise _ApiFailure(
+                        f"{last_error} after {self._max_retries + 1} attempts"
+                    )
 
                 raise _ApiFailure(f"unexpected HTTP status {status}")
 
@@ -1072,7 +1120,9 @@ class GitHubReleaseResolver:
             for page in range(1, self._max_pages + 1):
                 assert next_url is not None
                 if next_url in visited:
-                    raise _ApiFailure("pagination_loop: duplicate Link next URL detected")
+                    raise _ApiFailure(
+                        "pagination_loop: duplicate Link next URL detected"
+                    )
                 visited.add(next_url)
 
                 payload, response = self._request_json(
@@ -1083,7 +1133,9 @@ class GitHubReleaseResolver:
                     ctx=ctx,
                 )
                 if not isinstance(payload, list):
-                    raise _ApiFailure("malformed_payload: releases response is not a JSON array")
+                    raise _ApiFailure(
+                        "malformed_payload: releases response is not a JSON array"
+                    )
                 if len(payload) > PER_PAGE:
                     raise _ApiFailure(
                         f"malformed_payload: releases page exceeded {PER_PAGE} entries"
@@ -1091,20 +1143,30 @@ class GitHubReleaseResolver:
 
                 for item in payload:
                     if not isinstance(item, dict):
-                        raise _ApiFailure("malformed_payload: release entry is not a JSON object")
+                        raise _ApiFailure(
+                            "malformed_payload: release entry is not a JSON object"
+                        )
                     tag_name = item.get("tag_name")
                     draft = item.get("draft")
                     prerelease = item.get("prerelease")
                     if not isinstance(tag_name, str):
-                        raise _ApiFailure("malformed_payload: release missing string tag_name")
+                        raise _ApiFailure(
+                            "malformed_payload: release missing string tag_name"
+                        )
                     if not isinstance(draft, bool):
-                        raise _ApiFailure("malformed_payload: release missing boolean draft")
+                        raise _ApiFailure(
+                            "malformed_payload: release missing boolean draft"
+                        )
                     if not isinstance(prerelease, bool):
-                        raise _ApiFailure("malformed_payload: release missing boolean prerelease")
+                        raise _ApiFailure(
+                            "malformed_payload: release missing boolean prerelease"
+                        )
 
                     raw_id = item.get("id")
                     release_id = (
-                        raw_id if isinstance(raw_id, int) and not isinstance(raw_id, bool) else None
+                        raw_id
+                        if isinstance(raw_id, int) and not isinstance(raw_id, bool)
+                        else None
                     )
                     raw_html = item.get("html_url")
                     html_url = raw_html if isinstance(raw_html, str) else None
@@ -1147,7 +1209,9 @@ class GitHubReleaseResolver:
                 except TransportError as exc:
                     raise _ApiFailure(f"unsafe pagination Link URL: {exc}") from None
         except _ApiFailure as failure:
-            ctx.releases_cache[cache_key] = _CachedFailure(redact_secrets(failure.message, self._token))
+            ctx.releases_cache[cache_key] = _CachedFailure(
+                redact_secrets(failure.message, self._token)
+            )
             raise
 
         ctx.releases_cache[cache_key] = all_releases
@@ -1178,7 +1242,9 @@ class GitHubReleaseResolver:
                 enc_owner, enc_repo, enc_ref, "heads", f"refs/heads/{ref}", ctx
             )
         except _ApiFailure as failure:
-            ctx.ref_cache[cache_key] = _CachedFailure(redact_secrets(failure.message, self._token))
+            ctx.ref_cache[cache_key] = _CachedFailure(
+                redact_secrets(failure.message, self._token)
+            )
             raise
 
         outcome = _RefCheckOutcome(is_tag=is_tag, is_branch=is_branch)
@@ -1202,7 +1268,9 @@ class GitHubReleaseResolver:
         for page in range(1, self._max_pages + 1):
             assert next_url is not None
             if next_url in visited:
-                raise _ApiFailure("pagination_loop: duplicate matching-refs Link next URL")
+                raise _ApiFailure(
+                    "pagination_loop: duplicate matching-refs Link next URL"
+                )
             visited.add(next_url)
 
             payload, response = self._request_json(
@@ -1219,7 +1287,9 @@ class GitHubReleaseResolver:
             try:
                 candidate_next = _extract_next_link(response.get_headers("Link"))
             except ValueError as exc:
-                raise _ApiFailure(f"malformed matching-refs Link header: {exc}") from None
+                raise _ApiFailure(
+                    f"malformed matching-refs Link header: {exc}"
+                ) from None
 
             if candidate_next is None:
                 return False
@@ -1238,18 +1308,24 @@ class GitHubReleaseResolver:
                     enc_ref=enc_ref,
                 )
             except TransportError as exc:
-                raise _ApiFailure(f"unsafe matching-refs pagination Link URL: {exc}") from None
+                raise _ApiFailure(
+                    f"unsafe matching-refs pagination Link URL: {exc}"
+                ) from None
 
         return False
 
     @staticmethod
     def _has_exact_ref(payload: Any, expected_full_ref: str) -> bool:
         if not isinstance(payload, list):
-            raise _ApiFailure("malformed_payload: matching-refs response is not a JSON array")
+            raise _ApiFailure(
+                "malformed_payload: matching-refs response is not a JSON array"
+            )
         found = False
         for item in payload:
             if not isinstance(item, dict) or not isinstance(item.get("ref"), str):
-                raise _ApiFailure("malformed_payload: matching-refs entry missing string ref")
+                raise _ApiFailure(
+                    "malformed_payload: matching-refs entry missing string ref"
+                )
             if item["ref"] == expected_full_ref:
                 found = True
         return found
@@ -1264,7 +1340,11 @@ class GitHubReleaseResolver:
             if item.draft or item.prerelease:
                 continue
             tag_name = item.tag_name
-            if not tag_name or tag_name in (".", "..") or not SAFE_REF_RE.fullmatch(tag_name):
+            if (
+                not tag_name
+                or tag_name in (".", "..")
+                or not SAFE_REF_RE.fullmatch(tag_name)
+            ):
                 continue
 
             parsed: ParsedSemVer | None

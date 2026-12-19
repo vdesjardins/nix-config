@@ -2,10 +2,10 @@
 
 import json
 import os
-from pathlib import Path
 import shutil
 import stat
 import sys
+from pathlib import Path
 
 
 class UnsafeSource(ValueError):
@@ -68,7 +68,9 @@ def materialize(source, destination, roots):
             fd = open_nofollow(canonical)
             with os.fdopen(fd, "rb") as incoming:
                 opened = os.fstat(incoming.fileno())
-                if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(metadata, opened):
+                if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(
+                    metadata, opened
+                ):
                     raise UnsafeSource(f"changed file: {path}")
                 with output.open("xb") as outgoing:
                     shutil.copyfileobj(incoming, outgoing)
@@ -83,7 +85,9 @@ def materialize(source, destination, roots):
 def stage(layout, destination):
     entries = layout["entries"]
     roots = [Path(entry["source"]) for entry in entries]
-    if any(not str(path).startswith("/nix/store/") or ".." in path.parts for path in roots):
+    if any(
+        not str(path).startswith("/nix/store/") or ".." in path.parts for path in roots
+    ):
         raise UnsafeSource("expected immutable Nix store sources")
 
     base = destination if layout["collection"] else destination / "skill"
@@ -106,7 +110,9 @@ def stage(layout, destination):
         if layout.get("mcpOnlyPlugin"):
             files = {p.relative_to(skill).as_posix() for p in skill.rglob("*")}
             if files == {".mcp.json", ".claude-plugin", ".claude-plugin/plugin.json"}:
-                metadata = json.loads((skill / ".claude-plugin/plugin.json").read_bytes())
+                metadata = json.loads(
+                    (skill / ".claude-plugin/plugin.json").read_bytes()
+                )
                 if isinstance(metadata, dict) and metadata.keys() == {"name"}:
                     skill.rename(destination.parent / "mcp-plugin")
                     continue

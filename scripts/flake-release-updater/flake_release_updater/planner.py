@@ -17,8 +17,8 @@ import json
 import os
 import re
 import stat
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 from .annotations import apply_annotations
 from .discovery import discover_flake_source
@@ -124,7 +124,12 @@ def _dedupe_and_sort_errors(errors: Sequence[PlanError]) -> list[PlanError]:
             unique.append(err)
     return sorted(
         unique,
-        key=lambda err: (err.line or 0, err.input_name or "", err.code.value, err.message),
+        key=lambda err: (
+            err.line or 0,
+            err.input_name or "",
+            err.code.value,
+            err.message,
+        ),
     )
 
 
@@ -148,7 +153,9 @@ def compute_exit_code(report: PlanReport) -> ExitCode:
     return compute_errors_exit_code(report.errors)
 
 
-def _summarize(entries: Sequence[PlanEntry], errors: Sequence[PlanError]) -> PlanSummary:
+def _summarize(
+    entries: Sequence[PlanEntry], errors: Sequence[PlanError]
+) -> PlanSummary:
     updates = 0
     up_to_date = 0
     skipped = 0
@@ -178,8 +185,12 @@ def validate_plan_wire_contract(report: PlanReport) -> None:
         )
     if not report.flake_path:
         raise ContractViolationError("flake_path must be non-empty")
-    if report.flake_sha256 is not None and not SHA256_HEX_RE.fullmatch(report.flake_sha256):
-        raise ContractViolationError(f"invalid flake_sha256 digest: {report.flake_sha256!r}")
+    if report.flake_sha256 is not None and not SHA256_HEX_RE.fullmatch(
+        report.flake_sha256
+    ):
+        raise ContractViolationError(
+            f"invalid flake_sha256 digest: {report.flake_sha256!r}"
+        )
     for err in report.errors:
         if not err.message:
             raise ContractViolationError("PlanError.message must be non-empty")
@@ -391,7 +402,9 @@ def discover_and_annotate(
     non-regular files (such as FIFOs). Rejects source/lock path aliasing.
     """
     path = Path(flake_path)
-    resolved_lock = Path(lock_path) if lock_path is not None else path.parent / "flake.lock"
+    resolved_lock = (
+        Path(lock_path) if lock_path is not None else path.parent / "flake.lock"
+    )
 
     if path.resolve(strict=False) == resolved_lock.resolve(strict=False):
         return InventoryReport(

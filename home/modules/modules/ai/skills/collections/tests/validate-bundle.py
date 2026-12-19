@@ -34,7 +34,9 @@ for name in sorted(expected):
             relative = Path(unquote(parts.path))
             assert not relative.is_absolute(), f"{document}: absolute link {link}"
             target = (document.parent / relative).resolve()
-            assert any(target.is_relative_to(base.absolute()) for base in allowed), f"{document}: disallowed {link}"
+            assert any(target.is_relative_to(base.absolute()) for base in allowed), (
+                f"{document}: disallowed {link}"
+            )
             assert target.exists(), f"{document}: missing {link}"
             checked += 1
 
@@ -42,6 +44,8 @@ for name in sorted(expected):
 if "diagnosing-bugs" in expected:
     assert (bundle / "skills/diagnosing-bugs/scripts/hitl-loop.template.sh").is_file()
 if "security-and-hardening" in expected:
-    assert (bundle / "skills/security-and-hardening/references/shared/security-checklist.md").is_file()
+    assert (
+        bundle / "skills/security-and-hardening/references/shared/security-checklist.md"
+    ).is_file()
 
 print(f"Validated {len(expected)} skills and {checked} local Markdown links")

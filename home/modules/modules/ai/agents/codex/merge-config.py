@@ -1,11 +1,11 @@
 """Merge Nix-owned Codex settings without making runtime state read-only."""
 
-from collections.abc import MutableMapping
 import json
 import os
-from pathlib import Path
 import sys
 import tempfile
+from collections.abc import MutableMapping
+from pathlib import Path
 
 import tomlkit
 
@@ -39,7 +39,11 @@ def atomic_write(path, content):
 
 def merge(source, destination, manifest):
     desired = tomlkit.parse(source.read_text()).unwrap()
-    current = tomlkit.parse(destination.read_text()) if destination.exists() else tomlkit.document()
+    current = (
+        tomlkit.parse(destination.read_text())
+        if destination.exists()
+        else tomlkit.document()
+    )
     previous = json.loads(manifest.read_text()) if manifest.exists() else {}
     reconcile(current, previous, desired)
     destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

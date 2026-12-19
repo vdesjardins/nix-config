@@ -95,7 +95,11 @@ def _parse_query_string(query: str) -> tuple[bool, str | None]:
 
     Returns (is_valid, subdir).
     """
-    if not query or QUERY_VALUE_INVALID_RE.search(query) or PERCENT_ESCAPE_RE.search(query):
+    if (
+        not query
+        or QUERY_VALUE_INVALID_RE.search(query)
+        or PERCENT_ESCAPE_RE.search(query)
+    ):
         return False, None
     subdir: str | None = None
     seen_keys: set[str] = set()
@@ -137,7 +141,9 @@ def parse_github_url(
 
     if len(segments) == 2:
         owner, repo = segments
-        if not GITHUB_SEGMENT_RE.fullmatch(owner) or not GITHUB_SEGMENT_RE.fullmatch(repo):
+        if not GITHUB_SEGMENT_RE.fullmatch(owner) or not GITHUB_SEGMENT_RE.fullmatch(
+            repo
+        ):
             return None, None, InputClassification.UNSUPPORTED_URL_FORM
         return (
             GitHubRefInfo(
@@ -357,7 +363,13 @@ def corroborate_with_lock(
     raw_orig_repo = original.get("repo")
     raw_orig_ref = original.get("ref")
 
-    for field_val in (raw_locked_rev, raw_orig_type, raw_orig_owner, raw_orig_repo, raw_orig_ref):
+    for field_val in (
+        raw_locked_rev,
+        raw_orig_type,
+        raw_orig_owner,
+        raw_orig_repo,
+        raw_orig_ref,
+    ):
         if field_val is not None and not isinstance(field_val, str):
             return LockCorroboration(status=LockCorroborationStatus.MALFORMED_LOCK)
 
@@ -704,8 +716,9 @@ def discover_flake_source(
                     github, ref_span, classification = parse_github_url(
                         url_literal, decl.url_node, source
                     )
-        elif decl.url_node.type == "indented_string_expression" and not _has_interpolation(
-            decl.url_node
+        elif (
+            decl.url_node.type == "indented_string_expression"
+            and not _has_interpolation(decl.url_node)
         ):
             url_literal = None
             github = None
@@ -768,7 +781,9 @@ def discover_flake_inputs(
             ],
         )
 
-    resolved_lock = Path(lock_path) if lock_path is not None else path.parent / "flake.lock"
+    resolved_lock = (
+        Path(lock_path) if lock_path is not None else path.parent / "flake.lock"
+    )
     return discover_flake_source(
         source,
         flake_path=str(path),

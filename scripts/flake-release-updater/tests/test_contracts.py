@@ -11,8 +11,6 @@ import jsonschema
 import pytest
 import re2
 import tree_sitter
-from referencing import Registry, Resource
-
 from flake_release_updater import (
     Annotation,
     AnnotationKind,
@@ -35,6 +33,7 @@ from flake_release_updater import (
     validate_inventory,
     validate_plan,
 )
+from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS_DIR = ROOT / "schemas"
@@ -69,9 +68,15 @@ def test_inventory_schema_and_invariants_valid_fixture() -> None:
                 declaration_form=DeclarationForm.NESTED,
                 is_flake=True,
                 url_literal="github:earendil-works/pi/v1.7.0",
-                binding_span=ByteSpan(start_byte=5, end_byte=80, start_line=2, start_col=5),
-                url_span=ByteSpan(start_byte=18, end_byte=51, start_line=3, start_col=11),
-                ref_span=ByteSpan(start_byte=44, end_byte=50, start_line=3, start_col=37),
+                binding_span=ByteSpan(
+                    start_byte=5, end_byte=80, start_line=2, start_col=5
+                ),
+                url_span=ByteSpan(
+                    start_byte=18, end_byte=51, start_line=3, start_col=11
+                ),
+                ref_span=ByteSpan(
+                    start_byte=44, end_byte=50, start_line=3, start_col=37
+                ),
                 github=GitHubRefInfo(
                     owner="earendil-works",
                     repo="pi",
@@ -94,9 +99,15 @@ def test_inventory_schema_and_invariants_valid_fixture() -> None:
                 declaration_form=DeclarationForm.DOTTED,
                 is_flake=False,
                 url_literal="github:example/tool/release-1.2.3?dir=nix",
-                binding_span=ByteSpan(start_byte=90, end_byte=150, start_line=6, start_col=5),
-                url_span=ByteSpan(start_byte=105, end_byte=148, start_line=6, start_col=20),
-                ref_span=ByteSpan(start_byte=126, end_byte=139, start_line=6, start_col=41),
+                binding_span=ByteSpan(
+                    start_byte=90, end_byte=150, start_line=6, start_col=5
+                ),
+                url_span=ByteSpan(
+                    start_byte=105, end_byte=148, start_line=6, start_col=20
+                ),
+                ref_span=ByteSpan(
+                    start_byte=126, end_byte=139, start_line=6, start_col=41
+                ),
                 github=GitHubRefInfo(
                     owner="example",
                     repo="tool",
@@ -130,11 +141,17 @@ def test_inventory_rejects_invalid_classification_and_annotation_combinations() 
                 declaration_form=DeclarationForm.DOTTED,
                 is_flake=True,
                 url_literal="github:earendil-works/pi/v1.7.0",
-                binding_span=ByteSpan(start_byte=0, end_byte=40, start_line=1, start_col=1),
-                url_span=ByteSpan(start_byte=10, end_byte=39, start_line=1, start_col=11),
+                binding_span=ByteSpan(
+                    start_byte=0, end_byte=40, start_line=1, start_col=1
+                ),
+                url_span=ByteSpan(
+                    start_byte=10, end_byte=39, start_line=1, start_col=11
+                ),
                 classification=InputClassification.SKIPPED_BY_ANNOTATION,
                 annotation=Annotation(kind=AnnotationKind.SKIP, line=1, pattern="^v1$"),
-                lock_corroboration=LockCorroboration(status=LockCorroborationStatus.MATCHED),
+                lock_corroboration=LockCorroboration(
+                    status=LockCorroborationStatus.MATCHED
+                ),
             )
         ],
     )
@@ -152,10 +169,16 @@ def test_inventory_rejects_invalid_classification_and_annotation_combinations() 
                 declaration_form=DeclarationForm.DOTTED,
                 is_flake=True,
                 url_literal="github:earendil-works/pi/v1.7.0",
-                binding_span=ByteSpan(start_byte=0, end_byte=40, start_line=1, start_col=1),
-                url_span=ByteSpan(start_byte=10, end_byte=39, start_line=1, start_col=11),
+                binding_span=ByteSpan(
+                    start_byte=0, end_byte=40, start_line=1, start_col=1
+                ),
+                url_span=ByteSpan(
+                    start_byte=10, end_byte=39, start_line=1, start_col=11
+                ),
                 classification=InputClassification.CANDIDATE_SEMVER,
-                lock_corroboration=LockCorroboration(status=LockCorroborationStatus.MATCHED),
+                lock_corroboration=LockCorroboration(
+                    status=LockCorroborationStatus.MATCHED
+                ),
             )
         ],
     )
@@ -189,7 +212,9 @@ def test_plan_schema_and_invariants_valid_fixture() -> None:
                     html_url="https://github.com/earendil-works/pi/releases/tag/v1.8.0",
                     published_at="2026-12-01T00:00:00Z",
                 ),
-                edit_span=ByteSpan(start_byte=36, end_byte=42, start_line=3, start_col=37),
+                edit_span=ByteSpan(
+                    start_byte=36, end_byte=42, start_line=3, start_col=37
+                ),
             ),
             PlanEntry(
                 input_name="pinned-tool",
@@ -245,7 +270,9 @@ def test_plan_rejects_contradictory_and_unsafe_entries() -> None:
                     minor=8,
                     patch=0,
                 ),
-                edit_span=ByteSpan(start_byte=10, end_byte=16, start_line=1, start_col=11),
+                edit_span=ByteSpan(
+                    start_byte=10, end_byte=16, start_line=1, start_col=11
+                ),
             )
         ],
     )
@@ -286,7 +313,9 @@ def test_re2_named_version_group_feasibility() -> None:
 
 def test_tree_sitter_nix_cst_comment_and_byte_slice_feasibility() -> None:
     grammar_path = os.environ.get("TREE_SITTER_NIX_GRAMMAR")
-    assert grammar_path, "TREE_SITTER_NIX_GRAMMAR env var must point to tree-sitter-nix parser"
+    assert grammar_path, (
+        "TREE_SITTER_NIX_GRAMMAR env var must point to tree-sitter-nix parser"
+    )
     lib = ctypes.CDLL(grammar_path)
     lib.tree_sitter_nix.restype = ctypes.c_void_p
     lang = tree_sitter.Language(lib.tree_sitter_nix())

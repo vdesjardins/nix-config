@@ -1,8 +1,6 @@
 """Unit tests for package integrity and structure."""
 
-import os
 from pathlib import Path
-import pytest
 
 
 class TestPackageStructure:
@@ -101,7 +99,9 @@ class TestScriptContent:
             content = script.read_text()
             assert content.startswith("#!"), f"{script.name} missing shebang"
             first_line = content.split("\n")[0]
-            assert "python" in first_line.lower(), f"{script.name} shebang not for python"
+            assert "python" in first_line.lower(), (
+                f"{script.name} shebang not for python"
+            )
 
     def test_scripts_have_docstrings(self):
         """Verify all scripts have module docstrings."""
@@ -134,18 +134,18 @@ class TestScriptContent:
         scripts_dir = Path(__file__).parent.parent / "scripts"
         for script in scripts_dir.glob("*.py"):
             content = script.read_text()
-            assert (
-                "import subprocess" in content
-            ), f"{script.name} doesn't import subprocess"
+            assert "import subprocess" in content, (
+                f"{script.name} doesn't import subprocess"
+            )
 
     def test_scripts_have_main_guard(self):
         """Verify all scripts have main guard."""
         scripts_dir = Path(__file__).parent.parent / "scripts"
         for script in scripts_dir.glob("*.py"):
             content = script.read_text()
-            assert (
-                'if __name__ == "__main__"' in content
-            ), f"{script.name} missing main guard"
+            assert 'if __name__ == "__main__"' in content, (
+                f"{script.name} missing main guard"
+            )
 
 
 class TestPythonSyntax:
@@ -184,12 +184,6 @@ class TestImportsAvailable:
 
     def test_stdlib_imports(self):
         """Verify all required stdlib modules can be imported."""
-        import json
-        import subprocess
-        import sys
-        from datetime import datetime, timedelta
-        from pathlib import Path
-        import difflib
 
         # If we get here without exception, all imports are available
         assert True

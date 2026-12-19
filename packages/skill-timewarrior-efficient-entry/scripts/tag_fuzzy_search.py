@@ -35,7 +35,11 @@ def check_timewarrior():
             timeout=5,
         )
         return True
-    except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired):
+    except (
+        subprocess.CalledProcessError,
+        FileNotFoundError,
+        subprocess.TimeoutExpired,
+    ):
         return False
 
 
@@ -129,7 +133,9 @@ def fuzzy_search_tags(query, all_tags, threshold=0.6, limit=10):
     # Add close matches
     for tag in close_matches:
         if tag not in seen:
-            similarity = difflib.SequenceMatcher(None, query.lower(), tag.lower()).ratio()
+            similarity = difflib.SequenceMatcher(
+                None, query.lower(), tag.lower()
+            ).ratio()
             results.append(
                 {
                     "tag": tag,

@@ -2,12 +2,11 @@
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-
+from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
 
@@ -21,25 +20,57 @@ class BuildHarness(unittest.TestCase):
         self.output = self.work / "report.txt"
 
     def scan(self, entries, *, collection=False, label=".agents/skills/demo"):
-        layout = {"entries": [{"target": t, "source": str(s)} for t, s in entries],
-                  "collection": collection, "label": label}
+        layout = {
+            "entries": [{"target": t, "source": str(s)} for t, s in entries],
+            "collection": collection,
+            "label": label,
+        }
         manifest = self.work / "layout.json"
         manifest.write_text(json.dumps(layout))
-        env = dict(os.environ, manifestPath=str(manifest), target=label, collection=str(int(collection)),
-                   python=sys.executable, scanner=os.environ["SKILL_SCANNER"], reporter=str(TOOLS / "skillspector-report.py"),
-                   stage=str(TOOLS / "skillspector-stage.py"), out=str(self.output), block="1", verbose="0", threshold="CAUTION")
-        return subprocess.run(["bash", TOOLS / "skillspector-build.sh", "--no-llm"], env=env, text=True, capture_output=True)
+        env = dict(
+            os.environ,
+            manifestPath=str(manifest),
+            target=label,
+            collection=str(int(collection)),
+            python=sys.executable,
+            scanner=os.environ["SKILL_SCANNER"],
+            reporter=str(TOOLS / "skillspector-report.py"),
+            stage=str(TOOLS / "skillspector-stage.py"),
+            out=str(self.output),
+            block="1",
+            verbose="0",
+            threshold="CAUTION",
+        )
+        return subprocess.run(
+            ["bash", TOOLS / "skillspector-build.sh", "--no-llm"],
+            env=env,
+            text=True,
+            capture_output=True,
+        )
 
     def test_linked_directory_and_files(self):
         clean = self.fixture / "clean"
-        for entries in [[("", clean)], [("SKILL.md", clean / "doc"), ("scripts", clean / "helpers")]]:
+        for entries in [
+            [("", clean)],
+            [("SKILL.md", clean / "doc"), ("scripts", clean / "helpers")],
+        ]:
             result = self.scan(entries)
             self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_flagged_content_in_composed_skill_and_collection_blocks(self):
-        for entries, collection in [([("SKILL.md", self.fixture / "clean/doc"),
-                                      ("scripts/run.py", self.fixture / "collection/second/scripts/run.py")], False),
-                                    ([("", self.fixture / "collection")], True)]:
+        for entries, collection in [
+            (
+                [
+                    ("SKILL.md", self.fixture / "clean/doc"),
+                    (
+                        "scripts/run.py",
+                        self.fixture / "collection/second/scripts/run.py",
+                    ),
+                ],
+                False,
+            ),
+            ([("", self.fixture / "collection")], True),
+        ]:
             result = self.scan(entries, collection=collection)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("DO_NOT_INSTALL", result.stderr)
@@ -49,16 +80,48 @@ class BuildHarness(unittest.TestCase):
     def test_report_policy(self):
         base = {"risk_assessment": {"severity": "MEDIUM", "recommendation": "CAUTION"}}
         for report, allowed, message in [
-            ({**base, "analysis_completeness": {"is_complete": False, "coverage_percent": 0, "partially_inspected_files": 1}}, True, "incomplete inspection"),
-            ({**base, "analysis_completeness": {"is_complete": False, "entirely_uninspected_files": 1}}, False, "incomplete inspection"),
+            (
+                {
+                    **base,
+                    "analysis_completeness": {
+                        "is_complete": False,
+                        "coverage_percent": 0,
+                        "partially_inspected_files": 1,
+                    },
+                },
+                True,
+                "incomplete inspection",
+            ),
+            (
+                {
+                    **base,
+                    "analysis_completeness": {
+                        "is_complete": False,
+                        "entirely_uninspected_files": 1,
+                    },
+                },
+                False,
+                "incomplete inspection",
+            ),
             ({**base, "execution_successful": False}, False, "scan failed"),
             ({}, False, "malformed JSON"),
         ]:
             with self.subTest(report=report):
                 source = self.work / "scanner.json"
                 source.write_text(json.dumps(report))
-                result = subprocess.run([sys.executable, TOOLS / "skillspector-report.py", source,
-                                         "fixture", "1", "0", "CAUTION"], text=True, capture_output=True)
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        TOOLS / "skillspector-report.py",
+                        source,
+                        "fixture",
+                        "1",
+                        "0",
+                        "CAUTION",
+                    ],
+                    text=True,
+                    capture_output=True,
+                )
                 self.assertEqual(result.returncode == 0, allowed, result.stderr)
                 self.assertIn(message, result.stderr)
 
