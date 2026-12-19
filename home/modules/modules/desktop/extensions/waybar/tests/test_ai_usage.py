@@ -196,6 +196,43 @@ class RenderQuotasTests(unittest.TestCase):
         self.assertIn("#e0af68", lines[1])
         self.assertIn("#f7768e", lines[2])
 
+    def test_rows_sorted_by_reset_window_weekly_last(self):
+        import copy
+        import re
+
+        shuffled = copy.deepcopy(QUOTAS)
+        for entry in shuffled:
+            entry["metrics"].reverse()
+        shuffled.append(
+            {
+                "provider": "Multi",
+                "metrics": [
+                    {
+                        "label": "Weekly",
+                        "used_percent": 1,
+                        "resets_at": "2026-12-20T00:00:00Z",
+                    },
+                    {
+                        "label": "Day",
+                        "used_percent": 2,
+                        "resets_at": "2026-12-19T22:00:00Z",
+                    },
+                    {
+                        "label": "Hour",
+                        "used_percent": 3,
+                        "resets_at": "2026-12-19T20:00:00Z",
+                    },
+                ],
+            }
+        )
+        lines = [
+            re.sub(r"<[^>]+>", "", line) for line in ai.render_quotas(shuffled, NOW)[0]
+        ]
+        labels = [line.split()[0] for line in lines if "%" in line]
+        self.assertEqual(
+            labels, ["Session", "Weekly", "5h", "Weekly", "Hour", "Day", "Weekly"]
+        )
+
     def test_skips_provider_without_metrics(self):
         lines, max_used = ai.render_quotas(
             [{"provider": "X", "metrics": []}, {"provider": "Y"}], NOW
