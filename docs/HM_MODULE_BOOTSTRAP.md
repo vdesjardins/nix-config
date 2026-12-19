@@ -9,6 +9,11 @@
 - Use the corresponding `modules.<category>.<name>` namespace. AI agents, tools,
   and MCP servers live under `modules.ai.agents`, `modules.ai.tools`, and
   `modules.ai.mcp`, respectively.
+- Check for an upstream Home Manager module (`programs.<name>` or
+  `services.<name>`) in the pinned `home-manager` input before writing
+  configuration by hand. When one exists, build a thin `modules.*` wrapper that
+  sets it, add only what upstream lacks, and do not duplicate its package,
+  file, or activation logic.
 - Declare an enable option, defaulting to false, and guard configuration with
   `lib.mkIf cfg.enable`. Expose a package override where useful; prefer existing
   inputs or packages over duplicating upstream definitions. `my-packages` gives
@@ -71,4 +76,6 @@ setup. Do not run apply targets unless requested.
   compositor integration.
 - [Google Drive](../home/modules/modules/services/google-drive/default.nix):
   user service, writable credentials, and host prerequisites.
+- [Obsidian](../home/modules/modules/desktop/tools/obsidian/default.nix): thin
+  wrapper over upstream `programs.obsidian`, adding only vault folders.
 - For agent-specific server wiring, see the [MCP guide](MCP_BOOTSTRAP_GUIDE.md).
