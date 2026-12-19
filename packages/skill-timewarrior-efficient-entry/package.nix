@@ -1,4 +1,5 @@
 {
+  runCommand,
   stdenv,
   lib,
   python3,
@@ -37,6 +38,12 @@
       # Patch all shebangs in one go - patchShebangs auto-discovers python3
       # from nativeBuildInputs
       patchShebangs $out/skills/timewarrior-efficient-entry/scripts/
+
+      # The scripts shell out to `timew`; pin it so the skill works without the
+      # timewarrior shell module or an agent PATH that includes it.
+      substituteInPlace $out/skills/timewarrior-efficient-entry/scripts/*.py \
+        --replace-quiet '["timew",' '["${timewarrior}/bin/timew",'
+      ! grep -n '\["timew"' $out/skills/timewarrior-efficient-entry/scripts/*.py
     '';
 
     checkPhase = ''
@@ -49,6 +56,17 @@
       echo ""
       echo "=== Test Results ==="
       echo "All tests passed successfully!"
+    '';
+
+    passthru.tests.pinned-tools = runCommand "skill-timewarrior-pinned-tools" {} ''
+      scripts=${skill-timewarrior}/skills/timewarrior-efficient-entry/scripts
+      for f in $scripts/*.py; do
+        head -n1 "$f" | grep -Eq '^#!/nix/store/.+/bin/python3$'
+        grep -q '"${timewarrior}/bin/timew"' "$f"
+      done
+      # Empty environment: interpreter and timew must come from the store.
+      env -i $scripts/tag_report.py --help | grep -q 'Tag Report'
+      touch $out
     '';
 
     meta = with lib; {
