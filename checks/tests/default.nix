@@ -41,7 +41,8 @@
   rejects = flake: !(builtins.tryEval (builtins.deepSeq (run flake)."module-basic-assertions".drvPath true)).success;
 in {
   assertions =
-    lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+    (import ./independence {inherit flake system lib;})
+    // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
       isolatedZoxide = let
         cfg = isolated (modulesRoot + "/shell/zoxide") {
           modules.shell.zoxide.enable = true;
