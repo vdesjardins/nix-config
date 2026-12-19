@@ -242,43 +242,90 @@ class CleanupWorktreeTests(unittest.TestCase):
         self.assertEqual(outcome.exit_code, 2)
         self.assertTrue(wt_dir.exists())
 
-    def test_ignored_files_in_worktree_blocked_unless_allowed(self) -> None:
-        repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree(
-            merge_into_main=True
-        )
-        (repo_dir / ".gitignore").write_text(".env\n", encoding="utf-8")
-        git(repo_dir, "add", ".gitignore")
-        git(repo_dir, "commit", "-m", "ignore env")
-        (wt_dir / ".gitignore").write_text(".env\n", encoding="utf-8")
-        # Put an ignored .env file in the worktree (tracked .gitignore is clean if we use .git/info/exclude)
-        (wt_dir / ".gitignore").unlink()
-        exclude = repo_dir / ".git" / "info" / "exclude"
-        exclude.write_text(".env\n", encoding="utf-8")
-        (wt_dir / ".env").write_text("SECRET=1\n", encoding="utf-8")
-
-        runner = make_hybrid_runner(
+    def _merged_runner(self, head_oid: str):
+        return make_hybrid_runner(
             MOD.CommandResult(
                 0, json.dumps(make_pr_json(state="MERGED", head_oid=head_oid)), ""
             )
         )
-        blocked = MOD.run_cleanup(
-            pr_ref="42", cwd=repo_dir, process_cwd=repo_dir, runner=runner
-        )
-        self.assertEqual(blocked.status, "blocked")
-        self.assertEqual(blocked.reason, "ignored_files_present")
-        self.assertEqual(blocked.exit_code, 2)
-        self.assertTrue(wt_dir.exists())
 
-        allowed = MOD.run_cleanup(
+    def test_ignored_only_worktree_is_removed(self) -> None:
+        repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree(
+            merge_into_main=True
+        )
+        exclude = repo_dir / ".git" / "info" / "exclude"
+        exclude.write_text(".env\nbuild/\n", encoding="utf-8")
+        (wt_dir / ".env").write_text("SECRET=1\n", encoding="utf-8")
+        (wt_dir / "build").mkdir()
+        (wt_dir / "build" / "out.bin").write_text("x\n", encoding="utf-8")
+
+        outcome = MOD.run_cleanup(
             pr_ref="42",
             cwd=repo_dir,
             process_cwd=repo_dir,
-            allow_ignored=True,
-            runner=runner,
+            runner=self._merged_runner(head_oid),
         )
-        self.assertEqual(allowed.status, "cleaned")
-        self.assertEqual(allowed.exit_code, 0)
+        self.assertEqual(outcome.status, "cleaned")
+        self.assertEqual(outcome.exit_code, 0)
+        self.assertTrue(outcome.worktree_removed)
+        self.assertTrue(outcome.branch_deleted)
         self.assertFalse(wt_dir.exists())
+
+    def test_ignored_files_do_not_mask_dirty_state(self) -> None:
+        repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree(
+            merge_into_main=True
+        )
+        (repo_dir / ".git" / "info" / "exclude").write_text(
+            ".env\n", encoding="utf-8"
+        )
+        (wt_dir / ".env").write_text("SECRET=1\n", encoding="utf-8")
+        (wt_dir / "scratch.txt").write_text("wip\n", encoding="utf-8")
+
+        outcome = MOD.run_cleanup(
+            pr_ref="42",
+            cwd=repo_dir,
+            process_cwd=repo_dir,
+            runner=self._merged_runner(head_oid),
+        )
+        self.assertEqual(outcome.reason, "dirty_worktree")
+        self.assertEqual(outcome.exit_code, 2)
+        self.assertTrue((wt_dir / ".env").exists())
+
+    def test_staged_change_is_blocked(self) -> None:
+        repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree(
+            merge_into_main=True
+        )
+        (wt_dir / "staged.txt").write_text("wip\n", encoding="utf-8")
+        git(wt_dir, "add", "staged.txt")
+
+        outcome = MOD.run_cleanup(
+            pr_ref="42",
+            cwd=repo_dir,
+            process_cwd=repo_dir,
+            runner=self._merged_runner(head_oid),
+        )
+        self.assertEqual(outcome.status, "blocked")
+        self.assertEqual(outcome.reason, "dirty_worktree")
+        self.assertTrue(wt_dir.exists())
+
+    def test_ignored_only_worktree_with_unmerged_pr_is_blocked(self) -> None:
+        repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree(
+            merge_into_main=True
+        )
+        (repo_dir / ".git" / "info" / "exclude").write_text(
+            ".env\n", encoding="utf-8"
+        )
+        (wt_dir / ".env").write_text("SECRET=1\n", encoding="utf-8")
+        runner = make_hybrid_runner(
+            MOD.CommandResult(
+                0, json.dumps(make_pr_json(state="OPEN", head_oid=head_oid)), ""
+            )
+        )
+        outcome = MOD.run_cleanup(
+            pr_ref="42", cwd=repo_dir, process_cwd=repo_dir, runner=runner
+        )
+        self.assertEqual(outcome.status, "blocked")
+        self.assertTrue((wt_dir / ".env").exists())
 
     def test_cleanup_with_physical_cwd_inside_and_main_cwd_override(self) -> None:
         repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree(
