@@ -1,0 +1,165 @@
+{
+  config,
+  lib,
+  ...
+}: let
+  inherit (lib) mkIf mkOption types;
+  cfg = config.modules.ai.registry;
+
+  # Only a plain relative path of non-empty, non-dot segments may be joined
+  # under a root; anything else could escape it or alias another destination.
+  pathError = what: path: let
+    segments = lib.splitString "/" path;
+    bad = lib.filter (s: builtins.elem s ["" "." ".."]) segments;
+  in
+    if bad == []
+    then null
+    else "${what} `${path}` must be a relative path without empty, `.` or `..` segments";
+
+  nameError = what: name:
+    if lib.hasInfix "/" name
+    then "${what} `${name}` must be a single path component"
+    else pathError what name;
+
+  bases = {
+    home = config.home.homeDirectory;
+    xdgConfig = config.xdg.configHome;
+  };
+
+  targets =
+    lib.mapAttrsToList (id: t: {
+      inherit id;
+      inherit (t) base root;
+      abs = "${bases.${t.base}}/${t.root}";
+      error = pathError "modules.ai.registry.targets.${id}.root" t.root;
+    })
+    cfg.targets;
+
+  skills =
+    lib.mapAttrsToList (id: s: {
+      inherit id;
+      inherit (s) name layout source recursive;
+      error =
+        if s.recursive && s.layout != "directory"
+        then "modules.ai.registry.skills.${id}.recursive requires layout = \"directory\""
+        else nameError "modules.ai.registry.skills.${id}.name" s.name;
+    })
+    cfg.skills;
+
+  validTargets = lib.filter (t: t.error == null) targets;
+  validSkills = lib.filter (s: s.error == null) skills;
+
+  # A skill occupies <root>/<name> for either layout (a file skill is
+  # <root>/<name>/SKILL.md), so comparing absolute slots also catches targets
+  # that reach the same directory through different bases.
+  installs = lib.concatMap (t:
+    map (s: {
+      inherit t s;
+      slot = "${t.abs}/${s.name}";
+    })
+    validSkills)
+  validTargets;
+
+  bySlot = lib.groupBy (i: i.slot) installs;
+  conflicts = lib.filterAttrs (_: group: lib.length (lib.unique (map (i: i.s.id) group)) > 1) bySlot;
+  unique = lib.mapAttrsToList (_: group: lib.head group) bySlot;
+
+  render = base:
+    lib.listToAttrs (map (i:
+      lib.nameValuePair
+      "${i.t.root}/${i.s.name}${lib.optionalString (i.s.layout == "file") "/SKILL.md"}"
+      ({inherit (i.s) source;} // lib.optionalAttrs i.s.recursive {recursive = true;}))
+    (lib.filter (i: i.t.base == base) unique));
+in {
+  options.modules.ai.registry = {
+    enable = mkOption {
+      type = types.bool;
+      default = true;
+      description = ''
+        Render registered skills into registered agent targets. Registration
+        itself is inert; nothing is written unless both a target and a skill
+        are registered.
+      '';
+    };
+
+    targets = mkOption {
+      default = {};
+      description = ''
+        Agent skill discovery roots. An agent module registers its own root
+        inside its enable guard, so a disabled agent receives nothing.
+      '';
+      type = types.attrsOf (types.submodule {
+        options = {
+          base = mkOption {
+            type = types.enum ["home" "xdgConfig"];
+            description = "Directory `root` is relative to: `$HOME` or `xdg.configHome`.";
+          };
+          root = mkOption {
+            type = types.str;
+            example = ".claude/skills";
+            description = "Relative path of the directory that holds installed skills.";
+          };
+        };
+      });
+    };
+
+    skills = mkOption {
+      default = {};
+      description = ''
+        Skills to install into every registered target. A provider registers
+        its own skills inside its enable guard, keyed by a provider-unique id.
+      '';
+      type = types.attrsOf (types.submodule ({name, ...}: {
+        options = {
+          name = mkOption {
+            type = types.str;
+            default = name;
+            description = "Installed skill directory name.";
+          };
+          layout = mkOption {
+            type = types.enum ["directory" "file"];
+            default = "directory";
+            description = ''
+              `directory` links `source` as `<root>/<name>`; `file` links
+              `source` as `<root>/<name>/SKILL.md`.
+            '';
+          };
+          source = mkOption {
+            type = types.path;
+            description = "Store path of the skill directory, or of the SKILL.md file for the `file` layout.";
+          };
+          recursive = mkOption {
+            type = types.bool;
+            default = false;
+            description = "Link a `directory` source as a real directory of per-file links.";
+          };
+        };
+      }));
+    };
+
+    roots = mkOption {
+      type = types.attrsOf types.str;
+      readOnly = true;
+      description = "Absolute path of each valid registered target root, for scanners and other consumers.";
+    };
+  };
+
+  config = {
+    modules.ai.registry.roots = lib.optionalAttrs cfg.enable (lib.listToAttrs (map (t: lib.nameValuePair t.id t.abs) validTargets));
+
+    assertions = lib.optionals cfg.enable (
+      map (x: {
+        assertion = false;
+        message = x.error;
+      }) (lib.filter (x: x.error != null) (targets ++ skills))
+      ++ lib.mapAttrsToList (slot: group: {
+        assertion = false;
+        message = "Conflicting skill registrations for ${slot}: providers ${lib.concatMapStringsSep ", " (id: "`${id}`") (lib.unique (map (i: i.s.id) group))} install the same name into the same directory. Rename one skill or register it for a different target.";
+      })
+      conflicts
+    );
+
+    home.file = mkIf cfg.enable (render "home");
+    xdg.configFile = mkIf cfg.enable (render "xdgConfig");
+  };
+}
