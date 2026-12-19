@@ -1,15 +1,56 @@
 {
   lib,
   config,
+  pkgs,
   ...
 }: let
   cfg = config.modules.shell.tools.atuin;
+  atuin = lib.getExe config.programs.atuin.package;
+  has = agent: builtins.elem agent cfg.agentHistory.agents;
+
+  hookCommand = agent: {
+    type = "command";
+    command = "${atuin} hook ${agent}";
+  };
+  hookGroup = agent: matcher: {
+    inherit matcher;
+    hooks = [(hookCommand agent)];
+  };
+  bashHooks = agent: events:
+    lib.genAttrs events (_: [(hookGroup agent "^Bash$")])
+    // {SessionStart = [(hookGroup agent ".*")];};
+
+  codexHooks = {
+    SessionStart = [(hookGroup "codex" ".*")];
+    PreToolUse = [(hookGroup "codex" "^Bash$")];
+    PostToolUse = [(hookGroup "codex" "^Bash$")];
+  };
+
+  # Extensions ship in atuin's source; the installer rewrites the binary name
+  # to an absolute path because agents may start without the shell PATH.
+  # opencode 2 loads a default-exported plugin, which only the v2 file has.
+  harnessFile = name: file:
+    pkgs.runCommand "atuin-${name}.ts" {
+      src = "${config.programs.atuin.package.src}/crates/atuin-common/res/harnesstools/${file}";
+    } ''
+      substitute "$src" "$out" \
+        --replace-fail 'const ATUIN = "atuin";' 'const ATUIN = "${atuin}";'
+    '';
 in {
   options.modules.shell.tools.atuin = {
     enable = lib.mkEnableOption "atuin - shell history search";
     enableZshIntegration = lib.mkEnableOption "zsh integration" // {default = true;};
     enableNushellIntegration = lib.mkEnableOption "nushell integration" // {default = true;};
     enableDaemon = lib.mkEnableOption "atuin daemon for history syncing" // {default = false;};
+    agentHistory.agents = lib.mkOption {
+      type = lib.types.listOf (lib.types.enum ["claude-code" "codex" "opencode" "pi"]);
+      default = ["claude-code" "codex" "opencode" "pi"];
+      description = ''
+        Coding agents whose shell commands are recorded in atuin history,
+        tagged with the agent as author. Replaces `atuin setup --only
+        --agent-history`; interactive search hides them by default.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -91,6 +132,17 @@ in {
           "^exit"
         ];
       };
+    };
+
+    modules.ai.agents = {
+      claude-code.settings.hooks = lib.mkIf (has "claude-code") (bashHooks "claude-code" [
+        "PreToolUse"
+        "PostToolUse"
+        "PostToolUseFailure"
+      ]);
+      codex.hooks = lib.mkIf (has "codex") codexHooks;
+      pi.extensions."atuin.ts" = lib.mkIf (has "pi") (harnessFile "pi" "pi/atuin.ts");
+      opencode.plugins."atuin.ts" = lib.mkIf (has "opencode") (harnessFile "opencode" "opencode/atuin.v2.ts");
     };
 
     # Enable daemon using upstream home-manager implementation
