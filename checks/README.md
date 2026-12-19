@@ -44,6 +44,38 @@ Keep checks deterministic: no live services, user credentials, network access,
 or host mutations. Source fetches for declared dependencies use Nix's normal
 fixed-output fetchers, not network calls from the tests themselves.
 
+## Differential Home Manager independence check
+
+Import `checks/module-independence-eval.nix` with the suite's `flake` and
+`system` (Linux or Darwin). For example, from `<module>/tests/default.nix`:
+
+```nix
+{flake, system, ...}: let
+  helper = flake.outPath + "/checks/module-independence-eval.nix";
+  harness = import helper {inherit flake system;};
+  result = harness.checkModule {
+    name = "demo";
+    module = ../default.nix;
+    optionPath = ["modules" "demo"]; # parent of enable
+  };
+in {
+  assertions.independent = result.ok || throw (builtins.toJSON result);
+}
+```
+
+`explicitDeps` lists modules imported in every phase (e.g. consumer interfaces).
+The harness compares that baseline against importing the target at its default,
+evaluates it enabled with optional `extraEnableConfig`, then forces it disabled
+while keeping that configuration. Import and disable must leave no differences.
+Violations identify isolation failures or added/removed entries by field.
+Some Nix errors (e.g. missing attributes) abort directly; use `--show-trace`.
+
+The surface compares package names, systemd unit names, XDG and home file keys,
+and enabled program/service names, not whole configurations or file contents.
+Use `extraProjection = cfg: { bindings = builtins.attrNames ...; };` to add
+named lists of strings for other observable registrations. Test specific enabled
+behavior separately: a module that never contributes anything can pass.
+
 ## Run
 
 ```sh
