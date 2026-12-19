@@ -71,8 +71,51 @@
 
     win_json=$("$niri_bin" msg -j windows | "$jq_bin" -c 'first(.[] | select(.app_id == "org.my.quake")) // empty')
 
+    # Floating sizes are fixed pixels once mapped. Re-apply the window-rule
+    # proportions (keep in sync with the org.my.quake rule) for the given
+    # output and center horizontally at the top like default-floating-position.
+    # Output the terminal was last sized for. The hidden scratchpad workspace
+    # can live on any output, so comparing outputs at summon time is not enough.
+    state_file="''${XDG_RUNTIME_DIR:-/tmp}/niri-quake-output"
+
+    fit_to_output() {
+      local id=$1 output=$2 out_width want got cur_output attempt
+      out_width=$("$niri_bin" msg -j outputs | "$jq_bin" -er --arg o "$output" '.[$o].logical.width')
+      want=$((out_width * 8 / 10))
+      # A new window can map on another output or be resized again by the
+      # client right after mapping, so verify and retry briefly.
+      for attempt in 1 2 3 4 5 6 7 8 9 10; do
+        cur_output=$("$niri_bin" msg -j windows | "$jq_bin" -r --argjson id "$id" --argjson ws "$("$niri_bin" msg -j workspaces)" \
+          '.[] | select(.id == $id).workspace_id as $w | $ws[] | select(.id == $w).output')
+        if [[ -n "$cur_output" && "$cur_output" != "$output" ]]; then
+          "$niri_bin" msg action move-window-to-monitor --id "$id" "$output"
+        fi
+        "$niri_bin" msg action set-window-width --id "$id" "80%"
+        "$niri_bin" msg action set-window-height --id "$id" "45%"
+        "$niri_bin" msg action move-floating-window --id "$id" -x "$((out_width / 10))" -y 20
+        sleep 0.2
+        got=$("$niri_bin" msg -j windows | "$jq_bin" -r --argjson id "$id" '.[] | select(.id == $id).layout.window_size[0]')
+        if [[ "$got" -ge $((want - 2)) && "$got" -le $((want + 2)) ]]; then
+          break
+        fi
+      done
+      printf '%s' "$output" > "$state_file"
+    }
+
     if [[ -z "$win_json" ]]; then
-      exec ${terminal} --class=org.my.quake
+      # The open-time rule can size the new window against the wrong output,
+      # so wait for it to map and fit it to the focused output explicitly.
+      spawn_output=$("$niri_bin" msg -j workspaces | "$jq_bin" -er 'first(.[] | select(.is_focused)).output')
+      ${terminal} --class=org.my.quake &
+      for _ in $(seq 50); do
+        new_id=$("$niri_bin" msg -j windows | "$jq_bin" -r 'first(.[] | select(.app_id == "org.my.quake")).id // empty')
+        [[ -n "$new_id" ]] && break
+        sleep 0.1
+      done
+      if [[ -n "$new_id" ]]; then
+        fit_to_output "$new_id" "$spawn_output"
+      fi
+      exit 0
     fi
 
     win_id=$(printf '%s' "$win_json" | "$jq_bin" -r '.id')
@@ -92,8 +135,12 @@
       # different output directly lands on that output's active workspace.
       if [[ "$win_output" != "$focused_output" ]]; then
         "$niri_bin" msg action move-window-to-monitor --id "$win_id" "$focused_output"
+        fit_to_output "$win_id" "$focused_output"
       else
         "$niri_bin" msg action move-window-to-workspace --window-id "$win_id" --focus false "$focused_ws_idx"
+        if [[ "$(cat "$state_file" 2>/dev/null || true)" != "$focused_output" ]]; then
+          fit_to_output "$win_id" "$focused_output"
+        fi
       fi
       "$niri_bin" msg action focus-window --id "$win_id"
     fi
