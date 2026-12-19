@@ -177,6 +177,8 @@ def fetch_pr(
         not_found = (
             "no pull requests found" in lower
             or "could not resolve to a pullrequest" in lower
+            or "no git remotes found" in lower
+            or "none of the git remotes" in lower
         )
         return None, err or "gh pr view failed", not_found
     try:
@@ -335,6 +337,95 @@ def is_ancestor(
     return res.returncode == 0
 
 
+def resolve_base_ref(runner: CommandRunner, repo_dir: Path) -> tuple[str, str] | None:
+    """Return (local_name, ref_to_compare) for the default base branch."""
+    head = runner(
+        ["git", "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"],
+        cwd=repo_dir,
+    )
+    candidates: list[str] = []
+    if head.returncode == 0 and head.stdout.strip().startswith("origin/"):
+        candidates.append(head.stdout.strip()[len("origin/") :])
+    candidates.extend(["main", "master"])
+    for name in candidates:
+        for ref in (f"refs/remotes/origin/{name}", f"refs/heads/{name}"):
+            res = runner(["git", "rev-parse", "--verify", "--quiet", ref], cwd=repo_dir)
+            if res.returncode == 0:
+                return name, ref
+    return None
+
+
+def synthesize_no_pr(
+    runner: CommandRunner,
+    *,
+    branch: str | None,
+    repo_info: RepoInfo,
+    main_repo: Path,
+    dry_run: bool,
+) -> tuple[dict[str, Any] | None, CleanupOutcome | None]:
+    """Build PR-like metadata for a branch that has no PR.
+
+    Cleanup is allowed only when the branch tip is already contained in the base
+    branch (nothing to lose); otherwise it is blocked.
+    """
+
+    def blocked(reason: str, message: str, code: int = 2) -> CleanupOutcome:
+        return CleanupOutcome(
+            status="blocked" if code == 2 else "error",
+            reason=reason,
+            message=message,
+            exit_code=code,
+            branch=target,
+            is_linked_worktree=repo_info.is_linked_worktree,
+            main_repo_path=str(main_repo),
+            dry_run=dry_run,
+        )
+
+    target = branch or repo_info.current_branch
+    if not target:
+        return None, blocked(
+            "pr_not_found",
+            "No pull request found and no branch to clean up (detached HEAD).",
+        )
+    base = resolve_base_ref(runner, main_repo)
+    if base is None:
+        return None, blocked(
+            "pr_not_found",
+            "No pull request found and no base branch (main/master) to compare against.",
+        )
+    base_name, base_ref = base
+    if target == base_name:
+        return None, blocked(
+            "pr_not_found",
+            f"No pull request found and {target!r} is the base branch; nothing to clean up.",
+        )
+    oid, exists, err = resolve_local_branch_oid(runner, main_repo, target)
+    if err:
+        return None, blocked(
+            "git_rev_parse_error",
+            f"Failed to resolve local branch {target!r}: {err}",
+            4,
+        )
+    if not exists or oid is None:
+        return None, blocked(
+            "pr_not_found", f"No pull request found and local branch {target!r} does not exist."
+        )
+    if not is_ancestor(runner, main_repo, oid, base_ref):
+        return None, blocked(
+            "unmerged_commits",
+            f"No pull request found and branch {target!r} has commits not in "
+            f"{base_ref}; refusing to delete unmerged work.",
+        )
+    return {
+        "number": None,
+        "url": None,
+        "state": "NO_PR",
+        "headRefName": target,
+        "headRefOid": oid,
+        "baseRefName": base_name,
+    }, None
+
+
 def run_cleanup(
     *,
     pr_ref: str | None = None,
@@ -395,25 +486,26 @@ def run_cleanup(
         runner, pr_ref=effective_pr_ref, repo=repo, cwd=effective_cwd
     )
     if pr_err or pr_data is None:
-        if pr_not_found:
+        if not pr_not_found:
             return CleanupOutcome(
-                status="blocked",
-                reason="pr_not_found",
-                message=f"No pull request found: {pr_err}",
-                exit_code=2,
+                status="error",
+                reason="gh_error",
+                message=f"Failed to query PR state: {pr_err}",
+                exit_code=4,
                 is_linked_worktree=repo_info.is_linked_worktree,
                 main_repo_path=str(main_repo),
                 dry_run=dry_run,
             )
-        return CleanupOutcome(
-            status="error",
-            reason="gh_error",
-            message=f"Failed to query PR state: {pr_err}",
-            exit_code=4,
-            is_linked_worktree=repo_info.is_linked_worktree,
-            main_repo_path=str(main_repo),
+        pr_data, no_pr_block = synthesize_no_pr(
+            runner,
+            branch=branch,
+            repo_info=repo_info,
+            main_repo=main_repo,
             dry_run=dry_run,
         )
+        if no_pr_block is not None or pr_data is None:
+            return no_pr_block  # type: ignore[return-value]
+
 
     pr_number = pr_data.get("number")
     pr_url = pr_data.get("url")
@@ -422,7 +514,7 @@ def run_cleanup(
     head_oid = pr_data.get("headRefOid")
     base_ref = pr_data.get("baseRefName")
 
-    if pr_state != "MERGED":
+    if pr_state not in ("MERGED", "NO_PR"):
         return CleanupOutcome(
             status="blocked",
             reason="pr_not_merged",

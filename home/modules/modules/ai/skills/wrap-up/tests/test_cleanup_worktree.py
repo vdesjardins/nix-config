@@ -108,6 +108,68 @@ class CleanupWorktreeTests(unittest.TestCase):
             git(repo_dir, "merge", "--ff-only", branch)
         return repo_dir, wt_dir, head_oid
 
+    def test_no_pr_unmodified_branch_is_cleaned(self) -> None:
+        repo_dir = self.tmp_path / "nopr"
+        wt_dir = self.tmp_path / "nopr-wt"
+        init_repo(repo_dir)
+        git(repo_dir, "worktree", "add", "-b", "feat/none", str(wt_dir), "main")
+        runner = make_hybrid_runner(
+            MOD.CommandResult(1, "", "no pull requests found for branch")
+        )
+        outcome = MOD.run_cleanup(
+            branch="feat/none", cwd=wt_dir, process_cwd=wt_dir, runner=runner
+        )
+        self.assertEqual(outcome.status, "cleaned", outcome.message)
+        self.assertEqual(outcome.pr_state, "NO_PR")
+        self.assertFalse(wt_dir.exists())
+        _, exists, _ = MOD.resolve_local_branch_oid(
+            MOD.default_runner, repo_dir, "feat/none"
+        )
+        self.assertFalse(exists)
+
+    def test_no_pr_no_remote_repo_uses_current_branch(self) -> None:
+        repo_dir, wt_dir, _ = self._setup_repo_with_worktree(merge_into_main=True)
+        runner = make_hybrid_runner(
+            MOD.CommandResult(
+                1, "", "none of the git remotes configured point to a known GitHub host"
+            )
+        )
+        outcome = MOD.run_cleanup(cwd=wt_dir, process_cwd=wt_dir, runner=runner)
+        self.assertEqual(outcome.status, "cleaned", outcome.message)
+        self.assertFalse(wt_dir.exists())
+
+    def test_no_pr_unmerged_commits_are_blocked(self) -> None:
+        repo_dir, wt_dir, _ = self._setup_repo_with_worktree(merge_into_main=False)
+        runner = make_hybrid_runner(
+            MOD.CommandResult(1, "", "no pull requests found for branch")
+        )
+        outcome = MOD.run_cleanup(
+            cwd=wt_dir, process_cwd=wt_dir, runner=runner
+        )
+        self.assertEqual(outcome.status, "blocked")
+        self.assertEqual(outcome.reason, "unmerged_commits")
+        self.assertTrue(wt_dir.exists())
+
+    def test_no_pr_dirty_worktree_is_blocked(self) -> None:
+        repo_dir, wt_dir, _ = self._setup_repo_with_worktree(merge_into_main=True)
+        (wt_dir / "scratch.txt").write_text("x\n", encoding="utf-8")
+        runner = make_hybrid_runner(
+            MOD.CommandResult(1, "", "no pull requests found for branch")
+        )
+        outcome = MOD.run_cleanup(cwd=wt_dir, process_cwd=wt_dir, runner=runner)
+        self.assertEqual(outcome.reason, "dirty_worktree")
+        self.assertTrue(wt_dir.exists())
+
+    def test_no_pr_on_base_branch_is_blocked(self) -> None:
+        repo_dir = self.tmp_path / "base"
+        init_repo(repo_dir)
+        runner = make_hybrid_runner(
+            MOD.CommandResult(1, "", "no pull requests found for branch")
+        )
+        outcome = MOD.run_cleanup(cwd=repo_dir, process_cwd=repo_dir, runner=runner)
+        self.assertEqual(outcome.status, "blocked")
+        self.assertEqual(outcome.reason, "pr_not_found")
+
     def test_open_pr_is_blocked(self) -> None:
         repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree()
         runner = make_hybrid_runner(
