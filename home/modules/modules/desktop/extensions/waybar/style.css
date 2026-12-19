@@ -6,6 +6,18 @@
   min-height: 0;
 }
 
+tooltip {
+  background: #24283b;
+  color: #c0caf5;
+  border: 1px solid #3b4261;
+  border-radius: 8px;
+  font-family: mononoki Nerd Font;
+}
+
+tooltip label {
+  color: #c0caf5;
+}
+
 window#waybar {
   background: transparent;
   color: white;

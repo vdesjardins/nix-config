@@ -55,6 +55,13 @@ in {
       AI_USAGE_SCRIPT=$script python3 -I $tests
       touch $out
     '';
+  checks.tooltip-style = pkgs.runCommand "waybar-tooltip-style" {style = ../style.css;} ''
+    rule=$(${pkgs.gnused}/bin/sed -n '/^tooltip {/,/^}/p' $style)
+    for expected in 'background: #24283b' 'border: 1px solid #3b4261' 'border-radius: 8px' 'font-family: mononoki Nerd Font'; do
+      grep -qF "$expected" <<<"$rule" || { echo "tooltip rule missing: $expected" >&2; exit 1; }
+    done
+    touch $out
+  '';
   assertions = {
     offByDefault = !fixture.config.modules.desktop.extensions.waybar.music.enable && !((bar fixture) ? mpris);
     widgetEnabled = builtins.elem "mpris" (bar enabled).modules-right;
@@ -77,6 +84,7 @@ in {
       && lib.hasInfix "{essid}" network.tooltip-format-wifi
       && lib.hasInfix "{ipaddr}" network.tooltip-format-ethernet;
     compactAudioMuted = !(lib.hasInfix "Muted" wireplumber.format-muted);
+    stylesheetInstalled = lib.hasInfix "tooltip {" (builtins.readFile ../style.css) && enabled.config.programs.waybar.style == ../style.css;
     compactMusicDefault = mpris.max-length == 30;
   };
 }
