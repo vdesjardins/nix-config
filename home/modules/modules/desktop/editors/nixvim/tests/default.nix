@@ -28,6 +28,7 @@
   baseline = evaluate [];
   disabled = evaluate [../.];
   enabled = evaluate [../. {modules.desktop.editors.nixvim.enable = true;}];
+  tmuxConf = enabled.programs.tmux.extraConfig;
   packageNames = cfg: map lib.getName cfg.home.packages;
 in {
   systems = ["x86_64-linux"];
@@ -37,5 +38,13 @@ in {
     enabled-dictionary = enabled.home.file ? ".config/dictionaries/english-words.txt";
     enabled-matchup-query = enabled.xdg.configFile ? "nvim/queries/nix/matchup.scm";
     enabled-shell-tools = builtins.elem "shellharden" (packageNames enabled);
+    enabled-tmux-backend = lib.hasInfix "smart-splits-backend-tmux" tmuxConf && lib.hasInfix "smart-splits.tmux" tmuxConf;
+    disabled-tmux-untouched = !(lib.hasInfix "smart-splits" disabled.programs.tmux.extraConfig);
+    enabled-backend-selected = enabled.programs.nixvim.plugins.smart-splits.settings.mux.backend == "smart-splits-backend-tmux";
   };
+  checks.smart-splits-tmux = pkgs.runCommand "smart-splits-tmux" {nativeBuildInputs = [pkgs.python3];} ''
+    python3 -I ${./smart-splits-tmux.py} ${pkgs.tmux}/bin/tmux ${pkgs.neovim}/bin/nvim \
+      ${pkgs.vimPlugins.smart-splits-nvim} ${flake.packages.${system}.vimPlugins-smart-splits-backend-tmux}
+    touch $out
+  '';
 }

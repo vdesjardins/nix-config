@@ -1,8 +1,20 @@
-{pkgs, ...}: {
-  programs.tmux.extraConfig = "run-shell ${pkgs.vimPlugins.smart-splits-nvim}/smart-splits.tmux";
+{
+  config,
+  lib,
+  my-packages,
+  ...
+}: let
+  backend = my-packages.vimPlugins-smart-splits-backend-tmux;
+in {
+  programs.tmux.extraConfig = lib.mkIf config.modules.desktop.editors.nixvim.enable "run-shell ${backend}/smart-splits.tmux";
 
   programs.nixvim = {
-    plugins.smart-splits.enable = true;
+    extraPlugins = [backend];
+
+    plugins.smart-splits = {
+      enable = true;
+      settings.mux.backend = "smart-splits-backend-tmux";
+    };
 
     keymaps = [
       # resizing splits
