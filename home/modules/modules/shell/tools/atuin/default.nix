@@ -7,6 +7,7 @@
   cfg = config.modules.shell.tools.atuin;
   atuin = lib.getExe config.programs.atuin.package;
   has = agent: builtins.elem agent cfg.agentHistory.agents;
+  hasMcp = agent: builtins.elem agent cfg.mcp.agents;
 
   hookCommand = agent: {
     type = "command";
@@ -51,6 +52,15 @@ in {
         --agent-history`; interactive search hides them by default.
       '';
     };
+    mcp.agents = lib.mkOption {
+      type = lib.types.listOf (lib.types.enum ["claude-code" "codex" "opencode" "pi"]);
+      default = ["claude-code" "codex" "opencode" "pi"];
+      description = ''
+        Coding agents connected to atuin's MCP server (`atuin mcp`), so they
+        can search shell history. Replaces `atuin setup --only --mcp`. Commands
+        recorded by agents are included unless filtered by author.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -59,6 +69,13 @@ in {
     # This will populate atuin's database with all existing commands,
     # enabling immediate history search with timestamps and metadata.
     # History limit is set to 50,000 to match zsh capability.
+
+    programs.opencode.settings.mcp = lib.mkIf (hasMcp "opencode") {
+      atuin = {
+        type = "local";
+        command = [atuin "mcp"];
+      };
+    };
 
     programs.atuin = {
       enable = true;
@@ -132,6 +149,13 @@ in {
           "^exit"
         ];
       };
+
+      # Enable daemon using upstream home-manager implementation
+      # Automatically handles both systemd (Linux) and launchd (macOS)
+      daemon = lib.mkIf cfg.enableDaemon {
+        enable = true;
+        logLevel = null; # Set to "debug", "info", "warn", "error", or "trace" for logging
+      };
     };
 
     modules.ai.agents = {
@@ -143,13 +167,26 @@ in {
       codex.hooks = lib.mkIf (has "codex") codexHooks;
       pi.extensions."atuin.ts" = lib.mkIf (has "pi") (harnessFile "pi" "pi/atuin.ts");
       opencode.plugins."atuin.ts" = lib.mkIf (has "opencode") (harnessFile "opencode" "opencode/atuin.v2.ts");
-    };
 
-    # Enable daemon using upstream home-manager implementation
-    # Automatically handles both systemd (Linux) and launchd (macOS)
-    programs.atuin.daemon = lib.mkIf cfg.enableDaemon {
-      enable = true;
-      logLevel = null; # Set to "debug", "info", "warn", "error", or "trace" for logging
+      claude-code.mcpServers = lib.mkIf (hasMcp "claude-code") {
+        atuin = {
+          type = "stdio";
+          command = atuin;
+          args = ["mcp"];
+        };
+      };
+      codex.mcpServers = lib.mkIf (hasMcp "codex") {
+        atuin = {
+          command = atuin;
+          args = ["mcp"];
+        };
+      };
+      pi.mcpServers = lib.mkIf (hasMcp "pi") {
+        atuin = {
+          command = atuin;
+          args = ["mcp"];
+        };
+      };
     };
   };
 }
