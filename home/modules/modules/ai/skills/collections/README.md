@@ -13,23 +13,24 @@ empty selections. The AI tools role enables this selection when that role is on:
 | Collection | Selected skills | Required companions |
 | --- | --- | --- |
 | `mattpocock` | `diagnosing-bugs`, `codebase-design`, `grill-with-docs`, `retro` | `grilling`, `domain-modeling`, `writing-for-agents` |
-| `pstack` | `why`, `benchmark-checklist`, `how`, `unslop`, `bro`, `ketchup`, `ketchup-video`, `teach`, `technical-writing`, `blast-radius`, `tdd`, `correct`, `sharpen`, `reframe`, `in-your-own-words`, `create-verification-skill`, `maintain-verification-skill`, `maintain-formal-verification-skill`, all 24 `principle-*` skills | `how`, `why`, `unslop` are required by `teach`, `technical-writing`, and `blast-radius` and deduplicated; `ketchup` requires `bro`, and `ketchup-video` requires both |
+| `pstack` | `why`, `benchmark-checklist`, `how`, `unslop`, `bro`, `ketchup`, `ketchup-video`, `teach`, `technical-writing`, `blast-radius`, `tdd`, `correct`, `sharpen`, `reframe`, `in-your-own-words`, `create-verification-skill`, `maintain-verification-skill`, `create-formal-verification-skill`, `maintain-formal-verification-skill`, all 24 `principle-*` skills | `how`, `why`, `unslop` are required by `teach`, `technical-writing`, and `blast-radius` and deduplicated; `ketchup` requires `bro`, and `ketchup-video` requires both; `create-formal-verification-skill` requires `maintain-formal-verification-skill` and `statechart` |
 | `addy` | `source-driven-development`, `security-and-hardening` | Security is required by source-driven development and deduplicated |
 
-That is 48 explicit selections and 51 installed skills. All 24 principles are
+That is 49 explicit selections and 53 installed skills. All 24 principles are
 explicit-only. Selecting `principle-explain-the-number` on its own also installs
 `benchmark-checklist`, so its local skill link works.
 
 The verification creators require their respective maintenance skills; the formal
-creator also requires `statechart`. Both are catalog-only: at the current pin,
-SkillSpector recommends `DO_NOT_INSTALL` for statechart (nine high findings
-and one medium). The role does not select it, directly or transitively.
-`typescript-best-practices` is deliberately
-excluded. The verification creator ships a three-file feature-map example.
-Statechart includes a TypeScript CLI, Lean and TLA+ helpers, reference material,
-and a test corpus. Installation does not run these tools. On invocation they can
-launch subprocesses and obtain external toolchains; use trusted project inputs
-and review network access before running them.
+creator also requires `statechart`, which is installed automatically as a
+required companion. `typescript-best-practices` is deliberately excluded. The
+verification creator ships a three-file feature-map example. Statechart includes
+a TypeScript CLI, Lean and TLA+ helpers, and reference material (the unused
+upstream `scripts/test` corpus is pruned and static SkillSpector false positives
+in `scripts/ir.ts` and `scripts/run.ts` are patched in
+`packages/pstack-skills/package.nix`, passing the pinned scanner with `CAUTION`).
+Installation does not run these tools. On invocation they can launch
+subprocesses and obtain external toolchains; use trusted project inputs and
+review network access before running them.
 
 Browse the audited catalog without fetching or installing anything:
 
