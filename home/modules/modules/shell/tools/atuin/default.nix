@@ -8,6 +8,7 @@
   atuin = lib.getExe config.programs.atuin.package;
   has = agent: builtins.elem agent cfg.agentHistory.agents;
   hasMcp = agent: builtins.elem agent cfg.mcp.agents;
+  hasPicker = agent: builtins.elem agent cfg.historyPicker.agents;
 
   hookCommand = agent: {
     type = "command";
@@ -37,6 +38,67 @@
       substitute "$src" "$out" \
         --replace-fail 'const ATUIN = "atuin";' 'const ATUIN = "${atuin}";'
     '';
+
+  toml = pkgs.formats.toml {};
+
+  tokyoNightTheme = {
+    theme = {
+      name = "tokyo-night";
+    };
+    colors = {
+      AlertError = "#db4b4b";
+      AlertWarn = "#e0af68";
+      AlertInfo = "#2ac3de";
+      Base = "#c0caf5";
+      Guidance = "#bb9af7";
+      Annotation = "#9ece6a";
+      Important = "#7dcfff";
+    };
+  };
+
+  # Dedicated Atuin config for AI prompt history so Ctrl+R at agent prompts
+  # searches AI prompts (`agent-prompts.db`) rather than shell command history.
+  promptAtuinConfigDir = pkgs.runCommand "atuin-prompt-config" {} ''
+    mkdir -p "$out/themes"
+    cp ${toml.generate "atuin-prompts-config.toml" {
+      db_path = "${config.home.homeDirectory}/.local/share/atuin/agent-prompts.db";
+      key_path = "${config.home.homeDirectory}/.local/share/atuin/prompt-key";
+      session_path = "${config.home.homeDirectory}/.local/share/atuin/prompt-session";
+      search_mode = "fuzzy";
+      filter_mode = "global";
+      style = "compact";
+      invert = true;
+      inline_height = 15;
+      show_preview = true;
+      max_preview_height = 2;
+      show_tabs = false;
+      show_help = false;
+      history_filter = [];
+      theme.name = "tokyo-night";
+      sync = {
+        records = false;
+        auto_sync = false;
+      };
+    }} "$out/config.toml"
+    cp ${toml.generate "tokyo-night.toml" tokyoNightTheme} "$out/themes/tokyo-night.toml"
+  '';
+
+  promptPicker =
+    pkgs.runCommand "atuin-prompt-picker" {
+      src = ./prompt-history-picker.py;
+    } ''
+      substitute "$src" "$out" \
+        --replace-fail '#!/usr/bin/env python3' '#!${lib.getExe pkgs.python3}' \
+        --replace-fail '@atuin@' '${atuin}' \
+        --replace-fail '@promptConfigDir@' '${promptAtuinConfigDir}'
+      chmod +x "$out"
+    '';
+
+  pickerFile = name: src:
+    pkgs.runCommand "atuin-${name}.ts" {inherit src;} ''
+      substitute "$src" "$out" \
+        --replace-fail 'const PICKER = "atuin-prompt-picker";' 'const PICKER = "${promptPicker}";'
+    '';
 in {
   options.modules.shell.tools.atuin = {
     enable = lib.mkEnableOption "atuin - shell history search";
@@ -59,6 +121,17 @@ in {
         Coding agents connected to atuin's MCP server (`atuin mcp`), so they
         can search shell history. Replaces `atuin setup --only --mcp`. Commands
         recorded by agents are included unless filtered by author.
+      '';
+    };
+    historyPicker.agents = lib.mkOption {
+      type = lib.types.listOf (lib.types.enum ["opencode" "pi"]);
+      default = ["opencode" "pi"];
+      description = ''
+        Interactive coding agents where Ctrl+R at the prompt opens the
+        interactive Atuin history picker (`atuin search -i`) and inserts the
+        selected entry without executing it. Claude Code already works
+        natively; Codex, Antigravity CLI, and OpenClaw lack upstream TUI
+        plugin/keybinding APIs (see README.md).
       '';
     };
   };
@@ -91,20 +164,7 @@ in {
       # - Annotation: #9ece6a (bright lime green for metadata)
       # - Important: #7dcfff (bright cyan for highlights)
       themes = {
-        tokyo-night = {
-          theme = {
-            name = "tokyo-night";
-          };
-          colors = {
-            AlertError = "#db4b4b";
-            AlertWarn = "#e0af68";
-            AlertInfo = "#2ac3de";
-            Base = "#c0caf5";
-            Guidance = "#bb9af7";
-            Annotation = "#9ece6a";
-            Important = "#7dcfff";
-          };
-        };
+        tokyo-night = tokyoNightTheme;
       };
 
       settings = {
@@ -159,34 +219,54 @@ in {
     };
 
     modules.ai.agents = {
-      claude-code.settings.hooks = lib.mkIf (has "claude-code") (bashHooks "claude-code" [
-        "PreToolUse"
-        "PostToolUse"
-        "PostToolUseFailure"
-      ]);
-      codex.hooks = lib.mkIf (has "codex") codexHooks;
-      pi.extensions."atuin.ts" = lib.mkIf (has "pi") (harnessFile "pi" "pi/atuin.ts");
-      opencode.plugins."atuin.ts" = lib.mkIf (has "opencode") (harnessFile "opencode" "opencode/atuin.v2.ts");
-
-      claude-code.mcpServers = lib.mkIf (hasMcp "claude-code") {
-        atuin = {
-          type = "stdio";
-          command = atuin;
-          args = ["mcp"];
+      claude-code = {
+        settings.hooks = lib.mkIf (has "claude-code") (bashHooks "claude-code" [
+          "PreToolUse"
+          "PostToolUse"
+          "PostToolUseFailure"
+        ]);
+        mcpServers = lib.mkIf (hasMcp "claude-code") {
+          atuin = {
+            type = "stdio";
+            command = atuin;
+            args = ["mcp"];
+          };
         };
       };
-      codex.mcpServers = lib.mkIf (hasMcp "codex") {
-        atuin = {
-          command = atuin;
-          args = ["mcp"];
+      codex = {
+        hooks = lib.mkIf (has "codex") codexHooks;
+        mcpServers = lib.mkIf (hasMcp "codex") {
+          atuin = {
+            command = atuin;
+            args = ["mcp"];
+          };
         };
       };
-      pi.mcpServers = lib.mkIf (hasMcp "pi") {
-        atuin = {
-          command = atuin;
-          args = ["mcp"];
+      pi = {
+        extensions =
+          lib.optionalAttrs (has "pi") {
+            "atuin.ts" = harnessFile "pi" "pi/atuin.ts";
+          }
+          // lib.optionalAttrs (hasPicker "pi") {
+            "atuin-history-picker.ts" = pickerFile "pi-history-picker" ./pi-history-picker.ts;
+          };
+        # Free ctrl+r from Pi's default app.session.rename binding to avoid a
+        # startup extension shortcut conflict warning while keeping rename bound.
+        keybindings."app.session.rename" = lib.mkIf (hasPicker "pi") (lib.mkDefault "alt+r");
+        mcpServers = lib.mkIf (hasMcp "pi") {
+          atuin = {
+            command = atuin;
+            args = ["mcp"];
+          };
         };
       };
+      opencode.plugins =
+        lib.optionalAttrs (has "opencode") {
+          "atuin.ts" = harnessFile "opencode" "opencode/atuin.v2.ts";
+        }
+        // lib.optionalAttrs (hasPicker "opencode") {
+          "atuin-history/tui.ts" = pickerFile "opencode-history-picker" ./opencode-history-picker.ts;
+        };
     };
   };
 }
