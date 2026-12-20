@@ -10,7 +10,7 @@ description: "Use when dispatching tasks, issues, or work items to coding agents
 Act as a Chief of Staff who dispatches work to a team of coding agents in
 isolated Git worktrees using the active terminal multiplexer (`rex` or
 `herdr-app`). Every dispatched task gets its own worktree, its own named Rex
-window or Herdr space, and a clear starting prompt.
+session or Herdr space, and a clear starting prompt.
 
 ## Request Aliases
 
@@ -44,11 +44,11 @@ Defaults (do not ask unless the user mentions them):
     use.
 - **Agent:** `pi`. Override if the user specifies another agent (e.g., `claude`,
   `codex`, `opencode`, `agy`).
-- **Focus:** Keep the user in their current window/space (`--focus=false` in
-  Rex, `--focus false` in Herdr) unless they ask to switch to the new one.
+- **Focus:** Keep the user in their current session/space (`rex new` never moves
+  focus; `--focus false` in Herdr) unless they ask to switch to the new one.
 - **Base ref:** current default branch / `HEAD` of the target repository.
 
-## Naming the Worktree and Window/Space
+## Naming the Worktree and Session/Space
 
 Pick a short, lowercase, URL-safe name:
 
@@ -59,7 +59,7 @@ Pick a short, lowercase, URL-safe name:
 | Beads | Beads issue ID | `bd-a1b2` |
 | Ad-hoc description | Short kebab-case slug (2–4 words) | `fix-login-timeout` |
 
-Use the same name for the branch, worktree folder, and Rex window / Herdr space
+Use the same name for the branch, worktree folder, and Rex session / Herdr space
 name. If the branch contains `/`, replace `/` with `-` in the worktree folder
 name (matching Herdr's convention).
 
@@ -98,13 +98,13 @@ safe quoting, JSON stdout, and fail-closed exit codes:
    - Create the worktree (`git worktree add -b <name> <worktree_path>`, or
      attach to an existing local branch without `-b`)
    - Check `<worktree_path>/.envrc` without auto-approving
-   - Build safe JSON argv and launch the agent in `rex` (`--focus=false`) or
-     `herdr-app` (`--focus false`)
+   - Build safe JSON argv and launch the agent in a new session (`rex new`) or
+     in `herdr-app` (`--focus false`)
 
    Pass `--agent <agent>` (default `pi`) and repeatable `--agent-arg=<arg>`
    (e.g., `--agent agy --agent-arg=-i`), `--multiplexer rex|herdr-app` to
    override auto-detection, or `--focus` if the user explicitly asked to switch
-   to the new window/space.
+   to the new session/space.
 
 2. **Handle the `.envrc` approval gate (exit code `3`)**
    Approvals in the original checkout do not approve the new worktree path. If
@@ -123,7 +123,7 @@ safe quoting, JSON stdout, and fail-closed exit codes:
 3. **Verify and report back**
    Inspect the JSON object printed to stdout (`multiplexer`, `worktree_path`,
    `branch`, `launch_output`). Report back concisely with:
-   - Multiplexer and window/space name + ID
+   - Multiplexer and session/space name + ID
    - Worktree path and branch
    - Agent started and task dispatched
 
@@ -159,8 +159,8 @@ scripts/dispatch_worktree.py \
 - **Launching an agent in the main checkout instead of a new worktree:** Always
   create an isolated worktree so parallel agents do not collide on working tree
   state.
-- **Stealing focus:** Omitting `--focus=false` (Rex) or `--focus false` (Herdr)
-  yanks the user out of their current window/space. Only omit it when the user
+- **Stealing focus:** Omitting `--focus false` (Herdr)
+  yanks the user out of their current session/space. Only omit it when the user
   asks to jump to the new one.
 - **Guessing missing details:** If the user says "spin up an agent for the auth
   bug" without specifying which repo or enough context, ask first.
