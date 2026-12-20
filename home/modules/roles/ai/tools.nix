@@ -456,7 +456,7 @@ in {
               "principle-type-system-discipline"
               "create-verification-skill"
               "maintain-verification-skill"
-              # The formal creator pulls in statechart (SkillSpector: DO_NOT_INSTALL).
+              "create-formal-verification-skill"
               "maintain-formal-verification-skill"
             ];
             description = "Selected pstack skills; required companions are included automatically";
