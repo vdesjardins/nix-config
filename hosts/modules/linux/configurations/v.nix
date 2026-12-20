@@ -13,6 +13,7 @@ in {
     ../shared/networking.nix
     ../shared/debugging.nix
     ../shared/hang-capture
+    ../shared/smartd
     ../shared/desktop.nix
     ../shared/amd.nix
     ../shared/wayland.nix
@@ -31,6 +32,8 @@ in {
   networking.hostName = hostname;
 
   modules.hangCapture.enable = true;
+
+  modules.smartd.enable = true;
 
   # Prevent D3cold on the ASMedia ASM4242 USB4/PCIe bridge (0000:17:00.0),
   # which failed to resume after 65.5s during the 2026-12-20 amdgpu hang.
