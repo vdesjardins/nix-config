@@ -11,6 +11,7 @@
       codex.enable = true;
       claude-code.enable = true;
     };
+    shell.tools.leaf.enable = true;
     shell.tools.rex = {
       enable = true;
       server.tailscale = {
