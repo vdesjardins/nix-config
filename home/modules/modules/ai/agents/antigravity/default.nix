@@ -19,6 +19,7 @@
       ln -s "${agyWrapper}" "$out/bin/agy"
     '';
   };
+  globalHooksFile = jsonFormat.generate "antigravity-global-hooks.json" cfg.globalHooks;
   otelHook = pkgs.writeShellScript "antigravity-otel-hook" ''
     exec ${lib.getExe pkgs.python3} ${./otel-hook.py}
   '';
@@ -49,6 +50,14 @@ in {
       };
       description = "Settings merged into writable ~/.gemini/antigravity-cli/settings.json; Nix-managed fields win.";
     };
+    globalHooks = lib.mkOption {
+      inherit (jsonFormat) type;
+      default = {};
+      description = ''
+        Named hooks merged into ~/.gemini/config/hooks.json, which other tools
+        also write. Hooks dropped from this option are removed from the file.
+      '';
+    };
     mcpServers = lib.mkOption {
       type = lib.types.attrsOf lib.types.attrs;
       default = {};
@@ -74,6 +83,14 @@ in {
           };
         };
       };
+
+      activation.antigravityGlobalHooks = lib.hm.dag.entryAfter ["writeBoundary"] ''
+        if [ -z "''${DRY_RUN_CMD:-}" ]; then
+          ${lib.getExe pkgs.bash} ${./merge-hooks.sh} ${lib.getExe pkgs.jq} ${globalHooksFile} \
+            "${config.home.homeDirectory}/.gemini/config/hooks.json" \
+            "${config.home.homeDirectory}/.gemini/config/nix-managed-hooks.json"
+        fi
+      '';
 
       activation.antigravitySettings = lib.hm.dag.entryAfter ["writeBoundary"] ''
         if [ -z "''${DRY_RUN_CMD:-}" ]; then
