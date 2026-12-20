@@ -932,3 +932,31 @@ def test_dag_explicitly_uses_bash_shell() -> None:
     main_dag, fix_dag = _load_dag_docs()
     assert main_dag.get("shell") == "bash"
     assert fix_dag.get("shell") == "bash"
+
+
+def test_dag_follow_up_bead_instructions_and_dagu_beads_path() -> None:
+    """Dagu nix-update prompts must require follow-up beads for workarounds and expose bd in PATH."""
+    main_dag, fix_dag = _load_dag_docs()
+    main_steps = _step_map(main_dag)
+    fix_steps = _step_map(fix_dag)
+
+    dagu_nix = DAGU_NIX_PATH.read_text(encoding="utf-8")
+    dagu_service = dagu_nix.split("systemd.services.dagu")[1]
+    assert "beads" in dagu_service.split("path =")[1]
+    assert 'BEADS_DOLT_SERVER_HOST = "falcon.cerberus-pollux.ts.net";' in dagu_service
+    assert 'BEADS_DOLT_SERVER_PORT = "3307";' in dagu_service
+
+    pi_fix_prompt = fix_steps["pi_fix"]["with"]["prompt"]
+    for required in (
+        "bd list --status=open --json",
+        "bd update",
+        "bd create",
+        "Follow-up beads",
+        "re-enable",
+        "duplicate",
+    ):
+        assert required in pi_fix_prompt
+
+    commit_prompt = main_steps["generate_commit_msg"]["with"]["prompt"]
+    assert "/var/lib/dagu/ai-fix-notes.md" in commit_prompt
+    assert "bead" in commit_prompt.lower()
