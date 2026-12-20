@@ -7,15 +7,15 @@
 }:
 buildNpmPackage (finalAttrs: {
   pname = "pi-fff";
-  version = "0.11.0";
+  version = "0.12.1";
 
   src = fetchurl {
     url = "https://registry.npmjs.org/@ff-labs/pi-fff/-/pi-fff-${finalAttrs.version}.tgz";
-    hash = "sha256-0lystSl0qMmb4ez4igulVEWUAqiFB5jMci4IsIjSHeM=";
+    hash = "sha256-AXC26urqlzIJr/8EruMfLNFg2OrGfl6/aZOAR3ckB38=";
   };
 
   npmDepsFetcherVersion = 2;
-  npmDepsHash = "sha256-nQldtAQAmTttDiTG4PGdoaiDZ3/lANWMqxzxHgdmXjE=";
+  npmDepsHash = "sha256-EpX1v1akNRfAcDTVkEfV8YrGi7F56SjtIz2XZBNTsys=";
   npmFlags = ["--omit=dev" "--legacy-peer-deps"];
   packageLock = ./package-lock.json;
   postPatch = ''

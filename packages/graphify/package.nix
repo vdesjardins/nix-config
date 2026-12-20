@@ -5,12 +5,12 @@
 }:
 python3Packages.buildPythonPackage rec {
   pname = "graphifyy";
-  version = "0.9.129";
+  version = "0.9.131";
   pyproject = true;
 
   src = fetchPypi {
     inherit pname version;
-    hash = "sha256-T7N4kZfw0APwudXD9MaSHTAN4Rp47oDAqAh6uU3pDYQ=";
+    hash = "sha256-LKCBLlYyhwwRvDLGb0kE1cNbKTUc85rZ2HrKLMuIbbU=";
   };
 
   # Strip tree-sitter bindings from pyproject.toml and satisfy them from the

@@ -52,13 +52,14 @@
   # A skill occupies <root>/<name> for either layout (a file skill is
   # <root>/<name>/SKILL.md), so comparing absolute slots also catches targets
   # that reach the same directory through different bases.
-  installs = lib.concatMap (t:
-    map (s: {
-      inherit t s;
-      slot = "${t.abs}/${s.name}";
-    })
-    validSkills)
-  validTargets;
+  installs =
+    lib.concatMap (t:
+      map (s: {
+        inherit t s;
+        slot = "${t.abs}/${s.name}";
+      })
+      validSkills)
+    validTargets;
 
   bySlot = lib.groupBy (i: i.slot) installs;
   conflicts = lib.filterAttrs (_: group: lib.length (lib.unique (map (i: i.s.id) group)) > 1) bySlot;
@@ -66,10 +67,10 @@
 
   render = base:
     lib.listToAttrs (map (i:
-      lib.nameValuePair
-      "${i.t.root}/${i.s.name}${lib.optionalString (i.s.layout == "file") "/SKILL.md"}"
-      ({inherit (i.s) source;} // lib.optionalAttrs i.s.recursive {recursive = true;}))
-    (lib.filter (i: i.t.base == base) unique));
+        lib.nameValuePair
+        "${i.t.root}/${i.s.name}${lib.optionalString (i.s.layout == "file") "/SKILL.md"}"
+        ({inherit (i.s) source;} // lib.optionalAttrs i.s.recursive {recursive = true;}))
+      (lib.filter (i: i.t.base == base) unique));
 in {
   options.modules.ai.registry = {
     enable = mkOption {

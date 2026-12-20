@@ -109,13 +109,14 @@
   removeTimeOverrides = dashboard:
     dashboard
     // {
-      panels = map (panel:
-        panel
-        // {
-          timeFrom = null;
-          hideTimeOverride = null;
-        })
-      dashboard.panels;
+      panels =
+        map (panel:
+          panel
+          // {
+            timeFrom = null;
+            hideTimeOverride = null;
+          })
+        dashboard.panels;
     };
 
   # Transforms the Processes panel to show rate-based metrics instead of cumulative counters.

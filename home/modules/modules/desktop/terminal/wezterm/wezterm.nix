@@ -6,7 +6,8 @@
   font,
   font-italic,
 }:
-with pkgs; let
+with pkgs;
+let
   os =
     if stdenv.hostPlatform.isLinux
     then "linux"

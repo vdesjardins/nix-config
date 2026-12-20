@@ -5,7 +5,7 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "addy-agent-skills";
-  version = "0.6.19";
+  version = "0.6.20";
 
   src = fetchFromGitHub {
     owner = "addyosmani";

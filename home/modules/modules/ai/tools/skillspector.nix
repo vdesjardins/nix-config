@@ -20,35 +20,36 @@
   # root represents an entire collection. Identical layouts across agent roots
   # share a check, including skills composed of several home.file entries.
   files = lib.filter (file: file.enable) (builtins.attrValues config.home.file);
-  layouts = lib.concatMap (root: let
-    entries = lib.filter (file: file.target == root || lib.hasPrefix (root + "/") file.target) files;
-    collection = lib.any (file: file.target == root) entries;
-    labelFor = file:
-      if collection
-      then root
-      else root + "/" + builtins.head (lib.splitString "/" (lib.removePrefix (root + "/") file.target));
-    groups = lib.groupBy labelFor entries;
-  in
-    lib.mapAttrsToList (label: members: {
-      inherit label collection;
-      mcpOnlyPlugin = label == ".claude/skills/claude-code-home-manager";
-      entries =
-        map (file: {
-          target =
-            if file.target == label
-            then ""
-            else lib.removePrefix (label + "/") file.target;
-          source = toString (config.lib.file.sourceStorePath file);
-        })
-        members;
-    })
-    groups)
-  skillDirs;
+  layouts =
+    lib.concatMap (root: let
+      entries = lib.filter (file: file.target == root || lib.hasPrefix (root + "/") file.target) files;
+      collection = lib.any (file: file.target == root) entries;
+      labelFor = file:
+        if collection
+        then root
+        else root + "/" + builtins.head (lib.splitString "/" (lib.removePrefix (root + "/") file.target));
+      groups = lib.groupBy labelFor entries;
+    in
+      lib.mapAttrsToList (label: members: {
+        inherit label collection;
+        mcpOnlyPlugin = label == ".claude/skills/claude-code-home-manager";
+        entries =
+          map (file: {
+            target =
+              if file.target == label
+              then ""
+              else lib.removePrefix (label + "/") file.target;
+            source = toString (config.lib.file.sourceStorePath file);
+          })
+          members;
+      })
+      groups)
+    skillDirs;
   uniqueSkills = lib.attrValues (lib.foldl' (acc: layout: let
-    key = builtins.hashString "sha256" (builtins.toJSON (removeAttrs layout ["label"]));
-  in
-    acc // {${key} = acc.${key} or layout;}) {}
-  layouts);
+      key = builtins.hashString "sha256" (builtins.toJSON (removeAttrs layout ["label"]));
+    in
+      acc // {${key} = acc.${key} or layout;}) {}
+    layouts);
 
   baseFlags =
     lib.filter (arg: arg != "--max-skills" && !(lib.hasPrefix "--max-skills=" arg) && builtins.match "[0-9]+" arg == null) cfg.extraArgs

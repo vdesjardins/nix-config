@@ -154,11 +154,12 @@ in {
     };
 
     # extraFiles are rooted in `.obsidian/`, which Obsidian does not index as notes.
-    home.file = lib.mapAttrs' (_: vault:
-      lib.nameValuePair "${vault.target}/${vault.dailyNotes.template}.md" {
-        text = vault.dailyNotes.templateText;
-      })
-    cfg.vaults;
+    home.file =
+      lib.mapAttrs' (_: vault:
+        lib.nameValuePair "${vault.target}/${vault.dailyNotes.template}.md" {
+          text = vault.dailyNotes.templateText;
+        })
+      cfg.vaults;
 
     # Upstream declares config files only; it does not create empty folders.
     home.activation.obsidianVaultFolders = lib.hm.dag.entryAfter ["writeBoundary"] (

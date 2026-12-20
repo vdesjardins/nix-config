@@ -5,16 +5,16 @@
 }:
 buildNpmPackage rec {
   pname = "mcp-server-sequential-thinking";
-  version = "172e0d52ae4add9ce7bbade3bfa842fce34157ce";
+  version = "27190e142ff46b7795382ebdb54bff916d751726";
 
   src = fetchFromGitHub {
     owner = "modelcontextprotocol";
     repo = "servers";
     rev = version;
-    hash = "sha256-dlzv0oUpbhUb/tv0fdPgaebfly3kX7gg8V/HLrV7obA=";
+    hash = "sha256-3P4WN6PTG/rRmLlijoP5uvgKIy6mJ2NYBnIuRxGJkp8=";
   };
 
-  npmDepsHash = "sha256-F7+71UZFDHVhPnw4UN3LvXHoHDeGNMbyrOzYe1V8Jzc=";
+  npmDepsHash = "sha256-+pOyNx6WNRvWxHgvAB7yRByKKTXc+ie51Kfd2S8Eo8A=";
 
   dontNpmPrune = true;
 

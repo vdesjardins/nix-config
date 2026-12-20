@@ -168,44 +168,46 @@
   # Note: deliberately avoids reading `bind.action` for `overlayTrigger` so
   # overriding `Mod+Shift+Slash.action` with the generated launcher cannot
   # recurse or self-relaunch.
-  niriRegistryEntries = lib.mapAttrsToList (key: bind:
-    {
-      inherit key;
-      title =
-        if bind.title != null
-        then bind.title
-        else key;
-      inherit (bind) category keywords hidden;
-    }
-    // lib.optionalAttrs (key != overlayTrigger && (bind.executable or true)) (compileNiriAction bind.action))
-  niriCfg.keybindings;
+  niriRegistryEntries =
+    lib.mapAttrsToList (key: bind:
+      {
+        inherit key;
+        title =
+          if bind.title != null
+          then bind.title
+          else key;
+        inherit (bind) category keywords hidden;
+      }
+      // lib.optionalAttrs (key != overlayTrigger && (bind.executable or true)) (compileNiriAction bind.action))
+    niriCfg.keybindings;
 
   # Fallback for any unmigrated raw binds in wayland.windowManager.niri.settings.binds.
   rawNiriBinds =
     lib.filterAttrs (key: _: !(niriCfg.keybindings ? ${key}))
     config.wayland.windowManager.niri.settings.binds;
 
-  niriFallbackEntries = lib.mapAttrsToList (key: bind: let
-    props = bind._props or {};
-    hasExplicitTitle = props ? hotkey-overlay-title;
-    rawTitle = props.hotkey-overlay-title or null;
-    actionNames = lib.filter (k: k != "_props") (lib.attrNames bind);
-    inferredTitle =
-      if hasExplicitTitle && rawTitle != null
-      then rawTitle
-      else if actionNames != []
-      then builtins.head actionNames
-      else key;
-  in
-    {
-      inherit key;
-      title = inferredTitle;
-      category = "Other";
-      keywords = actionNames;
-      hidden = hasExplicitTitle && rawTitle == null;
-    }
-    // lib.optionalAttrs (key != overlayTrigger) (compileNiriAction bind))
-  rawNiriBinds;
+  niriFallbackEntries =
+    lib.mapAttrsToList (key: bind: let
+      props = bind._props or {};
+      hasExplicitTitle = props ? hotkey-overlay-title;
+      rawTitle = props.hotkey-overlay-title or null;
+      actionNames = lib.filter (k: k != "_props") (lib.attrNames bind);
+      inferredTitle =
+        if hasExplicitTitle && rawTitle != null
+        then rawTitle
+        else if actionNames != []
+        then builtins.head actionNames
+        else key;
+    in
+      {
+        inherit key;
+        title = inferredTitle;
+        category = "Other";
+        keywords = actionNames;
+        hidden = hasExplicitTitle && rawTitle == null;
+      }
+      // lib.optionalAttrs (key != overlayTrigger) (compileNiriAction bind))
+    rawNiriBinds;
 
   niriOverlayBin = mkOverlayLauncher {
     name = "niri-shortcut-overlay";
@@ -217,22 +219,23 @@
   # Note: deliberately avoids reading `bind.exec`/`bind.action` for
   # `hyprlandOverlayTrigger` so overriding `"SUPER + SHIFT + Slash".exec` with
   # the generated launcher cannot recurse or self-relaunch.
-  hyprlandRegistryEntries = lib.mapAttrsToList (name: bind: let
-    key =
-      if bind.key != null
-      then bind.key
-      else name;
-  in
-    {
-      inherit key;
-      title =
-        if bind.title != null
-        then bind.title
-        else key;
-      inherit (bind) category keywords hidden;
-    }
-    // lib.optionalAttrs (name != hyprlandOverlayTrigger && key != hyprlandOverlayTrigger && (bind.executable or true)) (compileHyprlandAction bind))
-  hyprlandCfg.keybindings;
+  hyprlandRegistryEntries =
+    lib.mapAttrsToList (name: bind: let
+      key =
+        if bind.key != null
+        then bind.key
+        else name;
+    in
+      {
+        inherit key;
+        title =
+          if bind.title != null
+          then bind.title
+          else key;
+        inherit (bind) category keywords hidden;
+      }
+      // lib.optionalAttrs (name != hyprlandOverlayTrigger && key != hyprlandOverlayTrigger && (bind.executable or true)) (compileHyprlandAction bind))
+    hyprlandCfg.keybindings;
 
   hyprlandOverlayBin = mkOverlayLauncher {
     name = "hyprland-shortcut-overlay";
