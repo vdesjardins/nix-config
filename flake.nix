@@ -100,6 +100,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    leaf = {
+      url = "github:DeepanshuMishraa/leaf/v0.22.1";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     rex-rune = {
       url = "github:shuv1337/rex-rune/v0.23.0";
       inputs.nixpkgs.follows = "nixpkgs";

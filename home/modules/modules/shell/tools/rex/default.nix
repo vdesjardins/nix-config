@@ -68,6 +68,26 @@
     rexCompletion = "${completions}/share/rex/completion.nu";
   };
 
+  writableConfigPath = "${config.xdg.stateHome}/rex/home-manager-init.lua";
+  useWritableConfig = cfg.writableConfig && initLua != null;
+  runtimeConfigSource =
+    if builtins.isPath initLua || lib.isStorePath initLua
+    then initLua
+    else pkgs.writeText "rex-init.lua" initLua;
+  initLua =
+    if cfg.extraConfig == ""
+    then cfg.config
+    else
+      lib.concatStringsSep "\n" [
+        (
+          if cfg.config == null
+          then ""
+          else if builtins.isPath cfg.config || lib.isStorePath cfg.config
+          then "dofile(${builtins.toJSON (toString cfg.config)})"
+          else cfg.config
+        )
+        cfg.extraConfig
+      ];
   closeEmptySessions = pkgs.stdenv.hostPlatform.isLinux && cfg.server.enable && cfg.closeEmptySessions.enable;
 
   posixRexBinInit = ''
@@ -153,6 +173,20 @@ in {
       description = "Install Rex's SSH terminfo guard via programs.ssh.includes when programs.ssh is enabled";
     };
 
+    extraConfig = lib.mkOption {
+      type = lib.types.lines;
+      default = "";
+      description = "Lua appended to the Rex configuration.";
+    };
+
+    pluginFiles = lib.mkOption {
+      type = lib.types.attrsOf lib.types.path;
+      default = {};
+      description = "Plugin files installed relative to the Rex plugins directory.";
+    };
+
+    writableConfig = lib.mkEnableOption "a writable runtime copy of the generated Rex configuration";
+
     config = lib.mkOption {
       type = lib.types.nullOr (lib.types.either lib.types.lines lib.types.path);
       default = defaultInitLua;
@@ -161,7 +195,33 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    home.packages = [completions];
+    xdg.configFile =
+      lib.mapAttrs' (
+        name: source: lib.nameValuePair "rex/plugins/${name}" {inherit source;}
+      )
+      cfg.pluginFiles;
+    home = {
+      packages = [completions];
+      sessionVariables = lib.mkIf useWritableConfig {REX_CONFIG = writableConfigPath;};
+      activation.rexRuntimeConfig = lib.hm.dag.entryBetween ["reloadSystemd"] ["linkGeneration"] (
+        if useWritableConfig
+        then ''
+          target=${lib.escapeShellArg writableConfigPath}
+          run mkdir -p -- "$(dirname -- "$target")"
+          if [[ ! -v DRY_RUN ]]; then
+            (
+              temp="$(mktemp "$target.XXXXXX")"
+              trap 'rm -f -- "$temp"' EXIT
+              install -m 600 -- ${runtimeConfigSource} "$temp"
+              mv -fT -- "$temp" "$target"
+            )
+          fi
+        ''
+        else ''
+          run rm -f -- ${lib.escapeShellArg writableConfigPath}
+        ''
+      );
+    };
 
     systemd.user.services.rex-close-empty-sessions = lib.mkIf closeEmptySessions {
       Unit = {
@@ -182,7 +242,11 @@ in {
     programs = {
       rex = {
         enable = true;
-        inherit (cfg) package sshGuard config;
+        inherit (cfg) package sshGuard;
+        config =
+          if useWritableConfig
+          then runtimeConfigSource
+          else initLua;
       };
 
       # NixOS and nix-darwin reset PATH on shell startup; prepend REX_BIN_DIR
@@ -206,6 +270,7 @@ in {
     services.rex = lib.mkIf (cfg.server.enable && pkgs.stdenv.hostPlatform.isLinux) {
       enable = true;
       inherit (cfg) package;
+      environment = lib.mkIf useWritableConfig {REX_CONFIG = writableConfigPath;};
       tailscale = {
         inherit
           (cfg.server.tailscale)
