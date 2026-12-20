@@ -8,9 +8,18 @@
   cfg = home.config;
   extend = settings: (home.extendModules {modules = [settings];}).config;
   withoutRex = extend {modules.shell.tools.rex.enable = lib.mkForce false;};
+  completionsOf = config: lib.filter (p: lib.getName p == "rex-completions") config.home.packages;
+  completions = lib.head (completionsOf cfg);
+  nushellSource = lib.findFirst (lib.hasSuffix "-completion.nu") null (lib.splitString "\n" cfg.programs.nushell.extraConfig);
 in {
   systems = ["x86_64-linux"];
   assertions = {
+    rexCompletionsInstalled = lib.length (completionsOf cfg) == 1;
+    rexNushellCompletionSourced = nushellSource != null;
+    disablingRexRemovesCompletions =
+      completionsOf withoutRex
+      == []
+      && !(lib.any (lib.hasSuffix "-completion.nu") (lib.splitString "\n" withoutRex.programs.nushell.extraConfig));
     rexEnabled = cfg.programs.rex.enable && cfg.services.rex.enable;
     rexUserServiceConfigured = cfg.systemd.user.services ? rex;
     rexConfigManaged = cfg.xdg.configFile ? "rex/init.lua";
@@ -27,6 +36,21 @@ in {
       && !(withoutRex.systemd.user.services ? rex)
       && !(withoutRex.xdg.configFile ? "rex/init.lua");
   };
+  checks.rexCompletions =
+    pkgs.runCommand "rex-completions-check" {
+      nativeBuildInputs = [cfg.programs.rex.package pkgs.bashInteractive pkgs.nushell pkgs.zsh];
+    } ''
+      export HOME="$TMPDIR"
+      bash ${./completion.bash} ${pkgs.bash-completion} ${completions}
+      zsh -fc 'fpath=(${completions}/share/zsh/site-functions $fpath); autoload -Uz compinit; compinit -u -D; [[ $_comps[rex] == _rex ]] && autoload +X _rex'
+      test -s ${completions}/share/fish/vendor_completions.d/rex.fish
+      nu --no-config-file ${pkgs.writeText "rex-completion-test.nu" ''
+        $env.config.completions.external.completer = {|spans| ["previous"] }
+        ${nushellSource}
+        source ${./completion-test.nu}
+      ''}
+      touch "$out"
+    '';
   checks.rexBinaryAndConfig = pkgs.runCommand "rex-binary-and-config-check" {} ''
     ${lib.getExe cfg.programs.rex.package} version >/dev/null
     REX_CONFIG=${cfg.xdg.configFile."rex/init.lua".source} ${lib.getExe cfg.programs.rex.package} config check >/dev/null
