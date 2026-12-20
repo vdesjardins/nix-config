@@ -203,12 +203,10 @@ class TestEndToEndDispatch(unittest.TestCase):
                 data["command"],
                 [
                     "rex",
-                    "window",
                     "new",
                     "feat/gh-42",
                     "--cwd",
                     str(expected_wt),
-                    "--focus=false",
                     "--json",
                     "--",
                     "pi",

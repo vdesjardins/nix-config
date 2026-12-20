@@ -234,15 +234,14 @@ def build_launch_command(
     wt_str = str(worktree_path)
 
     if multiplexer == "rex":
-        focus_arg = "--focus=true" if focus else "--focus=false"
+        # One session per task. `rex new` never changes what the app shows,
+        # so --focus is handled after launch with a client action.
         cmd = [
             "rex",
-            "window",
             "new",
             name,
             "--cwd",
             wt_str,
-            focus_arg,
             "--json",
             "--",
         ]
@@ -301,7 +300,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--name",
         required=True,
-        help="Branch, worktree, and window/space name (e.g., gh-42, eng-123).",
+        help="Branch, worktree, and session/space name (e.g., gh-42, eng-123).",
     )
     parser.add_argument(
         "--task",
@@ -334,7 +333,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--focus",
         action="store_true",
-        help="Switch focus to the newly created window/space.",
+        help="Switch focus to the newly created session/space.",
     )
     parser.add_argument(
         "--allow-envrc",
@@ -557,6 +556,22 @@ def dispatch(
             result["launch_output"] = json.loads(stdout_text)
         except json.JSONDecodeError:
             result["launch_output"] = stdout_text
+
+    if multiplexer == "rex" and args.focus:
+        # The agent is already running, so a focus failure is only a warning.
+        output = result["launch_output"]
+        session_id = output.get("session_id") if isinstance(output, dict) else None
+        if not session_id:
+            result["focus_warning"] = "rex new returned no session_id to focus."
+        else:
+            focus_proc = run_cmd(
+                ["rex", "do", "session.select", f"session_id={session_id}"],
+                env=env,
+            )
+            if focus_proc.returncode != 0:
+                result["focus_warning"] = (
+                    focus_proc.stderr or focus_proc.stdout
+                ).strip()
 
     result["ok"] = True
     result["exit_code"] = EXIT_OK
