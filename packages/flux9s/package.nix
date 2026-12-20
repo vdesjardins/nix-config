@@ -7,16 +7,16 @@
 }:
 rustPlatform.buildRustPackage rec {
   pname = "flux9s";
-  version = "1.5.6";
+  version = "1.5.7";
 
   src = fetchFromGitHub {
     owner = "dgunzy";
     repo = "flux9s";
     rev = "v${version}";
-    hash = "sha256-DxIU0HL5t/i0eVn8r7zLxK16zNED0f+YazklqHtNI+w=";
+    hash = "sha256-2WMpKhfsX2Ua+O2ewo27beg7gF6KoqE1wt/UGluzNhQ=";
   };
 
-  cargoHash = "sha256-vuXtgZvu+HkB5rKQKL+/33fI5984+jUhpPyUgBIUxgs=";
+  cargoHash = "sha256-PIxBkVhBZ2Z6v9bGGrSG1CcPb0e0/dXMrXGyHTKQ97Y=";
 
   nativeBuildInputs = [pkg-config];
   buildInputs = [openssl];

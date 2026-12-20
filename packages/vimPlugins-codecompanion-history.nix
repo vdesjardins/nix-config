@@ -4,13 +4,13 @@
 }:
 vimUtils.buildVimPlugin {
   pname = "codecompanion-history";
-  version = "0-unstable-2026-01-22";
+  version = "2.0.0-unstable-2026-12-17";
 
   src = fetchFromGitHub {
     owner = "ravitemer";
     repo = "codecompanion-history.nvim";
-    rev = "bc1b4fe06eaaf0aa2399be742e843c22f7f1652a";
-    hash = "sha256-SnzpyXqrAf60Vs7JbwuHmAJ/TNON8wwqNyPN3EGc2Og=";
+    rev = "53d980616bfef77f8003dfde7b9211cb6a24ed39";
+    hash = "sha256-Cc5LKUI+cVxCBzeeeP1Nw8u/n4Fl/ob2hNqfuEwqI1U=";
   };
 
   doCheck = false;

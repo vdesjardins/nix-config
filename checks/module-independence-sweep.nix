@@ -6,9 +6,10 @@
   inherit (pkgs) lib;
   root = ../home/modules/modules;
   harness = import ./module-independence-eval.nix {inherit flake system;};
-  modules = flake.lib.mapModulesRecursive' root (path: let
-    name = lib.removeSuffix ".nix" (lib.removePrefix "${toString root}/" path);
-  in {inherit name path;});
+  modules =
+    flake.lib.mapModulesRecursive' root (path: let
+      name = lib.removeSuffix ".nix" (lib.removePrefix "${toString root}/" path);
+    in {inherit name path;});
   eligible = {name, ...}:
     name
     != "home"
@@ -153,11 +154,12 @@
 in {
   inherit results;
   batches = lib.mapAttrsToList (_: members: map (m: "isolated-${lib.replaceStrings ["/"] ["-"] m.name}") members) groups;
-  checks = lib.mapAttrs (key: result:
-    builtins.addErrorContext "checking ${result.name} on ${system}" (
-      if result.ok
-      then pkgs.writeText key "${result.name}: passed\n"
-      else throw "${result.name}: ${builtins.toJSON result.violations}"
-    ))
-  results;
+  checks =
+    lib.mapAttrs (key: result:
+      builtins.addErrorContext "checking ${result.name} on ${system}" (
+        if result.ok
+        then pkgs.writeText key "${result.name}: passed\n"
+        else throw "${result.name}: ${builtins.toJSON result.violations}"
+      ))
+    results;
 }

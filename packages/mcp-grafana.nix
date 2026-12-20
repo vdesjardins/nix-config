@@ -5,16 +5,21 @@
 }:
 buildGoModule rec {
   pname = "mcp-grafana";
-  version = "2.8.0";
+  version = "2.10.0";
 
   src = fetchFromGitHub {
     owner = "grafana";
     repo = "mcp-grafana";
     tag = "v${version}";
-    hash = "sha256-vv3cWHE9OdN0Fg/fEXto581ENvAcJF5OtgleRQ4MITk=";
+    hash = "sha256-KDYfqG7dFcqzA31qhgITFVAzbf86o/xHom36Owevgls=";
   };
 
-  vendorHash = "sha256-PMHiKyWWhh+woeLFIGACBZ0VvKkaxkwqtqWf3mC/CkQ=";
+  vendorHash = "sha256-WPzMjn3vJtvfr6JcG0Sfn4tdltX9TtO4k4K0GjOdcys=";
+
+  # The pinned toolchain trails upstream's patch-level go directive.
+  postPatch = ''
+    substituteInPlace go.mod --replace-fail 'go 1.27.5' 'go 1.27.4'
+  '';
 
   subPackages = ["cmd/mcp-grafana"];
 

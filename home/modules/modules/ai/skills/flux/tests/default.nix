@@ -196,15 +196,16 @@ in {
       && !(hasLink "antigravity" c)
       && lib.all (n: hasLink n c) (lib.remove "antigravity" allAgentNames);
 
-    partial-imports-publish-only-imported-agent = lib.all (name: let
-      c = partial name;
-    in
-      c.modules.ai.registry.roots
-      == {${name} = agents.${name}.root;}
-      && hasLink name c
-      && lib.all (other: !(hasLink other c)) (lib.remove name allAgentNames)
-      && !(hasLegacyLinks c))
-    allAgentNames;
+    partial-imports-publish-only-imported-agent =
+      lib.all (name: let
+        c = partial name;
+      in
+        c.modules.ai.registry.roots
+        == {${name} = agents.${name}.root;}
+        && hasLink name c
+        && lib.all (other: !(hasLink other c)) (lib.remove name allAgentNames)
+        && !(hasLegacyLinks c))
+      allAgentNames;
 
     full-home-has-all-targets-and-no-legacy-flux =
       lib.attrNames fullCfg.modules.ai.registry.roots

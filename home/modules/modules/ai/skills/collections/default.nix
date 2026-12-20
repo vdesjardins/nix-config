@@ -64,9 +64,9 @@ in {
 
   config = lib.mkIf cfg.enable {
     modules.ai.registry.skills = lib.listToAttrs (map (item:
-      lib.nameValuePair item.name {
-        source = "${bundle}/skills/${item.name}";
-      })
-    selected);
+        lib.nameValuePair item.name {
+          source = "${bundle}/skills/${item.name}";
+        })
+      selected);
   };
 }

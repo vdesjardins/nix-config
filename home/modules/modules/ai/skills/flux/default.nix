@@ -4,7 +4,8 @@
   my-packages,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.modules.ai.skills.flux;
 in {
   options.modules.ai.skills.flux = {
