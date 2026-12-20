@@ -12,6 +12,7 @@ in {
     ../shared/boot.nix
     ../shared/networking.nix
     ../shared/debugging.nix
+    ../shared/hang-capture
     ../shared/desktop.nix
     ../shared/amd.nix
     ../shared/wayland.nix
@@ -28,6 +29,14 @@ in {
   system.stateVersion = "24.11";
 
   networking.hostName = hostname;
+
+  modules.hangCapture.enable = true;
+
+  # Prevent D3cold on the ASMedia ASM4242 USB4/PCIe bridge (0000:17:00.0),
+  # which failed to resume after 65.5s during the 2026-12-20 amdgpu hang.
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x1b21", ATTR{device}=="0x2421", ATTR{d3cold_allowed}="0"
+  '';
 
   programs = {
     # Provide the Xfconf D-Bus service for Home Manager's Thunar settings.
