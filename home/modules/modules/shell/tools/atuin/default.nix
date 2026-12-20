@@ -100,6 +100,10 @@
       substitute "$src" "$out" \
         --replace-fail 'const PICKER = "atuin-prompt-picker";' 'const PICKER = "${promptPicker}";'
     '';
+
+  threadAliases = lib.mkIf cfg.threads.enable {
+    atr = "atuin threads resume";
+  };
 in {
   options.modules.shell.tools.atuin = {
     enable = lib.mkEnableOption "atuin - shell history search";
@@ -164,61 +168,67 @@ in {
       };
     };
 
-    programs.atuin = {
-      enable = true;
-      inherit (cfg) enableZshIntegration enableNushellIntegration;
+    programs = {
+      atuin = {
+        enable = true;
+        inherit (cfg) enableZshIntegration enableNushellIntegration;
 
-      # Theme settings - Tokyo Night Night with exact hex colors
-      # Palette mapping:
-      # - AlertError: #db4b4b (bright red for critical alerts)
-      # - AlertWarn: #e0af68 (golden yellow for warnings)
-      # - AlertInfo: #2ac3de (bright cyan-blue for info messages)
-      # - Base: #c0caf5 (light lavender for default text)
-      # - Guidance: #bb9af7 (bright lavender-purple for guide text)
-      # - Annotation: #9ece6a (bright lime green for metadata)
-      # - Important: #7dcfff (bright cyan for highlights)
-      themes = {
-        tokyo-night = tokyoNightTheme;
-      };
-
-      settings = {
-        search_mode = "fuzzy";
-        filter_mode = "global";
-        filter_mode_shell_up_key_binding = "session";
-
-        show_preview = true;
-        show_tabs = true;
-        style = "full";
-        invert = true;
-        inline_height = 20;
-
-        theme.name = "tokyo-night";
-
-        db_path = "${config.home.homeDirectory}/.local/share/atuin/history.db";
-        key_path = "${config.home.homeDirectory}/.local/share/atuin/key";
-        auto_sync = true;
-        sync_frequency = "5m";
-        sync.mode = "full";
-
-        threads = lib.mkIf cfg.threads.enable {
-          enabled = true;
-          capture_tools = cfg.threads.captureTools;
+        # Theme settings - Tokyo Night Night with exact hex colors
+        # Palette mapping:
+        # - AlertError: #db4b4b (bright red for critical alerts)
+        # - AlertWarn: #e0af68 (golden yellow for warnings)
+        # - AlertInfo: #2ac3de (bright cyan-blue for info messages)
+        # - Base: #c0caf5 (light lavender for default text)
+        # - Guidance: #bb9af7 (bright lavender-purple for guide text)
+        # - Annotation: #9ece6a (bright lime green for metadata)
+        # - Important: #7dcfff (bright cyan for highlights)
+        themes = {
+          tokyo-night = tokyoNightTheme;
         };
 
-        # Filter out commands that shouldn't be indexed:
-        # - "^\\s": Commands starting with whitespace (typically hidden)
-        # - "^exit": Exit command (rarely useful to track)
-        # NOTE: 'cd' commands are NOT filtered - they sync across machines
-        history_filter = [
-          "^\\s"
-          "^exit"
-        ];
+        settings = {
+          search_mode = "fuzzy";
+          filter_mode = "global";
+          filter_mode_shell_up_key_binding = "session";
+
+          show_preview = true;
+          show_tabs = true;
+          style = "full";
+          invert = true;
+          inline_height = 20;
+
+          theme.name = "tokyo-night";
+
+          db_path = "${config.home.homeDirectory}/.local/share/atuin/history.db";
+          key_path = "${config.home.homeDirectory}/.local/share/atuin/key";
+          auto_sync = true;
+          sync_frequency = "5m";
+          sync.mode = "full";
+
+          threads = lib.mkIf cfg.threads.enable {
+            enabled = true;
+            capture_tools = cfg.threads.captureTools;
+          };
+
+          # Filter out commands that shouldn't be indexed:
+          # - "^\\s": Commands starting with whitespace (typically hidden)
+          # - "^exit": Exit command (rarely useful to track)
+          # NOTE: 'cd' commands are NOT filtered - they sync across machines
+          history_filter = [
+            "^\\s"
+            "^exit"
+          ];
+        };
+
+        daemon = lib.mkIf daemonEnabled {
+          enable = true;
+          logLevel = null;
+        };
       };
 
-      daemon = lib.mkIf daemonEnabled {
-        enable = true;
-        logLevel = null;
-      };
+      bash.shellAliases = threadAliases;
+      zsh.shellAliases = threadAliases;
+      nushell.shellAliases = threadAliases;
     };
 
     modules.ai.agents = {

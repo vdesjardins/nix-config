@@ -98,6 +98,19 @@ in {
       !withoutAtuin.programs.atuin.daemon.enable
       && !(withoutAtuin.systemd.user.services ? atuin-daemon)
       && !(withoutAtuin.systemd.user.sockets ? atuin-daemon);
+    threadsAliasRegistered =
+      (cfg.programs.bash.shellAliases.atr or null)
+      == "atuin threads resume"
+      && (cfg.programs.zsh.shellAliases.atr or null) == "atuin threads resume"
+      && (cfg.programs.nushell.shellAliases.atr or null) == "atuin threads resume";
+    disablingAtuinDropsThreadsAlias =
+      !(withoutAtuin.programs.bash.shellAliases ? atr)
+      && !(withoutAtuin.programs.zsh.shellAliases ? atr)
+      && !(withoutAtuin.programs.nushell.shellAliases ? atr);
+    disablingThreadsDropsThreadsAlias =
+      !(withoutThreads.programs.bash.shellAliases ? atr)
+      && !(withoutThreads.programs.zsh.shellAliases ? atr)
+      && !(withoutThreads.programs.nushell.shellAliases ? atr);
   };
 
   checks = {
@@ -268,6 +281,12 @@ in {
         atuin threads search 'threads client lookup' | grep -q 'verify atuin threads client lookup'
         atuin threads show latest | grep -q 'Thread lookup succeeded.'
         atuin resume --print test-thread-1 | grep -q 'claude --resume test-thread-1'
+
+        bash -c '
+          shopt -s expand_aliases
+          source "$1"
+          atr --print test-thread-1 | grep -q "claude --resume test-thread-1"
+        ' _ ${cfg.home.file.".bash_aliases".source}
 
         touch "$out"
       '';
