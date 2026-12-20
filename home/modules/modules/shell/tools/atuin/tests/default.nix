@@ -11,6 +11,11 @@
   atuin = lib.getExe cfg.programs.atuin.package;
 
   withoutAtuin = extend {modules.shell.tools.atuin.enable = lib.mkForce false;};
+  withoutThreads = extend {modules.shell.tools.atuin.threads.enable = lib.mkForce false;};
+  daemonWithoutThreads = extend {
+    modules.shell.tools.atuin.threads.enable = lib.mkForce false;
+    modules.shell.tools.atuin.enableDaemon = lib.mkForce true;
+  };
   onlyPi = extend {modules.shell.tools.atuin.agentHistory.agents = lib.mkForce ["pi"];};
   onlyPiPicker = extend {modules.shell.tools.atuin.historyPicker.agents = lib.mkForce ["pi"];};
   onlyCodexMcp = extend {modules.shell.tools.atuin.mcp.agents = lib.mkForce ["codex"];};
@@ -70,6 +75,26 @@ in {
       && cfg.home.file ? ".pi/agent/extensions/atuin-history-picker.ts"
       && cfg.xdg.configFile ? "opencode/plugins/atuin.ts"
       && cfg.xdg.configFile ? "opencode/plugins/atuin-history/tui.ts";
+    threadsAndDaemonEnabledByDefault =
+      (cfg.programs.atuin.settings.threads.enabled or false)
+      && (cfg.programs.atuin.settings.threads.capture_tools or false)
+      && cfg.programs.atuin.daemon.enable
+      && (cfg.programs.atuin.settings.daemon.enabled or false)
+      && cfg.systemd.user.services ? atuin-daemon
+      && cfg.systemd.user.sockets ? atuin-daemon;
+    disablingThreadsDropsDaemon =
+      !(withoutThreads.programs.atuin.settings.threads.enabled or false)
+      && !withoutThreads.programs.atuin.daemon.enable
+      && !(withoutThreads.systemd.user.services ? atuin-daemon)
+      && !(withoutThreads.systemd.user.sockets ? atuin-daemon);
+    enableDaemonWorksWithoutThreads =
+      !(daemonWithoutThreads.programs.atuin.settings.threads.enabled or false)
+      && daemonWithoutThreads.programs.atuin.daemon.enable
+      && daemonWithoutThreads.systemd.user.services ? atuin-daemon;
+    disablingAtuinDropsDaemon =
+      !withoutAtuin.programs.atuin.daemon.enable
+      && !(withoutAtuin.systemd.user.services ? atuin-daemon)
+      && !(withoutAtuin.systemd.user.sockets ? atuin-daemon);
   };
 
   checks = {
@@ -179,6 +204,67 @@ in {
         printf '%s\n' "$prompts" | grep -q 'agy prompt entry'
         printf '%s\n' "$prompts" | grep -q 'live recorded pi prompt'
         ! printf '%s\n' "$prompts" | grep -q 'shell-only-command'
+
+        touch "$out"
+      '';
+
+    threads =
+      pkgs.runCommand "atuin-threads" {
+        nativeBuildInputs = [cfg.programs.atuin.package pkgs.python3];
+      } ''
+        export HOME="$PWD/home"
+        export ATUIN_CONFIG_DIR="$PWD/cfg"
+        export ATUIN_DATA_DIR="$PWD/data"
+        mkdir -p "$HOME" "$ATUIN_CONFIG_DIR" "$ATUIN_DATA_DIR" "$PWD/bin"
+        printf '#!/bin/sh\nexit 0\n' > "$PWD/bin/claude"
+        chmod +x "$PWD/bin/claude"
+        export PATH="$PWD/bin:$PATH"
+
+        install -m 644 ${cfg.xdg.configFile."atuin/config.toml".source} "$ATUIN_CONFIG_DIR/config.toml"
+        doctor_out="$(atuin doctor 2>&1 || true)"
+        ! printf '%s\n' "$doctor_out" | grep -q 'unrecognized settings'
+        atuin init zsh | grep -q "bindkey -M emacs '\^T' atuin-ai-resume"
+
+        python3 - "$ATUIN_CONFIG_DIR/config.toml" "$ATUIN_DATA_DIR" <<'PY'
+        import pathlib, re, sys
+        cfg_path = pathlib.Path(sys.argv[1])
+        data_dir = sys.argv[2]
+        text = cfg_path.read_text()
+        text = re.sub(r'^db_path = .*$', f'db_path = "{data_dir}/history.db"', text, flags=re.M)
+        text = re.sub(r'^key_path = .*$', f'key_path = "{data_dir}/key"', text, flags=re.M)
+        text = re.sub(r'^auto_sync = .*$', 'auto_sync = false', text, flags=re.M)
+        text = re.sub(r'^systemd_socket = true$', 'systemd_socket = false', text, flags=re.M)
+        text = re.sub(
+            r'^\[daemon\]$',
+            f'[daemon]\nsocket_path = "{data_dir}/atuin.sock"\npidfile_path = "{data_dir}/atuin.pid"',
+            text,
+            count=1,
+            flags=re.M,
+        )
+        text = f'record_store_path = "{data_dir}/records.db"\n' + text
+        cfg_path.write_text(text)
+        PY
+
+        atuin daemon start > daemon.log 2>&1 &
+        daemon_pid=$!
+        trap 'kill "$daemon_pid" 2>/dev/null || true' EXIT
+        for _ in $(seq 1 50); do
+          [ -S "$ATUIN_DATA_DIR/atuin.sock" ] && break
+          sleep 0.1
+        done
+        [ -S "$ATUIN_DATA_DIR/atuin.sock" ]
+
+        atuin daemon status | grep -q 'Healthy:  true'
+
+        printf '%s\n' \
+          '{"v":1,"id":"m1","role":"user","time":"2026-12-20T12:00:00Z","cwd":"/tmp","content":[{"type":"text","text":"verify atuin threads client lookup"}]}' \
+          '{"v":1,"id":"m2","parent":"m1","role":"assistant","time":"2026-12-20T12:00:05Z","cwd":"/tmp","content":[{"type":"text","text":"Thread lookup succeeded."}]}' \
+          | atuin threads push --harness claude-code --session test-thread-1
+
+        atuin threads list | grep -q 'verify atuin threads client lookup'
+        atuin threads search 'threads client lookup' | grep -q 'verify atuin threads client lookup'
+        atuin threads show latest | grep -q 'Thread lookup succeeded.'
+        atuin resume --print test-thread-1 | grep -q 'claude --resume test-thread-1'
 
         touch "$out"
       '';
