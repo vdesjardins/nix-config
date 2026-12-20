@@ -10,6 +10,7 @@ in {
     ../shared
     ../shared/boot.nix
     ../shared/networking.nix
+    ../shared/smartd
     ../shared/amd.nix
     ../shared/acme.nix
     ../shared/podman.nix
@@ -37,6 +38,12 @@ in {
   networking.hostName = hostname;
 
   networking.firewall.enable = false;
+
+  modules.smartd = {
+    enable = true;
+    desktopNotify = false;
+    discordWebhookPassageEntry = "hosts/${hostname}/smartd/discord-webhook";
+  };
 
   # Keep Nix builds from starving other services.
   nix = {

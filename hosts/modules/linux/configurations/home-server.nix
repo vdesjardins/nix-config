@@ -15,12 +15,19 @@ in {
     ../../tailscale.nix
     ../shared
     ../shared/networking.nix
+    ../shared/smartd
     ../users/admin.nix
   ];
 
   networking.hostName = hostname;
 
   networking.firewall.enable = false;
+
+  modules.smartd = {
+    enable = true;
+    desktopNotify = false;
+    discordWebhookPassageEntry = "hosts/${hostname}/smartd/discord-webhook";
+  };
 
   environment.systemPackages = with pkgs; [
     libraspberrypi
