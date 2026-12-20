@@ -68,6 +68,8 @@
     rexCompletion = "${completions}/share/rex/completion.nu";
   };
 
+  closeEmptySessions = pkgs.stdenv.hostPlatform.isLinux && cfg.server.enable && cfg.closeEmptySessions.enable;
+
   posixRexBinInit = ''
     if [ -n "$REX_BIN_DIR" ]; then
       export PATH="$REX_BIN_DIR:$PATH"
@@ -131,6 +133,20 @@ in {
       };
     };
 
+    closeEmptySessions = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Close a session once it has no window or block left, through a user service that requires server.enable on Linux";
+      };
+
+      graceSeconds = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 2;
+        description = "How long a session must go unchanged before it is checked and closed";
+      };
+    };
+
     sshGuard = lib.mkOption {
       type = lib.types.bool;
       default = config.programs.ssh.enable;
@@ -146,6 +162,22 @@ in {
 
   config = lib.mkIf cfg.enable {
     home.packages = [completions];
+
+    systemd.user.services.rex-close-empty-sessions = lib.mkIf closeEmptySessions {
+      Unit = {
+        Description = "Close Rex sessions that have no windows left";
+        After = ["rex.service"];
+        PartOf = ["rex.service"];
+        # The watcher exits whenever the server goes away, and must keep retrying.
+        StartLimitIntervalSec = 0;
+      };
+      Service = {
+        ExecStart = "${lib.getExe cfg.package} --autostart=false do ${./close-empty-sessions.lua} --all grace=${toString cfg.closeEmptySessions.graceSeconds}";
+        Restart = "always";
+        RestartSec = "5s";
+      };
+      Install.WantedBy = ["rex.service"];
+    };
 
     programs = {
       rex = {

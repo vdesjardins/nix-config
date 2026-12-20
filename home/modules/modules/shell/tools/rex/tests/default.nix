@@ -8,6 +8,9 @@
   cfg = home.config;
   extend = settings: (home.extendModules {modules = [settings];}).config;
   withoutRex = extend {modules.shell.tools.rex.enable = lib.mkForce false;};
+  withoutCloser = extend {modules.shell.tools.rex.closeEmptySessions.enable = lib.mkForce false;};
+  withoutServer = extend {modules.shell.tools.rex.server.enable = lib.mkForce false;};
+  closerOf = config: config.systemd.user.services.rex-close-empty-sessions or null;
   completionsOf = config: lib.filter (p: lib.getName p == "rex-completions") config.home.packages;
   completions = lib.head (completionsOf cfg);
   nushellSource = lib.findFirst (lib.hasSuffix "-completion.nu") null (lib.splitString "\n" cfg.programs.nushell.extraConfig);
@@ -59,6 +62,11 @@ in {
       completionsOf withoutRex
       == []
       && !(lib.any (lib.hasSuffix "-completion.nu") (lib.splitString "\n" withoutRex.programs.nushell.extraConfig));
+    rexEmptySessionCloserConfigured = closerOf cfg != null && (closerOf cfg).Install.WantedBy == ["rex.service"];
+    disablingCloserKeepsServer =
+      closerOf withoutCloser == null && withoutCloser.systemd.user.services ? rex;
+    disablingRexOrServerRemovesCloser =
+      closerOf withoutRex == null && closerOf withoutServer == null;
     rexEnabled = cfg.programs.rex.enable && cfg.services.rex.enable;
     rexUserServiceConfigured = cfg.systemd.user.services ? rex;
     rexConfigManaged = cfg.xdg.configFile ? "rex/init.lua";
@@ -119,5 +127,14 @@ in {
       grep -q 'rex.bind("alt+l", "pane.resize", { direction = "right", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
       touch "$out"
     '';
+    rexCloseEmptySessions =
+      pkgs.runCommand "rex-close-empty-sessions-check" {
+        nativeBuildInputs = [cfg.programs.rex.package pkgs.bashInteractive pkgs.jq];
+      } ''
+        export HOME="$TMPDIR/home" XDG_RUNTIME_DIR="$TMPDIR/run"
+        mkdir -p -m 700 "$HOME" "$XDG_RUNTIME_DIR"
+        bash ${./close-empty-sessions.sh} ${lib.escapeShellArg (closerOf cfg).Service.ExecStart}
+        touch "$out"
+      '';
   };
 }
