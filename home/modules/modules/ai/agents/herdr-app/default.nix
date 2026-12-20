@@ -6,7 +6,6 @@
   ...
 }: let
   cfg = config.modules.ai.agents.herdr-app;
-  agents = config.modules.ai.agents or {};
   jsonFormat = pkgs.formats.json {};
   settingsFile = jsonFormat.generate "herdr-app-settings.json" cfg.settings;
   keysFile = jsonFormat.generate "herdr-app-keys.json" cfg.keybindings;
@@ -52,35 +51,6 @@
       bin = lib.getExe cfg.package;
     };
   };
-
-  agentSkillDirs = lib.filter (target: target.enable) [
-    {
-      enable = agents.pi.enable or false;
-      prefix = ".pi/agent/skills";
-    }
-    {
-      enable = agents.claude-code.enable or false;
-      prefix = ".claude/skills";
-    }
-    {
-      enable = agents.codex.enable or false;
-      prefix = ".agents/skills";
-    }
-    {
-      enable = agents.antigravity.enable or false;
-      prefix = ".gemini/antigravity-cli/skills";
-    }
-  ];
-
-  skillHomeFiles = lib.listToAttrs (lib.concatMap (
-      target:
-        lib.mapAttrsToList (name: source:
-          lib.nameValuePair "${target.prefix}/${name}" {
-            inherit source;
-          })
-        skills
-    )
-    agentSkillDirs);
 in {
   options.modules.ai.agents.herdr-app = {
     enable = lib.mkEnableOption "Herdr desktop app for terminals and coding agents";
@@ -159,8 +129,6 @@ in {
     home = {
       packages = [cfg.package cfg.corePackage];
 
-      file = lib.mkIf cfg.installSkill skillHomeFiles;
-
       # Keep these writable: the desktop app edits settings interactively.
       # Nix owns only the explicitly configured fields and key bindings.
       activation.herdrAppSettings = lib.hm.dag.entryAfter ["writeBoundary"] ''
@@ -182,6 +150,10 @@ in {
       '';
     };
 
+    modules.ai.registry.skills = lib.mkIf cfg.installSkill (
+      lib.mapAttrs (_: source: {inherit source;}) skills
+    );
+
     xdg.configFile =
       {
         "herdr-app/themes/tokyo-night.json".source = ./tokyo-night.json;
@@ -190,9 +162,6 @@ in {
         "herdr-app/mods/hoverfocus/mod.json".source = ./mods/hoverfocus/mod.json;
         "herdr-app/mods/hoverfocus/main.js".source = ./mods/hoverfocus/main.js;
         "herdr-app/layouts/main-hover.json".source = ./layouts/main-hover.json;
-      }
-      // lib.optionalAttrs (cfg.installSkill && (agents.opencode.enable or false)) (
-        lib.mapAttrs' (name: source: lib.nameValuePair "opencode/skills/${name}" {inherit source;}) skills
-      );
+      };
   };
 }

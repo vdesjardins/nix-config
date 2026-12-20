@@ -15,22 +15,7 @@ in {
   };
 
   config = mkIf cfg.enable {
-    home.file = {
-      ".pi/agent/skills/timewarrior-efficient-entry".source = "${cfg.package}/skills/timewarrior-efficient-entry";
-      ".gemini/antigravity-cli/skills/timewarrior-efficient-entry" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
-        source = "${cfg.package}/skills/timewarrior-efficient-entry";
-      };
-      ".agents/skills/timewarrior-efficient-entry" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
-        source = "${cfg.package}/skills/timewarrior-efficient-entry";
-      };
-      ".claude/skills/timewarrior-efficient-entry" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
-        source = "${cfg.package}/skills/timewarrior-efficient-entry";
-      };
-    };
-
-    xdg.configFile = {
-      "opencode/skill/timewarrior-efficient-entry".source = "${cfg.package}/skills/timewarrior-efficient-entry";
-    };
+    modules.ai.registry.skills.timewarrior-efficient-entry.source = "${cfg.package}/skills/timewarrior-efficient-entry";
 
     programs.opencode.settings.permission.bash = {
       "timew --version" = "allow";

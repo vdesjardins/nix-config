@@ -16,6 +16,8 @@
   noAntigravity = extend {modules.ai.agents.antigravity.enable = lib.mkForce false;};
   noCodex = extend {modules.ai.agents.codex.enable = lib.mkForce false;};
   noClaude = extend {modules.ai.agents.claude-code.enable = lib.mkForce false;};
+  noPi = extend {modules.ai.agents.pi.enable = lib.mkForce false;};
+  noOpenCode = extend {modules.ai.agents.opencode.enable = lib.mkForce false;};
   skillSource = cfg.home.file.".pi/agent/skills/dispatch".source;
 in {
   systems = ["x86_64-linux" "aarch64-darwin"];
@@ -24,19 +26,22 @@ in {
     enabledByDefaultInRole =
       cfg.modules.ai.skills.dispatch.enable
       && builtins.hasAttr ".pi/agent/skills/dispatch" cfg.home.file
-      && builtins.hasAttr "opencode/skill/dispatch" cfg.xdg.configFile;
+      && builtins.hasAttr "opencode/skills/dispatch" cfg.xdg.configFile
+      && !(builtins.hasAttr "opencode/skill/dispatch" cfg.xdg.configFile);
 
     disabledRemovesContributions =
       !(builtins.hasAttr ".pi/agent/skills/dispatch" disabled.home.file)
       && !(builtins.hasAttr ".gemini/antigravity-cli/skills/dispatch" disabled.home.file)
       && !(builtins.hasAttr ".agents/skills/dispatch" disabled.home.file)
       && !(builtins.hasAttr ".claude/skills/dispatch" disabled.home.file)
-      && !(builtins.hasAttr "opencode/skill/dispatch" disabled.xdg.configFile);
+      && !(builtins.hasAttr "opencode/skills/dispatch" disabled.xdg.configFile);
 
     agentGating =
       !(builtins.hasAttr ".gemini/antigravity-cli/skills/dispatch" noAntigravity.home.file)
       && !(builtins.hasAttr ".agents/skills/dispatch" noCodex.home.file)
-      && !(builtins.hasAttr ".claude/skills/dispatch" noClaude.home.file);
+      && !(builtins.hasAttr ".claude/skills/dispatch" noClaude.home.file)
+      && !(builtins.hasAttr ".pi/agent/skills/dispatch" noPi.home.file)
+      && !(builtins.hasAttr "opencode/skills/dispatch" noOpenCode.xdg.configFile);
   };
 
   checks.skill-assets = pkgs.runCommand "dispatch-skill-assets" {} ''

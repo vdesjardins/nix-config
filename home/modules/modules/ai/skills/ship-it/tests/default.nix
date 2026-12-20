@@ -16,6 +16,8 @@
   noAntigravity = extend {modules.ai.agents.antigravity.enable = lib.mkForce false;};
   noCodex = extend {modules.ai.agents.codex.enable = lib.mkForce false;};
   noClaude = extend {modules.ai.agents.claude-code.enable = lib.mkForce false;};
+  noPi = extend {modules.ai.agents.pi.enable = lib.mkForce false;};
+  noOpenCode = extend {modules.ai.agents.opencode.enable = lib.mkForce false;};
   skillSource = cfg.home.file.".pi/agent/skills/ship-it".source;
 in {
   systems = ["x86_64-linux" "aarch64-darwin"];
@@ -24,14 +26,15 @@ in {
     enabledByDefaultInRole =
       cfg.modules.ai.skills.ship-it.enable
       && builtins.hasAttr ".pi/agent/skills/ship-it" cfg.home.file
-      && builtins.hasAttr "opencode/skill/ship-it" cfg.xdg.configFile;
+      && builtins.hasAttr "opencode/skills/ship-it" cfg.xdg.configFile
+      && !(builtins.hasAttr "opencode/skill/ship-it" cfg.xdg.configFile);
 
     disabledRemovesContributions =
       !(builtins.hasAttr ".pi/agent/skills/ship-it" disabled.home.file)
       && !(builtins.hasAttr ".gemini/antigravity-cli/skills/ship-it" disabled.home.file)
       && !(builtins.hasAttr ".agents/skills/ship-it" disabled.home.file)
       && !(builtins.hasAttr ".claude/skills/ship-it" disabled.home.file)
-      && !(builtins.hasAttr "opencode/skill/ship-it" disabled.xdg.configFile);
+      && !(builtins.hasAttr "opencode/skills/ship-it" disabled.xdg.configFile);
 
     disabledPreservesSiblingSkills =
       builtins.hasAttr ".pi/agent/skills/land-it" disabled.home.file
@@ -40,7 +43,9 @@ in {
     agentGating =
       !(builtins.hasAttr ".gemini/antigravity-cli/skills/ship-it" noAntigravity.home.file)
       && !(builtins.hasAttr ".agents/skills/ship-it" noCodex.home.file)
-      && !(builtins.hasAttr ".claude/skills/ship-it" noClaude.home.file);
+      && !(builtins.hasAttr ".claude/skills/ship-it" noClaude.home.file)
+      && !(builtins.hasAttr ".pi/agent/skills/ship-it" noPi.home.file)
+      && !(builtins.hasAttr "opencode/skills/ship-it" noOpenCode.xdg.configFile);
   };
 
   checks.skill-assets = pkgs.runCommand "ship-it-skill-assets" {} ''

@@ -17,26 +17,12 @@ in {
   };
 
   config = mkIf cfg.enable {
-    home = {
-      # Install the graphify CLI (buildPythonPackage wraps entry points under bin/)
-      packages = [my-packages.graphify];
+    # Install the graphify CLI (buildPythonPackage wraps entry points under bin/)
+    home.packages = [my-packages.graphify];
 
-      # Place skill.md for each agent that reads from a skills directory
-      file = {
-        ".pi/agent/skills/graphify/SKILL.md".source = skillMd;
-        ".gemini/antigravity-cli/skills/graphify/SKILL.md" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
-          source = skillMd;
-        };
-        ".agents/skills/graphify/SKILL.md" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
-          source = skillMd;
-        };
-        ".claude/skills/graphify/SKILL.md" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
-          source = skillMd;
-        };
-      };
+    modules.ai.registry.skills.graphify = {
+      layout = "file";
+      source = skillMd;
     };
-
-    # OpenCode reads skills from ~/.config/opencode/skill/
-    xdg.configFile."opencode/skill/graphify/SKILL.md".source = skillMd;
   };
 }

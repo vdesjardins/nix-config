@@ -25,31 +25,9 @@ in {
   };
 
   config = mkIf cfg.enable {
-    home.file = {
-      ".gemini/antigravity-cli/skills/dispatch" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
-        source = skillSource;
-        recursive = true;
-      };
-      ".agents/skills/dispatch" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
-        source = skillSource;
-        recursive = true;
-      };
-      ".claude/skills/dispatch" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
-        source = skillSource;
-        recursive = true;
-      };
-
-      ".pi/agent/skills/dispatch" = {
-        source = skillSource;
-        recursive = true;
-      };
-    };
-
-    xdg.configFile = {
-      "opencode/skill/dispatch" = {
-        source = skillSource;
-        recursive = true;
-      };
+    modules.ai.registry.skills.dispatch = {
+      source = skillSource;
+      recursive = true;
     };
   };
 }
