@@ -26,6 +26,20 @@
       }
     ];
   };
+  matcherless = extend {
+    modules.ai.agents.codex.hooks.UserPromptSubmit = [
+      {
+        matcher = "ignored";
+        hooks = [
+          {
+            type = "command";
+            command = "true";
+            statusMessage = "Testing";
+          }
+        ];
+      }
+    ];
+  };
   claudeEnv = c: c.programs.claude-code.settings.env or {};
 in {
   systems = ["x86_64-linux"];
@@ -41,51 +55,59 @@ in {
     noHooksNoFile = !(cfg.home.file ? ".codex/hooks.json") || cfg.modules.ai.agents.codex.hooks != {};
     disablingOpenCodeRemovesService = !(withoutOpenCode.systemd.user.services ? opencode-web);
   };
-  checks.exporterConfig = pkgs.runCommand "agent-telemetry-exporter-config" {nativeBuildInputs = [pkgs.python3];} ''
-    python3 - ${cfg.home.file.".codex/nix-config.toml".source} <<'PY'
-    import sys
-    import tomllib
+  checks = {
+    exporterConfig = pkgs.runCommand "agent-telemetry-exporter-config" {nativeBuildInputs = [pkgs.python3];} ''
+      python3 - ${cfg.home.file.".codex/nix-config.toml".source} <<'PY'
+      import sys
+      import tomllib
 
-    with open(sys.argv[1], "rb") as source:
-        otel = tomllib.load(source)["otel"]
-    for key, signal in [("exporter", "logs"), ("trace_exporter", "traces"), ("metrics_exporter", "metrics")]:
-        exporter = otel[key]["otlp-http"]
-        assert exporter["endpoint"] == f"http://127.0.0.1:4318/v1/{signal}"
-        assert exporter["protocol"] == "binary"
-    assert otel["log_user_prompt"] is False
-    PY
-    grep -q 'OTEL_EXPORTER_OTLP_ENDPOINT' ${cfg.programs.opencode.package}/bin/opencode2
-    grep -q 'http://127.0.0.1:4318' ${cfg.programs.opencode.package}/bin/opencode2
-    touch "$out"
-  '';
-  checks.hookTrust = pkgs.runCommand "codex-hook-trust" {nativeBuildInputs = [atuin pkgs.python3];} ''
-    export HOME="$PWD/home"
-    mkdir -p "$HOME"
-    # The trust hash must be the one atuin's own installer records for Codex.
-    atuin setup --only --agent-history --agents codex >/dev/null
-    python3 - ${withHook.home.file.".codex/nix-config.toml".source} "$HOME/.codex/config.toml" "$HOME/.codex/hooks.json" ${withHook.home.file.".codex/hooks.json".source} <<'PY'
-    import json
-    import sys
-    import tomllib
+      with open(sys.argv[1], "rb") as source:
+          otel = tomllib.load(source)["otel"]
+      for key, signal in [("exporter", "logs"), ("trace_exporter", "traces"), ("metrics_exporter", "metrics")]:
+          exporter = otel[key]["otlp-http"]
+          assert exporter["endpoint"] == f"http://127.0.0.1:4318/v1/{signal}"
+          assert exporter["protocol"] == "binary"
+      assert otel["log_user_prompt"] is False
+      PY
+      grep -q 'OTEL_EXPORTER_OTLP_ENDPOINT' ${cfg.programs.opencode.package}/bin/opencode2
+      grep -q 'http://127.0.0.1:4318' ${cfg.programs.opencode.package}/bin/opencode2
+      touch "$out"
+    '';
+    # Codex leaves the unsupported matcher out of the hash, and keeps statusMessage.
+    matcherlessHookTrust = pkgs.runCommand "codex-matcherless-hook-trust" {} ''
+      grep -q '${builtins.hashString "sha256" ''{"event_name":"user_prompt_submit","hooks":[{"async":false,"command":"true","statusMessage":"Testing","timeout":600,"type":"command"}]}''}' \
+        ${matcherless.home.file.".codex/nix-config.toml".source}
+      touch "$out"
+    '';
+    hookTrust = pkgs.runCommand "codex-hook-trust" {nativeBuildInputs = [atuin pkgs.python3];} ''
+      export HOME="$PWD/home"
+      mkdir -p "$HOME"
+      # The trust hash must be the one atuin's own installer records for Codex.
+      atuin setup --only --agent-history --agents codex >/dev/null
+      python3 - ${withHook.home.file.".codex/nix-config.toml".source} "$HOME/.codex/config.toml" "$HOME/.codex/hooks.json" ${withHook.home.file.".codex/hooks.json".source} <<'PY'
+      import json
+      import sys
+      import tomllib
 
-    def trusted(path, suffix):
-        with open(path, "rb") as source:
-            state = tomllib.load(source)["hooks"]["state"]
-        return {k.split(":", 1)[1]: v["trusted_hash"] for k, v in state.items() if k.endswith(suffix)}
+      def trusted(path, suffix):
+          with open(path, "rb") as source:
+              state = tomllib.load(source)["hooks"]["state"]
+          return {k.split(":", 1)[1]: v["trusted_hash"] for k, v in state.items() if k.endswith(suffix)}
 
-    nix = trusted(sys.argv[1], ":pre_tool_use:0:0")
-    theirs = trusted(sys.argv[2], ":pre_tool_use:0:0")
-    command = json.load(open(sys.argv[3]))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
-    expected_command = json.load(open(sys.argv[4]))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
-    assert command.endswith("atuin hook codex") and expected_command.endswith("atuin hook codex")
-    assert list(nix) == list(theirs) == ["pre_tool_use:0:0"], (nix, theirs)
-    # Same command path (the Nix store atuin) gives the same hash.
-    import hashlib
-    h = hashlib.sha256(json.dumps({"event_name": "pre_tool_use", "hooks": [{"async": False, "command": expected_command, "timeout": 600, "type": "command"}], "matcher": "^Bash$"}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    assert nix["pre_tool_use:0:0"] == "sha256:" + h
-    h = hashlib.sha256(json.dumps({"event_name": "pre_tool_use", "hooks": [{"async": False, "command": command, "timeout": 600, "type": "command"}], "matcher": "^Bash$"}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    assert theirs["pre_tool_use:0:0"] == "sha256:" + h
-    PY
-    touch "$out"
-  '';
+      nix = trusted(sys.argv[1], ":pre_tool_use:0:0")
+      theirs = trusted(sys.argv[2], ":pre_tool_use:0:0")
+      command = json.load(open(sys.argv[3]))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+      expected_command = json.load(open(sys.argv[4]))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+      assert command.endswith("atuin hook codex") and expected_command.endswith("atuin hook codex")
+      assert list(nix) == list(theirs) == ["pre_tool_use:0:0"], (nix, theirs)
+      # Same command path (the Nix store atuin) gives the same hash.
+      import hashlib
+      h = hashlib.sha256(json.dumps({"event_name": "pre_tool_use", "hooks": [{"async": False, "command": expected_command, "timeout": 600, "type": "command"}], "matcher": "^Bash$"}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+      assert nix["pre_tool_use:0:0"] == "sha256:" + h
+      h = hashlib.sha256(json.dumps({"event_name": "pre_tool_use", "hooks": [{"async": False, "command": command, "timeout": 600, "type": "command"}], "matcher": "^Bash$"}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+      assert theirs["pre_tool_use:0:0"] == "sha256:" + h
+      PY
+      touch "$out"
+    '';
+  };
 }
