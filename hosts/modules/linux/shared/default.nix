@@ -3,8 +3,10 @@
     git
     age
     age-plugin-yubikey
+    nvme-cli
     passage
     rage
+    smartmontools
   ];
 
   nix.gc.dates = "weekly";
