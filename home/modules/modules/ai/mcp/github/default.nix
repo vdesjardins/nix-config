@@ -63,6 +63,16 @@ in {
           args = ["stdio"];
           enabled = false;
         };
+
+        zaly.mcpServers.github = {
+          type = "stdio";
+          command = getExe cfg.package;
+          args = ["stdio"];
+          env = {
+            GITHUB_PERSONAL_ACCESS_TOKEN = "\${GITHUB_PERSONAL_ACCESS_TOKEN}";
+          };
+          enabled = false;
+        };
       };
     };
 

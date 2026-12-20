@@ -41,6 +41,13 @@
       xdgTarget = null;
       installed = ".pi/agent/skills/flux";
     };
+    zaly = {
+      module = ../../../agents/zaly;
+      root = "/home/test/.config/zaly/skills";
+      homeTarget = null;
+      xdgTarget = "zaly/skills/flux";
+      installed = ".config/zaly/skills/flux";
+    };
   };
 
   stubs = {lib, ...}: {

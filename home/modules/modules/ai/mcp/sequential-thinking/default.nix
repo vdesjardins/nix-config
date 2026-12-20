@@ -42,6 +42,13 @@ in {
           args = [];
           enabled = true;
         };
+
+        zaly.mcpServers.sequential-thinking = {
+          type = "stdio";
+          command = getExe cfg.package;
+          args = [];
+          enabled = true;
+        };
       };
     };
 

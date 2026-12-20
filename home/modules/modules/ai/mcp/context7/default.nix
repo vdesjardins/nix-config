@@ -45,6 +45,13 @@ in {
           args = [];
           enabled = false;
         };
+
+        zaly.mcpServers.context7 = {
+          type = "stdio";
+          command = getExe cfg.package;
+          args = [];
+          enabled = false;
+        };
       };
     };
 

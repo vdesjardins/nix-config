@@ -58,6 +58,13 @@ in {
           args = ["--executable-path" cfg.executable];
           enabled = false;
         };
+
+        zaly.mcpServers.playwright = {
+          type = "stdio";
+          command = getExe cfg.package;
+          args = ["--executable-path" cfg.executable];
+          enabled = false;
+        };
       };
     };
 

@@ -47,6 +47,12 @@ in {
         args = ["mcp"];
         disabled = false;
       };
+      zaly.mcpServers.browse = lib.mkIf agents.zaly.enable {
+        type = "stdio";
+        inherit command;
+        args = ["mcp"];
+        enabled = true;
+      };
     };
 
     # OpenCode v2 uses mcp.servers and disabled, unlike its legacy v1 schema.

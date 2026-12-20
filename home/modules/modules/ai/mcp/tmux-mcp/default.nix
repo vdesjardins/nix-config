@@ -55,6 +55,13 @@ in {
           args = ["--shell-type" cfg.shellType];
           enabled = false;
         };
+
+        zaly.mcpServers.tmux-mcp = {
+          type = "stdio";
+          command = getExe cfg.package;
+          args = ["--shell-type" cfg.shellType];
+          enabled = false;
+        };
       };
     };
 

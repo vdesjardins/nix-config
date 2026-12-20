@@ -35,6 +35,12 @@ in {
           url = "https://mcp.grep.app";
           enabled = true;
         };
+
+        zaly.mcpServers.grep-app = {
+          type = "http";
+          url = "https://mcp.grep.app";
+          enabled = true;
+        };
       };
     };
 
