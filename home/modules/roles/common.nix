@@ -9,6 +9,7 @@
   font-italic = "Maple Mono Italic";
   font-bold = "Fira Code Bold";
   font-bold-italic = "Maple Mono Bold Italic";
+  theme = "TokyoNight Night";
 
   inherit (lib) mkIf;
   inherit (lib.options) mkEnableOption;
@@ -46,13 +47,16 @@ in {
         terminal = {
           alacritty.font = font;
           wezterm = {
-            font = "Fira Code";
+            inherit font;
             font-italic = "Maple Mono";
             color-scheme = "tokyonight_night";
           };
+          rex-rune = {
+            inherit font theme;
+            fontFallbacks = ["FiraCode Nerd Font Mono"];
+          };
           ghostty = {
-            inherit font font-italic font-bold font-bold-italic;
-            theme = "TokyoNight Night";
+            inherit font font-italic font-bold font-bold-italic theme;
           };
         };
 
