@@ -72,6 +72,7 @@
     ++ lib.optionals (builtins.elem name ["ai/commands/common" "shell/tools/jujutsu"]) ["ai/agents/pi" "ai/tools/diagnose-crash" "shell/nushell"]
     ++ lib.optionals (name == "shell/tools/atuin") ["ai/agents/codex" "ai/agents/claude-code" "ai/agents/pi" "ai/agents/opencode" "ai/tools/diagnose-crash" "shell/nushell"]
     ++ lib.optional (name == "ai/agents/pi") "shell/nushell"
+    ++ lib.optionals (name == "shell/tools/rex") ["ai/agents/antigravity" "ai/agents/codex" "ai/agents/claude-code" "ai/tools/diagnose-crash" "shell/nushell"]
     ++ lib.optional (name == "shell/tools/claude") "ai/tools/diagnose-crash"
     ++ lib.optional (builtins.elem name ["ai/tools/hex" "desktop/extensions/rofi" "desktop/extensions/shortcut-overlay" "desktop/extensions/desktop-toggles" "desktop/tools/screen-recorder" "desktop/tools/ocr" "desktop/tools/satty"]) "desktop/window-managers/niri"
     ++ lib.optional (builtins.elem name ["desktop/extensions/rofi" "desktop/extensions/rofi-rbw" "desktop/extensions/wofi" "desktop/extensions/swayidle" "desktop/extensions/shortcut-overlay" "desktop/extensions/desktop-toggles" "desktop/tools/screen-recorder" "desktop/tools/ocr" "desktop/tools/satty"]) "desktop/window-managers/hyprland"
