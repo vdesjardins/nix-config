@@ -12,15 +12,17 @@
 
   xdgConfigRel = lib.removePrefix "${config.home.homeDirectory}/" config.xdg.configHome;
 
-  skillDirs = [
-    ".agents/skills"
-    ".claude/skills"
-    ".codex/skills"
-    "${xdgConfigRel}/opencode/skill"
-    "${xdgConfigRel}/opencode/skills"
-    ".gemini/antigravity-cli/skills"
-    ".pi/agent/skills"
-  ];
+  registryRoots =
+    map (lib.removePrefix "${config.home.homeDirectory}/")
+    (builtins.attrValues (config.modules.ai.registry.roots or {}));
+
+  skillDirs = lib.unique (lib.sort builtins.lessThan (
+    registryRoots
+    ++ [
+      # Transitional legacy OpenCode root while unmigrated providers still write here (review in nix-pi0.5).
+      "${xdgConfigRel}/opencode/skill"
+    ]
+  ));
 
   # Group files by installed skill, not by source file. A declaration at the
   # root represents an entire collection. Identical layouts across agent roots
