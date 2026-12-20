@@ -108,6 +108,10 @@ in {
             "ctrl-space l" = "pane.go:right";
             "ctrl-space v" = "pane.split:right";
             "ctrl-space s" = "pane.split:down";
+            "alt-h" = "pane.resize:left";
+            "alt-j" = "pane.resize:down";
+            "alt-k" = "pane.resize:up";
+            "alt-l" = "pane.resize:right";
             "ctrl-alt-h" = "pane.swap:left";
             "ctrl-alt-j" = "pane.swap:down";
             "ctrl-alt-k" = "pane.swap:up";

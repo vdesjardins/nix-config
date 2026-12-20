@@ -11,6 +11,8 @@ Migrated preferences:
 - Ctrl-Space Z toggles zoom for the focused pane: fill the available pane area,
   then restore the previous layout while keeping focus on that pane.
 - Ctrl-H/J/K/L pane navigation while a terminal is focused, as in the TUI.
+- Alt-H/J/K/L pane resizing (matching Ghostty, WezTerm, Rex, and Neovim
+  smart-splits), overriding Herdr's default Alt-H/J/K/L focus bindings.
 - Ctrl-Space D closes the window, leaving core terminals running.
 - Ctrl-Space Shift-S opens the command palette as the closest equivalent to Go To.
 - Pane focus-follows-mouse (`hoverFocus.enable`, enabled by default) via a custom
