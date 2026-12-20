@@ -4,7 +4,10 @@
   pkgs,
   ...
 }: let
-  home = flake.homeConfigurations."vince@v";
+  # Rex also registers agent hooks; these assertions are about atuin's alone.
+  home = flake.homeConfigurations."vince@v".extendModules {
+    modules = [{modules.shell.tools.rex.agents.hooks = lib.mkForce [];}];
+  };
   extend = module: (home.extendModules {modules = [module];}).config;
   cfg = home.config;
   agents = cfg.modules.ai.agents;

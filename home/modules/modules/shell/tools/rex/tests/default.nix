@@ -11,6 +11,45 @@
   completionsOf = config: lib.filter (p: lib.getName p == "rex-completions") config.home.packages;
   completions = lib.head (completionsOf cfg);
   nushellSource = lib.findFirst (lib.hasSuffix "-completion.nu") null (lib.splitString "\n" cfg.programs.nushell.extraConfig);
+  withoutAgents = extend {
+    modules.shell.tools.rex.agents = {
+      skill.enable = lib.mkForce false;
+      hooks = lib.mkForce [];
+    };
+  };
+  withNaming = extend {modules.shell.tools.rex.agents.sessionNaming = lib.mkForce true;};
+  withoutCodex = extend {modules.ai.agents.codex.enable = lib.mkForce false;};
+
+  skillOf = c: c.modules.ai.registry.skills.rex.source;
+  rexCommands = groups: builtins.filter (lib.hasInfix "rex __internal") (map (h: h.command) (lib.concatMap (g: g.hooks) groups));
+  claudeHooks = c: event: rexCommands (c.programs.claude-code.settings.hooks.${event} or []);
+  codexHooks = c: event: rexCommands (c.modules.ai.agents.codex.hooks.${event} or []);
+  agyHooks = c: c.modules.ai.agents.antigravity.globalHooks;
+  noHooks = c:
+    lib.all (event: claudeHooks c event == [] && codexHooks c event == []) ["SessionStart" "UserPromptSubmit"]
+    && agyHooks c == {};
+
+  # What activation and Home Manager would write, compared with what
+  # `rex skill status` of the pinned package expects.
+  hooksJson = hooks: pkgs.writeText "hooks.json" (builtins.toJSON {inherit hooks;});
+  status = name: c:
+    pkgs.runCommand "rex-skill-status-${name}" {nativeBuildInputs = [pkgs.jq];} ''
+      export HOME="$PWD/home" CLAUDE_CONFIG_DIR="$PWD/home/.claude" CODEX_HOME="$PWD/home/.codex"
+      mkdir -p "$HOME/.claude/skills" "$HOME/.codex" "$HOME/.agents/skills" "$HOME/.gemini/config"
+      cp -r ${skillOf c} "$HOME/.claude/skills/rex"
+      cp -r ${skillOf c} "$HOME/.agents/skills/rex"
+      cp ${hooksJson c.programs.claude-code.settings.hooks} "$HOME/.claude/settings.json"
+      cp ${c.home.file.".codex/hooks.json".source} "$HOME/.codex/hooks.json"
+      cp ${pkgs.writeText "agy-hooks.json" (builtins.toJSON (agyHooks c))} "$HOME/.gemini/config/hooks.json"
+      ${lib.getExe c.programs.rex.package} skill status --autostart=false --json >status.json
+      ${lib.getExe c.programs.rex.package} skill status --autostart=false | tee status.txt
+      if grep -Eq 'missing|outdated|conflict' status.txt; then
+        cat status.json
+        exit 1
+      fi
+      test "$(grep -c current status.txt)" = 10
+      touch "$out"
+    '';
 in {
   systems = ["x86_64-linux"];
   assertions = {
@@ -35,31 +74,50 @@ in {
       && !withoutRex.services.rex.tailscale.enable
       && !(withoutRex.systemd.user.services ? rex)
       && !(withoutRex.xdg.configFile ? "rex/init.lua");
+    rexSkillRegistered = cfg.modules.ai.registry.skills ? rex;
+    rexSkillInstalledForAgents = cfg.home.file ? ".claude/skills/rex" && cfg.home.file ? ".agents/skills/rex";
+    rexClaudeHooksOnce = lib.all (event: lib.length (claudeHooks cfg event) == 1) ["SessionStart" "UserPromptSubmit"];
+    rexCodexHooksOnce = lib.all (event: lib.length (codexHooks cfg event) == 1) ["SessionStart" "UserPromptSubmit"];
+    rexAntigravityHook = agyHooks cfg ? rex;
+    sessionNamingDefaultsOff = lib.all (lib.hasInfix "--feature-session-naming=false") (claudeHooks cfg "SessionStart" ++ codexHooks cfg "SessionStart");
+    sessionNamingOptIn = !lib.any (lib.hasInfix "--feature-session-naming") (claudeHooks withNaming "SessionStart" ++ codexHooks withNaming "SessionStart");
+    disablingRexRemovesAgentIntegration =
+      noHooks withoutRex
+      && !(withoutRex.modules.ai.registry.skills ? rex)
+      && !(withoutRex.home.file ? ".claude/skills/rex");
+    agentIntegrationCanBeTurnedOff = noHooks withoutAgents && !(withoutAgents.modules.ai.registry.skills ? rex);
+    # Claude's settings.json is merged, so the emptied lists must stay declared.
+    claudeHookListsStayManaged = withoutRex.programs.claude-code.settings.hooks.UserPromptSubmit == [];
+    rexDoesNotDependOnCodex = claudeHooks withoutCodex "SessionStart" == claudeHooks cfg "SessionStart";
   };
-  checks.rexCompletions =
-    pkgs.runCommand "rex-completions-check" {
-      nativeBuildInputs = [cfg.programs.rex.package pkgs.bashInteractive pkgs.nushell pkgs.zsh];
-    } ''
-      export HOME="$TMPDIR"
-      bash ${./completion.bash} ${pkgs.bash-completion} ${completions}
-      zsh -fc 'fpath=(${completions}/share/zsh/site-functions $fpath); autoload -Uz compinit; compinit -u -D; [[ $_comps[rex] == _rex ]] && autoload +X _rex'
-      test -s ${completions}/share/fish/vendor_completions.d/rex.fish
-      nu --no-config-file ${pkgs.writeText "rex-completion-test.nu" ''
-        $env.config.completions.external.completer = {|spans| ["previous"] }
-        ${nushellSource}
-        source ${./completion-test.nu}
-      ''}
+  checks = {
+    rexSkillStatus = status "default" cfg;
+    rexSkillStatusWithSessionNaming = status "session-naming" withNaming;
+    rexCompletions =
+      pkgs.runCommand "rex-completions-check" {
+        nativeBuildInputs = [cfg.programs.rex.package pkgs.bashInteractive pkgs.nushell pkgs.zsh];
+      } ''
+        export HOME="$TMPDIR"
+        bash ${./completion.bash} ${pkgs.bash-completion} ${completions}
+        zsh -fc 'fpath=(${completions}/share/zsh/site-functions $fpath); autoload -Uz compinit; compinit -u -D; [[ $_comps[rex] == _rex ]] && autoload +X _rex'
+        test -s ${completions}/share/fish/vendor_completions.d/rex.fish
+        nu --no-config-file ${pkgs.writeText "rex-completion-test.nu" ''
+          $env.config.completions.external.completer = {|spans| ["previous"] }
+          ${nushellSource}
+          source ${./completion-test.nu}
+        ''}
+        touch "$out"
+      '';
+    rexBinaryAndConfig = pkgs.runCommand "rex-binary-and-config-check" {} ''
+      ${lib.getExe cfg.programs.rex.package} version >/dev/null
+      REX_CONFIG=${cfg.xdg.configFile."rex/init.lua".source} ${lib.getExe cfg.programs.rex.package} config check >/dev/null
+      grep -q 'rex.bind("ctrl+space>z", "pane.zoom")' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("ctrl+space>v", "pane.split", { direction = "right" })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("alt+h", "pane.resize", { direction = "left", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("alt+j", "pane.resize", { direction = "down", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("alt+k", "pane.resize", { direction = "up", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("alt+l", "pane.resize", { direction = "right", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
       touch "$out"
     '';
-  checks.rexBinaryAndConfig = pkgs.runCommand "rex-binary-and-config-check" {} ''
-    ${lib.getExe cfg.programs.rex.package} version >/dev/null
-    REX_CONFIG=${cfg.xdg.configFile."rex/init.lua".source} ${lib.getExe cfg.programs.rex.package} config check >/dev/null
-    grep -q 'rex.bind("ctrl+space>z", "pane.zoom")' ${cfg.xdg.configFile."rex/init.lua".source}
-    grep -q 'rex.bind("ctrl+space>v", "pane.split", { direction = "right" })' ${cfg.xdg.configFile."rex/init.lua".source}
-    grep -q 'rex.bind("alt+h", "pane.resize", { direction = "left", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
-    grep -q 'rex.bind("alt+j", "pane.resize", { direction = "down", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
-    grep -q 'rex.bind("alt+k", "pane.resize", { direction = "up", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
-    grep -q 'rex.bind("alt+l", "pane.resize", { direction = "right", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
-    touch "$out"
-  '';
+  };
 }

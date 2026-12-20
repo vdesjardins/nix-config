@@ -74,7 +74,10 @@
     fi
   '';
 in {
-  imports = [inputs.rex.homeManagerModules.default];
+  imports = [
+    inputs.rex.homeManagerModules.default
+    ./agents.nix
+  ];
 
   options.modules.shell.tools.rex = {
     enable = lib.mkEnableOption "Rex terminal multiplexer and personal server";

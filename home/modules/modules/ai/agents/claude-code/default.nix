@@ -37,6 +37,12 @@ in {
       settings =
         lib.recursiveUpdate {
           disabledMcpjsonServers = [];
+          # Same reason: a hook whose owning module is disabled would otherwise
+          # stay in the writable settings.json.
+          hooks = {
+            SessionStart = [];
+            UserPromptSubmit = [];
+          };
           permissions.defaultMode = "bypassPermissions";
           skipDangerousModePermissionPrompt = true;
           env = {
