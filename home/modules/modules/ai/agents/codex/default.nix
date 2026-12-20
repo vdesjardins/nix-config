@@ -36,19 +36,22 @@
   # Codex itself reports.
   snakeCase = lib.replaceStrings lib.upperChars (map (c: "_${c}") lib.lowerChars);
   eventKey = event: lib.removePrefix "_" (snakeCase event);
+  matcherlessEvents = ["UserPromptSubmit" "Stop" "Interrupt"];
   handlerTrust = event: g: group: h: handler:
     lib.optional ((handler.type or "") == "command") (lib.nameValuePair "${hooksFile}:${eventKey event}:${toString g}:${toString h}" {
-      trusted_hash = "sha256:${builtins.hashString "sha256" (builtins.toJSON {
-        event_name = eventKey event;
-        hooks = [
-          {
-            async = handler.async or false;
-            inherit (handler) command type;
-            timeout = handler.timeout or 600;
-          }
-        ];
-        matcher = group.matcher or null;
-      })}";
+      # Codex omits absent fields, and ignores matchers on some events.
+      trusted_hash = "sha256:${builtins.hashString "sha256" (builtins.toJSON ({
+          event_name = eventKey event;
+          hooks = [
+            ({
+                async = handler.async or false;
+                inherit (handler) command type;
+                timeout = handler.timeout or 600;
+              }
+              // lib.optionalAttrs (handler ? statusMessage) {inherit (handler) statusMessage;})
+          ];
+        }
+        // lib.optionalAttrs (group ? matcher && !(builtins.elem event matcherlessEvents)) {inherit (group) matcher;}))}";
     });
   groupTrust = event: g: group: lib.concatLists (lib.imap0 (handlerTrust event g group) (group.hooks or []));
   trustedHooks = lib.listToAttrs (lib.concatLists (lib.mapAttrsToList (
