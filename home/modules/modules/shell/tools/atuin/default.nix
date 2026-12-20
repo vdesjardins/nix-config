@@ -5,6 +5,7 @@
   ...
 }: let
   cfg = config.modules.shell.tools.atuin;
+  daemonEnabled = cfg.enableDaemon || cfg.threads.enable;
   atuin = lib.getExe config.programs.atuin.package;
   has = agent: builtins.elem agent cfg.agentHistory.agents;
   hasMcp = agent: builtins.elem agent cfg.mcp.agents;
@@ -105,6 +106,19 @@ in {
     enableZshIntegration = lib.mkEnableOption "zsh integration" // {default = true;};
     enableNushellIntegration = lib.mkEnableOption "nushell integration" // {default = true;};
     enableDaemon = lib.mkEnableOption "atuin daemon for history syncing" // {default = false;};
+    threads = {
+      enable =
+        lib.mkEnableOption "Atuin thread capture and resume (`atuin threads`, `atuin resume`, Ctrl+T)"
+        // {default = true;};
+      captureTools = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          Also capture tool-call inputs and outputs in threads (secrets are
+          redacted by Atuin). When false, only tool names are kept.
+        '';
+      };
+    };
     agentHistory.agents = lib.mkOption {
       type = lib.types.listOf (lib.types.enum ["claude-code" "codex" "opencode" "pi"]);
       default = ["claude-code" "codex" "opencode" "pi"];
@@ -168,38 +182,29 @@ in {
       };
 
       settings = {
-        # General settings
         search_mode = "fuzzy";
         filter_mode = "global";
-        filter_mode_shell_up_arrow = "session";
-        stats = {
-          common_prefix_len = 5;
-          max_seconds = 3;
-        };
+        filter_mode_shell_up_key_binding = "session";
 
-        # UI settings
         show_preview = true;
         show_tabs = true;
-        compact = false;
+        style = "full";
         invert = true;
         inline_height = 20;
 
         theme.name = "tokyo-night";
 
-        # Sync settings (if daemon is enabled via programs.atuin.daemon.enable)
-        sync = {
-          enabled = cfg.enableDaemon;
-          records_enabled = true;
-          key_path = "${config.home.homeDirectory}/.local/share/atuin/key";
-          crypt_key_path = "${config.home.homeDirectory}/.local/share/atuin/crypt_key";
-          auto_sync = true;
-          sync_frequency = "5m";
-          db_path = "${config.home.homeDirectory}/.local/share/atuin/history.db";
+        db_path = "${config.home.homeDirectory}/.local/share/atuin/history.db";
+        key_path = "${config.home.homeDirectory}/.local/share/atuin/key";
+        auto_sync = true;
+        sync_frequency = "5m";
+        sync.mode = "full";
+
+        threads = lib.mkIf cfg.threads.enable {
+          enabled = true;
+          capture_tools = cfg.threads.captureTools;
         };
 
-        # History settings
-        # Synced with zsh history limit (30,000 base + buffer for atuin's efficiency)
-        history_limit = 50000;
         # Filter out commands that shouldn't be indexed:
         # - "^\\s": Commands starting with whitespace (typically hidden)
         # - "^exit": Exit command (rarely useful to track)
@@ -210,11 +215,9 @@ in {
         ];
       };
 
-      # Enable daemon using upstream home-manager implementation
-      # Automatically handles both systemd (Linux) and launchd (macOS)
-      daemon = lib.mkIf cfg.enableDaemon {
+      daemon = lib.mkIf daemonEnabled {
         enable = true;
-        logLevel = null; # Set to "debug", "info", "warn", "error", or "trace" for logging
+        logLevel = null;
       };
     };
 
