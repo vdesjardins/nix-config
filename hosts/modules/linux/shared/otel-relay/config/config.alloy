@@ -1,0 +1,169 @@
+logging {
+  level  = "warn"
+  format = "logfmt"
+}
+
+otelcol.receiver.otlp "local" {
+  http {
+    endpoint = "127.0.0.1:4318"
+  }
+
+  output {
+    metrics = [otelcol.processor.memory_limiter.relay.input]
+    logs    = [otelcol.processor.memory_limiter.relay.input]
+    traces  = [otelcol.processor.memory_limiter.relay.input]
+  }
+}
+
+// Placed directly after the receiver so backpressure drops new telemetry
+// before batching or queueing can push Alloy toward its cgroup memory cap.
+otelcol.processor.memory_limiter "relay" {
+  check_interval = "1s"
+  limit          = "256MiB"
+  spike_limit    = "64MiB"
+
+  output {
+    metrics = [otelcol.processor.resourcedetection.host.input]
+    logs    = [otelcol.processor.resourcedetection.host.input]
+    traces  = [otelcol.processor.resourcedetection.host.input]
+  }
+}
+
+otelcol.processor.resourcedetection "host" {
+  detectors = ["system"]
+  override  = true
+
+  system {
+    hostname_sources = ["os"]
+  }
+
+  output {
+    metrics = [otelcol.processor.batch.relay.input]
+    logs    = [otelcol.processor.batch.relay.input]
+    traces  = [otelcol.processor.batch.relay.input]
+  }
+}
+
+// Coalesce frequent small agent flushes into larger batches so downstream
+// outages produce fewer queue entries, retries, and error log lines.
+otelcol.processor.batch "relay" {
+  timeout             = "5s"
+  send_batch_size     = 512
+  send_batch_max_size = 1024
+
+  output {
+    metrics = [otelcol.exporter.otlphttp.metrics.input]
+    logs    = [otelcol.exporter.otlphttp.logs.input]
+    traces  = [otelcol.exporter.otlphttp.traces.input]
+  }
+}
+
+// Separate bbolt directories per exporter because file_storage locks its directory.
+otelcol.storage.file "metrics_queue" {
+  directory        = "/var/lib/alloy/queue/metrics"
+  create_directory = true
+  timeout          = "10s"
+
+  compaction {
+    on_start                      = true
+    on_rebound                    = true
+    rebound_needed_threshold_mib  = 16
+    rebound_trigger_threshold_mib = 8
+    check_interval                = "5m"
+    max_transaction_size          = 65536
+  }
+}
+
+otelcol.storage.file "traces_queue" {
+  directory        = "/var/lib/alloy/queue/traces"
+  create_directory = true
+  timeout          = "10s"
+
+  compaction {
+    on_start                      = true
+    on_rebound                    = true
+    rebound_needed_threshold_mib  = 16
+    rebound_trigger_threshold_mib = 8
+    check_interval                = "5m"
+    max_transaction_size          = 65536
+  }
+}
+
+otelcol.storage.file "logs_queue" {
+  directory        = "/var/lib/alloy/queue/logs"
+  create_directory = true
+  timeout          = "10s"
+
+  compaction {
+    on_start                      = true
+    on_rebound                    = true
+    rebound_needed_threshold_mib  = 16
+    rebound_trigger_threshold_mib = 8
+    check_interval                = "5m"
+    max_transaction_size          = 65536
+  }
+}
+
+otelcol.exporter.otlphttp "metrics" {
+  client {
+    endpoint = "https://metrics.kube-stack.org/opentelemetry"
+    timeout  = "10s"
+  }
+
+  sending_queue {
+    enabled       = true
+    num_consumers = 2
+    queue_size    = 256
+    storage       = otelcol.storage.file.metrics_queue.handler
+  }
+
+  retry_on_failure {
+    enabled          = true
+    initial_interval = "5s"
+    max_interval     = "60s"
+    max_elapsed_time = "10m"
+  }
+}
+
+// Falcon is resolved through Tailscale MagicDNS; traces stay on the tailnet.
+otelcol.exporter.otlphttp "traces" {
+  client {
+    endpoint = "http://falcon:10428/insert/opentelemetry"
+    timeout  = "10s"
+  }
+
+  sending_queue {
+    enabled       = true
+    num_consumers = 2
+    queue_size    = 256
+    storage       = otelcol.storage.file.traces_queue.handler
+  }
+
+  retry_on_failure {
+    enabled          = true
+    initial_interval = "5s"
+    max_interval     = "60s"
+    max_elapsed_time = "10m"
+  }
+}
+
+otelcol.exporter.otlphttp "logs" {
+  client {
+    endpoint = "https://logs.kube-stack.org/insert/opentelemetry"
+    timeout  = "10s"
+  }
+
+  sending_queue {
+    enabled       = true
+    num_consumers = 2
+    queue_size    = 256
+    storage       = otelcol.storage.file.logs_queue.handler
+  }
+
+  retry_on_failure {
+    enabled          = true
+    initial_interval = "5s"
+    max_interval     = "60s"
+    max_elapsed_time = "10m"
+  }
+}
