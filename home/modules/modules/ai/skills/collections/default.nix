@@ -37,33 +37,6 @@
       selected))} $out/manifest.json
     python ${./tests/validate-bundle.py} $out
   '';
-
-  # Every integration belongs to this feature, not to another agent's files.
-  agents = config.modules.ai.agents or {};
-  targets = lib.filter (target: target.enable) [
-    {
-      enable = agents.pi.enable or false;
-      path = ".pi/agent/skills";
-    }
-    {
-      enable = agents.claude-code.enable or false;
-      path = ".claude/skills";
-    }
-    {
-      enable = agents.codex.enable or false;
-      path = ".agents/skills";
-    }
-    {
-      enable = agents.antigravity.enable or false;
-      path = ".gemini/antigravity-cli/skills";
-    }
-  ];
-  skillFiles = base:
-    lib.listToAttrs (map (item:
-      lib.nameValuePair "${base}/${item.name}" {
-        source = "${bundle}/skills/${item.name}";
-      })
-    selected);
 in {
   options.modules.ai.skills.collections = {
     enable = lib.mkEnableOption "curated portable engineering skill collections";
@@ -90,7 +63,10 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    home.file = lib.foldl' (files: target: files // skillFiles target.path) {} targets;
-    xdg.configFile = lib.mkIf (agents.opencode.enable or false) (skillFiles "opencode/skills");
+    modules.ai.registry.skills = lib.listToAttrs (map (item:
+      lib.nameValuePair item.name {
+        source = "${bundle}/skills/${item.name}";
+      })
+    selected);
   };
 }

@@ -18,21 +18,6 @@ in {
   };
 
   config = mkIf cfg.enable {
-    home.file = {
-      ".pi/agent/skills/skill-reviewer".source = "${cfg.package}/skills/skill-reviewer/skills/skill-reviewer";
-      ".gemini/antigravity-cli/skills/skill-reviewer" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
-        source = "${cfg.package}/skills/skill-reviewer/skills/skill-reviewer";
-      };
-      ".agents/skills/skill-reviewer" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
-        source = "${cfg.package}/skills/skill-reviewer/skills/skill-reviewer";
-      };
-      ".claude/skills/skill-reviewer" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
-        source = "${cfg.package}/skills/skill-reviewer/skills/skill-reviewer";
-      };
-    };
-
-    xdg.configFile = {
-      "opencode/skill/skill-reviewer".source = "${cfg.package}/skills/skill-reviewer/skills/skill-reviewer";
-    };
+    modules.ai.registry.skills.skill-reviewer.source = "${cfg.package}/skills/skill-reviewer/skills/skill-reviewer";
   };
 }

@@ -21,27 +21,9 @@ in {
     # Install the package
     home.packages = [cfg.package];
 
-    # Link SKILL.md to all agent skill directories
-    home.file = {
-      ".gemini/antigravity-cli/skills/coding-agent-search/SKILL.md" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
-        source = "${cassSource}/SKILL.md";
-      };
-      ".agents/skills/coding-agent-search/SKILL.md" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
-        source = "${cassSource}/SKILL.md";
-      };
-      ".claude/skills/coding-agent-search/SKILL.md" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
-        source = "${cassSource}/SKILL.md";
-      };
-
-      ".pi/agent/skills/coding-agent-search/SKILL.md" = {
-        source = "${cassSource}/SKILL.md";
-      };
-    };
-
-    xdg.configFile = {
-      "opencode/skill/coding-agent-search/SKILL.md" = {
-        source = "${cassSource}/SKILL.md";
-      };
+    modules.ai.registry.skills.coding-agent-search = {
+      layout = "file";
+      source = "${cassSource}/SKILL.md";
     };
   };
 }

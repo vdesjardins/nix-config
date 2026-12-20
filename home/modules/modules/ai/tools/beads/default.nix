@@ -39,21 +39,11 @@ in {
         BEADS_DOLT_SERVER_HOST = cfg.dolt.host;
         BEADS_DOLT_SERVER_PORT = toString cfg.dolt.port;
       };
-
-      file = {
-        ".pi/agent/skills/beads/SKILL.md".source = skillMd;
-        ".gemini/antigravity-cli/skills/beads/SKILL.md" = mkIf (config.modules.ai.agents.antigravity.enable or false) {
-          source = skillMd;
-        };
-        ".agents/skills/beads/SKILL.md" = mkIf (config.modules.ai.agents.codex.enable or false) {
-          source = skillMd;
-        };
-        ".claude/skills/beads/SKILL.md" = mkIf (config.modules.ai.agents.claude-code.enable or false) {
-          source = skillMd;
-        };
-      };
     };
 
-    xdg.configFile."opencode/skill/beads/SKILL.md".source = skillMd;
+    modules.ai.registry.skills.beads = {
+      layout = "file";
+      source = skillMd;
+    };
   };
 }

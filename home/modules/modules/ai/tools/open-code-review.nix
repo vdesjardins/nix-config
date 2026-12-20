@@ -13,17 +13,6 @@
     "open-code-review"
     "open-code-review-delegate"
   ];
-
-  mkSkillFiles = baseDir:
-    builtins.listToAttrs (
-      map (
-        skill: {
-          name = "${baseDir}/${skill}";
-          value.source = "${cfg.package}/share/open-code-review/skills/${skill}";
-        }
-      )
-      skills
-    );
 in {
   options.modules.ai.tools.open-code-review = {
     enable = mkEnableOption "Open Code Review CLI and agent skills";
@@ -40,22 +29,19 @@ in {
   config = mkIf cfg.enable {
     home.packages = [cfg.package];
 
-    home.file =
-      lib.optionalAttrs cfg.skills.enable (
-        mkSkillFiles ".pi/agent/skills"
-        // lib.optionalAttrs (config.modules.ai.agents.claude-code.enable or false) (mkSkillFiles ".claude/skills")
-        // lib.optionalAttrs (config.modules.ai.agents.antigravity.enable or false) (mkSkillFiles ".gemini/antigravity-cli/skills")
-        // lib.optionalAttrs (config.modules.ai.agents.codex.enable or false) (mkSkillFiles ".agents/skills")
-      )
-      // lib.optionalAttrs (config.modules.ai.agents.claude-code.enable or false) {
-        ".claude/commands/ocr-review.md".source = "${cfg.package}/share/open-code-review/claude-commands/review.md";
-        ".claude/commands/ocr-delegate-review.md".source = "${cfg.package}/share/open-code-review/claude-commands/delegate-review.md";
-      };
+    modules.ai.registry.skills = mkIf cfg.skills.enable (
+      lib.genAttrs skills (skill: {
+        source = "${cfg.package}/share/open-code-review/skills/${skill}";
+      })
+    );
 
-    xdg.configFile =
-      lib.optionalAttrs cfg.skills.enable (mkSkillFiles "opencode/skill")
-      // lib.optionalAttrs (config.modules.ai.agents.opencode.enable or false) {
-        "opencode/plugins/open-code-review.ts".source = "${cfg.package}/share/open-code-review/opencode/open-code-review.ts";
-      };
+    home.file = lib.optionalAttrs (config.modules.ai.agents.claude-code.enable or false) {
+      ".claude/commands/ocr-review.md".source = "${cfg.package}/share/open-code-review/claude-commands/review.md";
+      ".claude/commands/ocr-delegate-review.md".source = "${cfg.package}/share/open-code-review/claude-commands/delegate-review.md";
+    };
+
+    xdg.configFile = lib.optionalAttrs (config.modules.ai.agents.opencode.enable or false) {
+      "opencode/plugins/open-code-review.ts".source = "${cfg.package}/share/open-code-review/opencode/open-code-review.ts";
+    };
   };
 }

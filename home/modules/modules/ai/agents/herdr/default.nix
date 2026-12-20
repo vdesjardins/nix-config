@@ -82,32 +82,12 @@
   tomlFormat = pkgs.formats.toml {};
 
   cfg = config.modules.ai.agents.herdr;
-  agents = config.modules.ai.agents or {};
 
   herdrSkill = pkgs.runCommand "herdr-skill" {} ''
     mkdir -p "$out"
     ${lib.getExe cfg.package} --skill > "$out/SKILL.md"
     test -s "$out/SKILL.md"
   '';
-
-  skillTargets = lib.filter (target: target.enable) [
-    {
-      enable = agents.pi.enable or false;
-      path = ".pi/agent/skills/herdr";
-    }
-    {
-      enable = agents.claude-code.enable or false;
-      path = ".claude/skills/herdr";
-    }
-    {
-      enable = agents.codex.enable or false;
-      path = ".agents/skills/herdr";
-    }
-    {
-      enable = agents.antigravity.enable or false;
-      path = ".gemini/antigravity-cli/skills/herdr";
-    }
-  ];
 in {
   options.modules.ai.agents.herdr = {
     enable = mkEnableOption "herdr";
@@ -134,20 +114,10 @@ in {
   config = mkIf cfg.enable {
     home.packages = [cfg.package];
 
-    home.file = mkIf cfg.installSkill (
-      lib.listToAttrs (map (target:
-        lib.nameValuePair target.path {
-          source = herdrSkill;
-        })
-      skillTargets)
-    );
+    modules.ai.registry.skills = mkIf cfg.installSkill {
+      herdr.source = herdrSkill;
+    };
 
-    xdg.configFile =
-      {
-        "herdr/config.toml".source = tomlFormat.generate "herdr-config.toml" cfg.settings;
-      }
-      // lib.optionalAttrs (cfg.installSkill && (agents.opencode.enable or false)) {
-        "opencode/skills/herdr".source = herdrSkill;
-      };
+    xdg.configFile."herdr/config.toml".source = tomlFormat.generate "herdr-config.toml" cfg.settings;
   };
 }

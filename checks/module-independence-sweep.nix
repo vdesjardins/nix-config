@@ -31,11 +31,35 @@
     "ai/agents/opencode"
     "ai/agents/pi"
   ];
+  skillProviderModules = [
+    "ai/agents/herdr"
+    "ai/agents/herdr-app"
+    "ai/plugins/hunk"
+    "ai/skills/agent-browser"
+    "ai/skills/coding-agent-search"
+    "ai/skills/collections"
+    "ai/skills/conventional-commits"
+    "ai/skills/dispatch"
+    "ai/skills/flux"
+    "ai/skills/land-it"
+    "ai/skills/ship-it"
+    "ai/skills/skill-creator"
+    "ai/skills/skill-reviewer"
+    "ai/skills/timewarrior"
+    "ai/skills/tmux"
+    "ai/skills/wrap-up"
+    "ai/skills/writing-skills"
+    "ai/tools/beads"
+    "ai/tools/crit"
+    "ai/tools/graphify"
+    "ai/tools/officecli"
+    "ai/tools/open-code-review"
+    "ai/tools/parallel"
+  ];
   depIds = name: let
     ids = baseDepIds name;
     needsRegistry =
-      name
-      == "ai/skills/flux"
+      builtins.elem name skillProviderModules
       || builtins.elem name agentModules
       || lib.any (id: builtins.elem id agentModules) ids;
   in

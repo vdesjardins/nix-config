@@ -36,21 +36,6 @@ in {
   config = mkIf cfg.enable {
     home.packages = [firefoxDefault];
 
-    home.file = {
-      ".pi/agent/skills/agent-browser".source = "${cfg.package}/skills/agent-browser";
-      ".gemini/antigravity-cli/skills/agent-browser" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
-        source = "${cfg.package}/skills/agent-browser";
-      };
-      ".agents/skills/agent-browser" = lib.mkIf (config.modules.ai.agents.codex.enable or false) {
-        source = "${cfg.package}/skills/agent-browser";
-      };
-      ".claude/skills/agent-browser" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
-        source = "${cfg.package}/skills/agent-browser";
-      };
-    };
-
-    xdg.configFile = {
-      "opencode/skill/agent-browser".source = "${cfg.package}/skills/agent-browser";
-    };
+    modules.ai.registry.skills.agent-browser.source = "${cfg.package}/skills/agent-browser";
   };
 }

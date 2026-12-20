@@ -14,6 +14,7 @@
       inherit pkgs;
       modules =
         [
+          ../../../registry
           ../.
           ../../../tools/coding-agent-search.nix
           {
@@ -30,17 +31,22 @@
     }).config;
   noPeers = evaluate true false [];
   codex = evaluate true false [
-    ({lib, ...}: {
-      options.modules.ai.agents.codex.enable = lib.mkEnableOption "test recipient";
-      config.modules.ai.agents.codex.enable = true;
-    })
+    {
+      modules.ai.registry.targets.codex = {
+        base = "home";
+        root = ".agents/skills";
+      };
+    }
   ];
   path = prefix: "${prefix}/skills/coding-agent-search/SKILL.md";
   disabled = evaluate false false [];
 in {
   systems = ["x86_64-linux"];
   assertions = {
-    missing-agent-omits-only-its-file = !(builtins.hasAttr (path ".agents") noPeers.home.file) && builtins.hasAttr (path ".pi/agent") noPeers.home.file;
+    missing-agent-emits-no-files =
+      !(builtins.hasAttr (path ".agents") noPeers.home.file)
+      && !(builtins.hasAttr (path ".pi/agent") noPeers.home.file)
+      && builtins.elem package noPeers.home.packages;
     enabled-agent-gets-file = builtins.hasAttr (path ".agents") codex.home.file;
     tool-alone-installs-package = builtins.elem package (evaluate false true []).home.packages;
     disabled-needs-no-package = !(builtins.elem package disabled.home.packages) && !(builtins.hasAttr (path ".pi/agent") disabled.home.file);
