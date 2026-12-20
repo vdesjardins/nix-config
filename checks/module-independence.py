@@ -167,6 +167,9 @@ def is_shared_interface(target: AttrPath) -> bool:
         and target[4] == "enable"
     ):
         return True
+    # `modules.ai.registry.roots`: read-only consumer interface of registered skill roots.
+    if target == ("modules", "ai", "registry", "roots"):
+        return True
     return False
 
 

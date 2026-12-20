@@ -266,6 +266,24 @@ in {
       fi
       grep -q ":2: \[CROSS_MODULE_CONFIG_READ\]" aibad.err
 
+      cat > home/modules/modules/shell/demo/registry-ok.nix <<'EOF'
+      {config, ...}: {
+        r = config.modules.ai.registry.roots or {};
+      }
+      EOF
+      ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/registry-ok.nix
+
+      cat > home/modules/modules/shell/demo/registry-bad.nix <<'EOF'
+      {config, ...}: {
+        t = config.modules.ai.registry.targets;
+      }
+      EOF
+      if ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/registry-bad.nix 2> regbad.err; then
+        echo "Expected non-consumer registry target read to fail" >&2
+        exit 1
+      fi
+      grep -q ":2: \[CROSS_MODULE_CONFIG_READ\]" regbad.err
+
       # Finding 6: fail closed on unknown namespace and symlinks
       cat > outside.nix <<'EOF'
       {config, ...}: { x = config.modules.shell.zsh.enable; }
