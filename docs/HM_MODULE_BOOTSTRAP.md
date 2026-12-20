@@ -79,3 +79,5 @@ setup. Do not run apply targets unless requested.
 - [Obsidian](../home/modules/modules/desktop/tools/obsidian/default.nix): thin
   wrapper over upstream `programs.obsidian`, adding only vault folders.
 - For agent-specific server wiring, see the [MCP guide](MCP_BOOTSTRAP_GUIDE.md).
+- For AI agent skill targets and providers, see the
+  [Agent Skill Registry guide](AGENT_SKILL_REGISTRY.md).

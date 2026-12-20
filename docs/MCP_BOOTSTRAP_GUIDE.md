@@ -28,20 +28,20 @@ Choose the intended agents explicitly and follow a matching current module:
 
 Antigravity definitions belong in each MCP module's enable guard, using its
 native `command`/`args` or `serverUrl` schema and explicit `disabled` defaults.
-Do not derive them from another agent's configuration. Likewise, skill modules
-own their Antigravity links under `~/.gemini/antigravity-cli/skills/`, guarded by
-the skill and agent enable options; do not link another agent's skill directory.
+Do not derive them from another agent's configuration.
 
 Codex follows the same ownership pattern, using native `command`/`args` or
 `url` entries, `enabled = false` for opt-in servers, and `env_vars` to forward
-runtime credentials. Skill modules install directly under `~/.agents/skills/`
-when Codex is enabled; do not link another agent's skill directory.
+runtime credentials.
 
 Claude Code follows the same ownership pattern. Use native `type = "stdio"`
 with `command`/`args`, or `type = "http"` with `url`. Home Manager converts
 `enabled = false` to its disabled-server settings and installs a generated
-personal plugin, leaving `~/.claude.json` unmanaged. Skill modules own direct
-`~/.claude/skills/` links guarded by the skill and agent enable options.
+personal plugin, leaving `~/.claude.json` unmanaged.
+
+For agent skill installation (targets and providers), use `modules.ai.registry`
+as described in the [Agent Skill Registry guide](AGENT_SKILL_REGISTRY.md) rather
+than linking skill directories directly.
 
 Pi follows the same standalone ownership pattern. Define each server directly
 under `modules.ai.agents.pi.mcpServers.<name>` using Pi's native schema:
