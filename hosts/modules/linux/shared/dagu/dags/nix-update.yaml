@@ -210,6 +210,7 @@ steps:
       prompt: |
         Inspect the current git diff (`git diff --stat` and `git diff` on key files) in this Nix config repo and write a Conventional Commit message.
         If `/var/lib/dagu/flake-release-update-summary.txt` exists, inspect it to summarize stable release ref advancements separately from lock-only and package updates.
+        If `/var/lib/dagu/ai-fix-notes.md` exists, inspect it and include any temporary workarounds (such as disabled packages or skipped tests) along with their follow-up bead IDs in the summary bullets.
         Rules:
         - First line MUST match: type(scope): description (e.g. chore(nix): update flake inputs and packages).
         - Valid types: build, bump, chore, ci, docs, feat, fix, perf, refactor, revert, style, test.
@@ -358,6 +359,11 @@ steps:
         Before finishing, append a concise Markdown section headed `#### Attempt ${ATTEMPT}/3` to /var/lib/dagu/ai-fix-notes.md; preserve earlier attempts.
         Under **Triggering failure**, name the failed step and root failing derivation/check. Under **Root cause**, explain the diagnosis; flag uncertainty rather than guessing.
         Under **Changes made**, list each file changed in this attempt and why. Group related files (including formatter-only rewrites) and explicitly explain removed/replaced code, disabled/relaxed checks, or workarounds. If nothing changed, say why.
+        When you discover an issue that can be deferred or apply a temporary workaround to finish the update (such as disabling a package that no longer compiles, skipping or relaxing failing tests, or pinning/reverting a broken dependency), track it in Beads (`bd`):
+        - First check existing open beads (`bd list --status=open --json`) to see if an open bead already tracks the problem.
+        - If an open bead already exists, update it (`bd update <id> --append-notes "..."`) rather than filing a duplicate; otherwise create a new follow-up bead with `bd create` (non-interactively; never run `bd edit`).
+        - Each follow-up bead must identify the affected package/module and triggering update, describe the failure and any temporary workaround applied, and state what must be fixed or verified to restore and re-enable the original package or tests.
+        - Under **Follow-up beads** in `/var/lib/dagu/ai-fix-notes.md`, reference each created or updated open bead ID alongside the workaround (or note clearly if `bd` could not be reached so a human can file it).
         These notes are public PR text: omit credentials, environment values, and raw logs.
         Diagnose and fix the root cause so prek run -a and all x86_64-linux builds pass.
         Do NOT guess, invent, or rewrite unsupported or ambiguous release refs in `flake.nix`.

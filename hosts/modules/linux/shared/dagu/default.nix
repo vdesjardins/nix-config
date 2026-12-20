@@ -43,6 +43,7 @@ in {
     services.dagu.dags.nix-update = ./dags/nix-update.yaml;
 
     environment.systemPackages = with pkgs; [
+      beads
       daguPkg
       gh
       git
@@ -87,6 +88,8 @@ in {
       wantedBy = ["multi-user.target"];
 
       environment = {
+        BEADS_DOLT_SERVER_HOST = "falcon.cerberus-pollux.ts.net";
+        BEADS_DOLT_SERVER_PORT = "3307";
         DAGU_HOME = daguDir;
         DAGU_DAGS = "${daguDir}/dags";
         DAGU_HOST = "127.0.0.1";
@@ -107,6 +110,7 @@ in {
       path =
         (with pkgs; [
           bash
+          beads
           coreutils
           curl
           daguPkg
