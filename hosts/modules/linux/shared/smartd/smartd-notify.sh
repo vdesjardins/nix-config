@@ -22,10 +22,15 @@ if [ "${SMARTD_NOTIFY_WALL:-1}" = "1" ]; then
 fi
 
 if [ "${SMARTD_NOTIFY_DBUS:-0}" = "1" ]; then
-	"$dbus_send_bin" --system \
+	dbus_rc=0
+	dbus_err="$("$dbus_send_bin" --system \
 		/ net.nuetzlich.SystemNotifications.Notify \
 		"string:SMART alert on ${host}: ${device}" \
-		"string:${message}" 2>/dev/null || true
+		"string:${message}" 2>&1)" || dbus_rc=$?
+	if [ "$dbus_rc" -ne 0 ]; then
+		"$logger_bin" -t smartd-alert -p daemon.warning \
+			"dbus-send desktop notification failed for ${device} (rc=${dbus_rc}): ${dbus_err}" || true
+	fi
 fi
 
 env_file="${SMARTD_DISCORD_WEBHOOK_ENV_FILE:-}"
@@ -41,8 +46,13 @@ if [ -n "$env_file" ] && [ -r "$env_file" ]; then
 		content="$(printf '**SMART Alert on `%s` (`%s`)**\n- **Type:** %s\n- **Subject:** %s\n```\n%s\n```' \
 			"$host" "$device" "$fail_type" "$subject" "$full_message")"
 		payload="$(jq -nc --arg content "$content" '{content: $content}')"
+		curl_rc=0
 		"$curl_bin" -sfS -m 10 --retry 2 \
 			-X POST -H 'Content-Type: application/json' \
-			-d "$payload" "$webhook" >/dev/null || true
+			-d "$payload" "$webhook" >/dev/null 2>&1 || curl_rc=$?
+		if [ "$curl_rc" -ne 0 ]; then
+			"$logger_bin" -t smartd-alert -p daemon.warning \
+				"Discord webhook notification failed for ${device} (rc=${curl_rc})" || true
+		fi
 	fi
 fi
