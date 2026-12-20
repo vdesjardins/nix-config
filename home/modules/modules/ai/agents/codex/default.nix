@@ -108,6 +108,11 @@ in {
       '';
     };
 
+    modules.ai.registry.targets.codex = {
+      base = "home";
+      root = ".agents/skills";
+    };
+
     modules.ai.tools.diagnose-crash.agents.codex = {
       command = "codex";
     };
