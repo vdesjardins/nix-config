@@ -315,6 +315,7 @@ in {
       == {
         opencode = "/Users/inf10906/.config/opencode/skills";
         pi = "/Users/inf10906/.pi/agent/skills";
+        zaly = "/Users/inf10906/.config/zaly/skills";
       }
       && darwinCfg.xdg.configFile ? "opencode/skills/flux"
       && darwinCfg.home.file ? ".pi/agent/skills/flux"
