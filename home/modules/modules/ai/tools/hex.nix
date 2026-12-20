@@ -25,6 +25,7 @@ in {
       };
       settings = {
         paste_with_shift = true;
+        release_microphone_while_idle = true;
         "meetings.enabled" = true;
       };
     };
