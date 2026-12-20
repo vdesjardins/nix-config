@@ -98,14 +98,14 @@ components are:
 
 When analyzing a Flux-managed cluster:
 
-1. List all Flux resources: `kubectl get fluxcd.io` or check specific types
+1. List all Flux resources: `flux get all -A` or check specific types
 2. Describe a resource: `kubectl describe <resource-type> <name> -n
    <namespace>`
 3. View status conditions: Look at `.status.conditions` array
 4. Check recent events: `kubectl describe <resource> -n <namespace>` (shows
    events)
 5. Review controller logs: `kubectl logs -n flux-system deploy/<controller>
-   -f`
+   --tail=200`
 6. Validate Git sync: Check the commit hash in status matches Git
 7. Test Helm chart: Use `helm template` to validate rendering
 
