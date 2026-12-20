@@ -203,6 +203,22 @@
         "type": "github"
       }
     },
+    "flake-compat_5": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1696426674,
+        "narHash": "sha256-kvjfFW7WAETZlt09AgDn1MrtKzP7t90Vf7vypd3OL1U=",
+        "owner": "edolstra",
+        "repo": "flake-compat",
+        "rev": "0f9255e01c2351cc7d116c072cb317785dd33b33",
+        "type": "github"
+      },
+      "original": {
+        "owner": "edolstra",
+        "repo": "flake-compat",
+        "type": "github"
+      }
+    },
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": "nixpkgs-lib"
@@ -1169,6 +1185,28 @@
         "url": "https://pkgs.superlogical.com/rex/nix/preview.tar.gz"
       }
     },
+    "rex-rune": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "zig": "zig_2"
+      },
+      "locked": {
+        "lastModified": 1797545056,
+        "narHash": "sha256-FeRcFET5SyDYXP99xejvP00U/bN3lCXLpd9JJyM0jPk=",
+        "owner": "shuv1337",
+        "repo": "rex-rune",
+        "rev": "5a9e4a3160c8aab1c3d54b7fbdc35d2056c0085d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "shuv1337",
+        "ref": "v0.23.0",
+        "repo": "rex-rune",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "blink-cmp": "blink-cmp",
@@ -1196,6 +1234,7 @@
         "pi": "pi",
         "pre-commit-hooks": "pre-commit-hooks",
         "rex": "rex",
+        "rex-rune": "rex-rune",
         "rust-overlay": "rust-overlay",
         "supported-systems": "supported-systems",
         "tmux-tokyo-night": "tmux-tokyo-night",
@@ -1232,6 +1271,22 @@
         "type": "path"
       },
       "parent": []
+    },
+    "systems": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
     },
     "tmux-tokyo-night": {
       "flake": false,
@@ -1329,6 +1384,29 @@
         "systems": [
           "supported-systems"
         ]
+      },
+      "locked": {
+        "lastModified": 1793794620,
+        "narHash": "sha256-T0jPhlCAvtTHx89EKEfvK+D2Rz/bBmgi8TYDJlLed0g=",
+        "owner": "mitchellh",
+        "repo": "zig-overlay",
+        "rev": "8a03a01a5cce1cc224d7eef154b1c7c67db517e5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mitchellh",
+        "repo": "zig-overlay",
+        "type": "github"
+      }
+    },
+    "zig_2": {
+      "inputs": {
+        "flake-compat": "flake-compat_5",
+        "nixpkgs": [
+          "rex-rune",
+          "nixpkgs"
+        ],
+        "systems": "systems"
       },
       "locked": {
         "lastModified": 1793794620,

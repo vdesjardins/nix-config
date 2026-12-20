@@ -100,6 +100,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    rex-rune = {
+      url = "github:shuv1337/rex-rune/v0.23.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # languages
     rust-overlay.url = "github:oxalica/rust-overlay";
     rust-overlay.inputs.nixpkgs.follows = "nixpkgs";
