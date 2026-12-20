@@ -172,6 +172,26 @@ in {
       };
     };
 
+    zaly = {
+      enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enable zaly coding agent";
+      };
+
+      settings = mkOption {
+        type = types.attrsOf types.anything;
+        default = {};
+        description = "Additional keys merged into ~/.config/zaly/config.json";
+      };
+
+      models = mkOption {
+        type = types.attrsOf types.anything;
+        default = {};
+        description = "Provider and model overrides written to ~/.config/zaly/models.json";
+      };
+    };
+
     coding-agent-search.enable = mkOption {
       type = types.bool;
       default = false;
@@ -571,6 +591,9 @@ in {
           pi = {
             inherit (cfg.pi) enable packages keybindings settings;
             radius.enable = cfg.pi.radius.enable;
+          };
+          zaly = {
+            inherit (cfg.zaly) enable settings models;
           };
         };
 

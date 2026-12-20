@@ -15,14 +15,14 @@
         {
           # Exercise every adapter even when the integration fixture normally has
           # some agents disabled. This does not change the real user's config.
-          modules.ai.agents = lib.genAttrs ["pi" "claude-code" "codex" "antigravity" "opencode"] (_: {enable = lib.mkForce true;});
+          modules.ai.agents = lib.genAttrs ["pi" "claude-code" "codex" "antigravity" "opencode" "zaly"] (_: {enable = lib.mkForce true;});
         }
       ];
     }).config;
   extend = settings: (home.extendModules {modules = [settings];}).config;
   disabled = extend {modules.ai.mcp.browse.enable = lib.mkForce false;};
   noAgents = extend {
-    modules.ai.agents = lib.genAttrs ["pi" "claude-code" "codex" "antigravity" "opencode"] (_: {enable = lib.mkForce false;});
+    modules.ai.agents = lib.genAttrs ["pi" "claude-code" "codex" "antigravity" "opencode" "zaly"] (_: {enable = lib.mkForce false;});
   };
   entries = c: {
     pi = c.modules.ai.agents.pi.mcpServers;
@@ -30,6 +30,7 @@
     codex = c.modules.ai.agents.codex.mcpServers;
     antigravity = c.modules.ai.agents.antigravity.mcpServers;
     opencode = c.programs.opencode.settings.mcp.servers or {};
+    zaly = c.modules.ai.agents.zaly.mcpServers;
   };
   servers = entries cfg;
   absent = c: lib.all (server: !(server ? browse)) (lib.attrValues (entries c));
@@ -39,10 +40,10 @@ in {
   assertions = {
     roleEnabled = cfg.modules.ai.mcp.browse.enable;
     allFiveAgentsWired = lib.all (server: server ? browse) (lib.attrValues servers);
-    commonStdioCommand = lib.all (name: servers.${name}.browse.command == command && servers.${name}.browse.args == ["mcp"]) ["pi" "claude" "codex" "antigravity"];
+    commonStdioCommand = lib.all (name: servers.${name}.browse.command == command && servers.${name}.browse.args == ["mcp"]) ["pi" "claude" "codex" "antigravity" "zaly"];
     openCodeV2Schema = servers.opencode.browse.command == [command "mcp"] && servers.opencode.browse.type == "local" && !servers.opencode.browse.disabled;
-    nativeEnableFlags = servers.pi.browse.enabled && servers.claude.browse.enabled && servers.codex.browse.enabled && !servers.antigravity.browse.disabled;
-    nativeTransportTypes = servers.claude.browse.type == "stdio";
+    nativeEnableFlags = servers.pi.browse.enabled && servers.claude.browse.enabled && servers.codex.browse.enabled && !servers.antigravity.browse.disabled && servers.zaly.browse.enabled;
+    nativeTransportTypes = servers.claude.browse.type == "stdio" && servers.zaly.browse.type == "stdio";
     moduleDisablesCleanly = absent disabled;
     agentGuardsWork = absent noAgents;
     unrelatedServerSurvives = disabled.modules.ai.agents.pi.mcpServers ? context7;

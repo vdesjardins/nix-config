@@ -43,6 +43,13 @@ in {
           args = ["server"];
           enabled = true;
         };
+
+        zaly.mcpServers.memory_service = {
+          type = "stdio";
+          command = getExe cfg.package;
+          args = ["server"];
+          enabled = true;
+        };
       };
     };
 

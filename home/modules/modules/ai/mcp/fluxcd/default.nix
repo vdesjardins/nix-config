@@ -54,6 +54,16 @@ in {
           };
           enabled = false;
         };
+
+        zaly.mcpServers.fluxcd = {
+          type = "stdio";
+          command = getExe cfg.package;
+          args = ["serve"];
+          env = {
+            KUBECONFIG = "\${KUBECONFIG}";
+          };
+          enabled = false;
+        };
       };
     };
 

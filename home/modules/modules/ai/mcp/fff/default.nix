@@ -53,6 +53,13 @@ in {
           # Pi uses the native @ff-labs/pi-fff extension instead of the MCP server.
           enabled = false;
         };
+
+        zaly.mcpServers.fff = {
+          type = "stdio";
+          command = fffMcpBin;
+          args = [];
+          enabled = true;
+        };
       };
     };
 

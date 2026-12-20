@@ -60,6 +60,16 @@ in {
           };
           enabled = false;
         };
+
+        zaly.mcpServers.exa = {
+          type = "stdio";
+          command = getExe cfg.package;
+          args = [];
+          env = {
+            EXA_API_KEY = "\${EXA_API_KEY}";
+          };
+          enabled = false;
+        };
       };
     };
 

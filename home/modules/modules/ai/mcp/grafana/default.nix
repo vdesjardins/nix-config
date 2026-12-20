@@ -80,6 +80,19 @@ in {
           };
           enabled = false;
         };
+
+        zaly.mcpServers.grafana = {
+          type = "stdio";
+          command = getExe cfg.package;
+          args = [];
+          env = {
+            GRAFANA_URL = "\${GRAFANA_URL}";
+            GRAFANA_SERVICE_ACCOUNT_TOKEN = "\${GRAFANA_SERVICE_ACCOUNT_TOKEN}";
+            GRAFANA_USERNAME = "\${GRAFANA_USERNAME}";
+            GRAFANA_PASSWORD = "\${GRAFANA_PASSWORD}";
+          };
+          enabled = false;
+        };
       };
     };
 
