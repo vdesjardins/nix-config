@@ -24,10 +24,22 @@
   cassFixture = (pkgs.writeShellScriptBin "cass" "exit 1").overrideAttrs (_: {
     passthru.src = pkgs.writeTextDir "SKILL.md" "coding-agent-search fixture";
   });
+  agentModules = [
+    "ai/agents/antigravity"
+    "ai/agents/claude-code"
+    "ai/agents/codex"
+    "ai/agents/opencode"
+    "ai/agents/pi"
+  ];
   depIds = name: let
     ids = baseDepIds name;
+    needsRegistry =
+      name
+      == "ai/skills/flux"
+      || builtins.elem name agentModules
+      || lib.any (id: builtins.elem id agentModules) ids;
   in
-    ids ++ lib.optional (name == "ai/skills/flux" || builtins.elem "ai/agents/codex" ids || name == "ai/agents/codex") "ai/registry";
+    ids ++ lib.optional needsRegistry "ai/registry";
   baseDepIds = name:
     lib.optionals (name == "ai/mcp/browse") ["ai/agents/antigravity" "ai/agents/codex" "ai/agents/claude-code" "ai/agents/pi" "ai/agents/opencode" "ai/tools/diagnose-crash" "shell/nushell"]
     ++ lib.optionals (builtins.elem name (map (n: "ai/mcp/${n}") ["context7" "exa" "fff" "fluxcd" "git" "github" "grafana" "grep-app" "kubernetes" "memory-service" "nixos" "playwright" "sequential-thinking" "tmux-mcp"])) (["ai/agents/antigravity" "ai/agents/codex" "ai/agents/claude-code" "ai/agents/pi" "ai/agents/opencode" "ai/tools/diagnose-crash" "shell/nushell" "desktop/editors/nixvim"] ++ ["@nixvim"])

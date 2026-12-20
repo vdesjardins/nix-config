@@ -256,8 +256,15 @@ in {
         pir = "pi --resume";
       };
 
-      ai.tools.diagnose-crash.agents.pi = {
-        command = "pi";
+      ai = {
+        registry.targets.pi = {
+          base = "home";
+          root = ".pi/agent/skills";
+        };
+
+        tools.diagnose-crash.agents.pi = {
+          command = "pi";
+        };
       };
     };
   };

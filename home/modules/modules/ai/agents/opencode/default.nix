@@ -325,9 +325,16 @@ in {
       yocr = "opencode2 run --auto";
     };
 
-    modules.ai.tools.diagnose-crash.agents.opencode = {
-      command = "opencode2";
-      promptArgs = ["--prompt"];
+    modules.ai = {
+      registry.targets.opencode = {
+        base = "xdgConfig";
+        root = "opencode/skills";
+      };
+
+      tools.diagnose-crash.agents.opencode = {
+        command = "opencode2";
+        promptArgs = ["--prompt"];
+      };
     };
 
     home.packages = lib.optionals pkgs.stdenv.hostPlatform.isLinux [pkgs.libnotify];

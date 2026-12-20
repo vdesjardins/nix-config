@@ -88,5 +88,10 @@ in {
         fi
       '';
     };
+
+    modules.ai.registry.targets.antigravity = {
+      base = "home";
+      root = ".gemini/antigravity-cli/skills";
+    };
   };
 }

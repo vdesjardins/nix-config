@@ -55,8 +55,15 @@ in {
         cfg.settings;
     };
 
-    modules.ai.tools.diagnose-crash.agents.claude = {
-      command = lib.mkDefault "claude";
+    modules.ai = {
+      registry.targets.claude-code = {
+        base = "home";
+        root = ".claude/skills";
+      };
+
+      tools.diagnose-crash.agents.claude = {
+        command = lib.mkDefault "claude";
+      };
     };
   };
 }
