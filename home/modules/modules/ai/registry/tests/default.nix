@@ -204,6 +204,38 @@
   };
 
   has = sub: msgs: lib.any (m: lib.hasInfix sub m) msgs;
+
+  vinceWithThirdParty =
+    (flake.homeConfigurations."vince@v".extendModules {
+      modules = [
+        {
+          modules.ai.registry.targets = {
+            third-party-home = {
+              base = "home";
+              root = ".third-party/skills";
+            };
+            third-party-xdg = {
+              base = "xdgConfig";
+              root = "third-party/skills";
+            };
+          };
+        }
+      ];
+    }).config;
+
+  darwinHome = flake.homeConfigurations."inf10906@FCV4TW0H2P";
+  darwinCfg = darwinHome.config;
+  darwinWithThirdParty =
+    (darwinHome.extendModules {
+      modules = [
+        {
+          modules.ai.registry.targets.third-party = {
+            base = "home";
+            root = ".third-party/skills";
+          };
+        }
+      ];
+    }).config;
 in {
   systems = ["x86_64-linux"];
 
@@ -260,6 +292,36 @@ in {
     invalid-roots-rejected = lib.all (id: has "targets.${id}.root" (failures invalidRoot)) ["absolute" "escape" "trailing" "dot" "empty"];
     invalid-roots-emit-nothing = noSkills invalidRoot == [];
     invalid-names-rejected = has "skills.nested.name" (failures invalidName) && has "skills.parent.name" (failures invalidName) && has "skills.badRec.recursive" (failures invalidName);
+
+    synthetic-third-party-target-without-sibling-edits =
+      vinceWithThirdParty.modules.ai.registry.roots.third-party-home
+      == "/home/vince/.third-party/skills"
+      && vinceWithThirdParty.modules.ai.registry.roots.third-party-xdg == "/home/vince/.config/third-party/skills"
+      && lib.all (p: vinceWithThirdParty.home.file ? ${p}) [
+        ".third-party/skills/flux"
+        ".third-party/skills/dispatch"
+        ".third-party/skills/beads/SKILL.md"
+        ".third-party/skills/bro"
+      ]
+      && lib.all (p: vinceWithThirdParty.xdg.configFile ? ${p}) [
+        "third-party/skills/flux"
+        "third-party/skills/dispatch"
+        "third-party/skills/beads/SKILL.md"
+        "third-party/skills/bro"
+      ];
+
+    darwin-supported-layout =
+      darwinCfg.modules.ai.registry.roots
+      == {
+        opencode = "/Users/inf10906/.config/opencode/skills";
+        pi = "/Users/inf10906/.pi/agent/skills";
+      }
+      && darwinCfg.xdg.configFile ? "opencode/skills/flux"
+      && darwinCfg.home.file ? ".pi/agent/skills/flux"
+      && !(lib.any (lib.hasPrefix "opencode/skill/") (lib.attrNames darwinCfg.xdg.configFile))
+      && !(lib.any (lib.hasPrefix ".claude/skills/") (lib.attrNames darwinCfg.home.file))
+      && darwinWithThirdParty.modules.ai.registry.roots.third-party == "/Users/inf10906/.third-party/skills"
+      && darwinWithThirdParty.home.file ? ".third-party/skills/flux";
   };
 
   checks.installed-layout = let
@@ -275,6 +337,47 @@ in {
         grep -Fxq 'dir skill' "$files/$root/gamma/SKILL.md"
         test -d "$files/$root/beta" && ! test -L "$files/$root/beta"
         test -d "$files/$root/gamma" && ! test -L "$files/$root/gamma"
+      done
+      touch $out
+    '';
+
+  checks.synthetic-third-party-providers = let
+    home = realHome {
+      imports = [
+        ../../skills/flux
+        ../../skills/dispatch
+        ../../tools/beads
+      ];
+      modules.ai = {
+        skills.flux.enable = true;
+        skills.dispatch.enable = true;
+        tools.beads.enable = true;
+        registry.targets = {
+          third-party-home = {
+            base = "home";
+            root = ".third-party/skills";
+          };
+          third-party-xdg = {
+            base = "xdgConfig";
+            root = "third-party/skills";
+          };
+        };
+      };
+    };
+  in
+    pkgs.runCommand "registry-synthetic-third-party-providers" {} ''
+      files=${home.home-files}
+      for root in .third-party/skills .config/third-party/skills; do
+        test -L "$files/$root/flux"
+        grep -Eq '^name: flux$' "$files/$root/flux/SKILL.md"
+
+        test -d "$files/$root/dispatch" && ! test -L "$files/$root/dispatch"
+        test -L "$files/$root/dispatch/SKILL.md"
+        grep -Eq '^name: dispatch$' "$files/$root/dispatch/SKILL.md"
+
+        test -d "$files/$root/beads" && ! test -L "$files/$root/beads"
+        test -L "$files/$root/beads/SKILL.md"
+        grep -Eq '^name: beads$' "$files/$root/beads/SKILL.md"
       done
       touch $out
     '';

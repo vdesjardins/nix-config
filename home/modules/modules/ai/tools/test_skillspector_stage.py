@@ -50,9 +50,16 @@ class BuildHarness(unittest.TestCase):
 
     def test_linked_directory_and_files(self):
         clean = self.fixture / "clean"
+        regular = self.fixture / "regular"
         for entries in [
             [("", clean)],
             [("SKILL.md", clean / "doc"), ("scripts", clean / "helpers")],
+            [("", regular)],
+            [
+                ("SKILL.md", regular / "SKILL.md"),
+                ("scripts/run.py", regular / "scripts/run.py"),
+            ],
+            [("SKILL.md", self.fixture / "single-file-clean.md")],
         ]:
             result = self.scan(entries)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -69,6 +76,18 @@ class BuildHarness(unittest.TestCase):
                 ],
                 False,
             ),
+            ([("", self.fixture / "regular-flagged")], False),
+            (
+                [
+                    ("SKILL.md", self.fixture / "regular-flagged/SKILL.md"),
+                    (
+                        "scripts/run.py",
+                        self.fixture / "regular-flagged/scripts/run.py",
+                    ),
+                ],
+                False,
+            ),
+            ([("SKILL.md", self.fixture / "single-file-flagged.md")], False),
             ([("", self.fixture / "collection")], True),
         ]:
             result = self.scan(entries, collection=collection)
@@ -126,7 +145,13 @@ class BuildHarness(unittest.TestCase):
                 self.assertIn(message, result.stderr)
 
     def test_uninspectable_or_mutable_sources_block(self):
-        for src in [self.fixture / "empty", self.fixture / "unsafe", self.work]:
+        for src in [
+            self.fixture / "empty",
+            self.fixture / "unsafe",
+            self.fixture / "dangling",
+            self.fixture / "absolute-escape",
+            self.work,
+        ]:
             result = self.scan([("", src)])
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("incomplete inspection", result.stderr)
