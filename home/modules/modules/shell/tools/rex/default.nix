@@ -54,6 +54,20 @@
     rex.bind("resize/shift+l", "pane.resize", { direction = "right", amount = 15 })
   '';
 
+  completions = pkgs.runCommand "rex-completions" {nativeBuildInputs = [pkgs.installShellFiles];} ''
+    rex=${lib.getExe cfg.package}
+    installShellCompletion --cmd rex \
+      --bash <("$rex" completion bash) \
+      --zsh <("$rex" completion zsh) \
+      --fish <("$rex" completion fish)
+    mkdir -p "$out/share/rex"
+    "$rex" completion nu > "$out/share/rex/completion.nu"
+  '';
+
+  nushellCompletion = pkgs.replaceVars ./completion.nu {
+    rexCompletion = "${completions}/share/rex/completion.nu";
+  };
+
   posixRexBinInit = ''
     if [ -n "$REX_BIN_DIR" ]; then
       export PATH="$REX_BIN_DIR:$PATH"
@@ -128,6 +142,8 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    home.packages = [completions];
+
     programs = {
       rex = {
         enable = true;
@@ -148,6 +164,8 @@ in {
           $env.PATH = ($env.PATH | prepend $env.REX_BIN_DIR)
         }
       '';
+      # After other modules have set the external completer this one wraps.
+      nushell.extraConfig = lib.mkAfter "source ${nushellCompletion}";
     };
 
     services.rex = lib.mkIf (cfg.server.enable && pkgs.stdenv.hostPlatform.isLinux) {
