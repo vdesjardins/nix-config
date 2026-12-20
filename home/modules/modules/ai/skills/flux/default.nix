@@ -44,19 +44,5 @@ in {
     };
 
     modules.ai.registry.skills.flux.source = "${cfg.package}/skills/flux";
-
-    home.file = {
-      ".pi/agent/skills/flux".source = "${cfg.package}/skills/flux";
-      ".gemini/antigravity-cli/skills/flux" = lib.mkIf (config.modules.ai.agents.antigravity.enable or false) {
-        source = "${cfg.package}/skills/flux";
-      };
-      ".claude/skills/flux" = lib.mkIf (config.modules.ai.agents.claude-code.enable or false) {
-        source = "${cfg.package}/skills/flux";
-      };
-    };
-
-    xdg.configFile = {
-      "opencode/skill/flux".source = "${cfg.package}/skills/flux";
-    };
   };
 }
