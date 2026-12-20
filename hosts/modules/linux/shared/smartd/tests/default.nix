@@ -65,6 +65,8 @@ in {
       && lib.hasInfix "-s (S/../.././02|L/../../7/04)" enabledCfg.services.smartd.defaults.monitored;
     enabled-enables-systembus-notify-by-default =
       enabledCfg.services.systembus-notify.enable;
+    enabled-wires-systembus-notify-to-graphical-session =
+      builtins.elem "graphical-session.target" enabledCfg.systemd.user.services.systembus-notify.wantedBy;
     enabled-without-passage-leaves-no-secret-script =
       !(enabledCfg.system.activationScripts ? smartd-secrets);
 
@@ -150,6 +152,40 @@ in {
     ! grep -q '^WALL:' "$out_log"
     ! grep -q '^DBUS:' "$out_log"
     ! grep -q '^CURL:' "$out_log"
+
+    # Case 3: Failing dbus-send and curl log warnings without aborting or leaking webhook URLs.
+    cat <<'EOF' > "$stubs/dbus-send-fail"
+    #!${pkgs.runtimeShell}
+    echo "Failed to open connection to system bus" >&2
+    exit 1
+    EOF
+
+    cat <<'EOF' > "$stubs/curl-fail"
+    #!${pkgs.runtimeShell}
+    echo "curl: (22) The requested URL returned error: 500" >&2
+    exit 22
+    EOF
+
+    chmod +x "$stubs/dbus-send-fail" "$stubs/curl-fail"
+
+    : > "$out_log"
+    TEST_LOG="$out_log" \
+    SMARTD_HOSTNAME="v" \
+    SMARTD_DEVICESTRING="/dev/nvme0" \
+    SMARTD_FAILTYPE="Health" \
+    SMARTD_MESSAGE="NVM subsystem reliability has been degraded" \
+    SMARTD_NOTIFY_WALL="0" \
+    SMARTD_NOTIFY_DBUS="1" \
+    SMARTD_DISCORD_WEBHOOK_ENV_FILE="$work/discord.env" \
+    SMARTD_LOGGER_BIN="$stubs/logger" \
+    SMARTD_WALL_BIN="$stubs/wall" \
+    SMARTD_DBUS_SEND_BIN="$stubs/dbus-send-fail" \
+    SMARTD_CURL_BIN="$stubs/curl-fail" \
+      "${lib.getExe smartdNotifyTest}"
+
+    grep -q 'LOGGER:-t smartd-alert -p daemon.warning dbus-send desktop notification failed for /dev/nvme0 (rc=1): Failed to open connection to system bus' "$out_log"
+    grep -q 'LOGGER:-t smartd-alert -p daemon.warning Discord webhook notification failed for /dev/nvme0 (rc=22)' "$out_log"
+    ! grep -q 'discord.example/api/webhooks/123/abc' "$out_log"
 
     touch "$out"
   '';
