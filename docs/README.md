@@ -19,6 +19,12 @@ unified Dagu workflow integration, failure recovery, and the controlled Pi
 update plan. See also [FLAKE_RELEASE_UPDATES_SPEC.md](./FLAKE_RELEASE_UPDATES_SPEC.md)
 for the low-level implementation contract and JSON schemas.
 
+### [Falcon Monitoring Inventory](./FALCON_MONITORING.md)
+
+Workload inventory, criticality tiers, maintenance windows, storage map,
+monitoring coverage matrix, declared-versus-runtime drift and read-only audit
+commands for the `falcon` host.
+
 ### [KeePassXC Integration Setup Guide](./KEEPASSXC-SETUP-GUIDE.md)
 
 Complete setup guide for integrating KeePassXC with your nix-config system.
