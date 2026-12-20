@@ -20,7 +20,10 @@
     };
     desktop = {
       messaging.vesktop.enable = true;
-      terminal.rex-rune.enable = true;
+      terminal.rex-rune = {
+        enable = true;
+        focusFollowsMouse = true;
+      };
       tools.thunar.enable = true;
       extensions.waybar = {
         aiUsage.enable = true;
