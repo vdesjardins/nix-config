@@ -32,6 +32,29 @@
   aiUsageStatus = pkgs.writeShellScript "waybar-ai-usage" ''
     exec ${lib.getExe pkgs.python3} ${./ai-usage.py}
   '';
+  aiUsagePopoverPython = pkgs.python3.withPackages (ps: [ps.pygobject3]);
+  aiUsagePopoverTypelibPath = lib.makeSearchPathOutput "out" "lib/girepository-1.0" [
+    pkgs.gtk3
+    pkgs.gtk-layer-shell
+    pkgs.pango
+    pkgs.gdk-pixbuf
+    pkgs.atk
+    pkgs.harfbuzz
+    pkgs.gobject-introspection
+  ];
+  aiUsageTokscaleCmd = "${lib.getExe pkgs.ghostty} --class=org.my.tokscale -e tokscale tui";
+  aiUsagePopover = pkgs.writeShellScript "waybar-ai-usage-popover" ''
+    export AI_USAGE_SCRIPT=${./ai-usage.py}
+    export GI_TYPELIB_PATH="${aiUsagePopoverTypelibPath}''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+    export LD_PRELOAD="${pkgs.gtk-layer-shell}/lib/libgtk-layer-shell.so''${LD_PRELOAD:+:$LD_PRELOAD}"
+    exec ${lib.getExe aiUsagePopoverPython} ${./ai-usage-popover.py} \
+      --css ${./ai-usage-popover.css} \
+      --font ${lib.escapeShellArg cfg.font} \
+      --signal ${toString cfg.aiUsage.signal} \
+      --tokscale-cmd ${lib.escapeShellArg aiUsageTokscaleCmd} \
+      --pkill ${lib.escapeShellArg (lib.getExe' pkgs.procps "pkill")} \
+      "$@"
+  '';
 in {
   options.modules.desktop.extensions.waybar = {
     enable = mkEnableOption "waybar";
@@ -208,7 +231,7 @@ in {
             interval = 300;
             signal = cfg.aiUsage.signal;
             tooltip = true;
-            on-click = "${lib.getExe pkgs.ghostty} --class=org.my.tokscale -e tokscale tui";
+            on-click = toString aiUsagePopover;
             on-click-right = "${lib.getExe' pkgs.procps "pkill"} -RTMIN+${toString cfg.aiUsage.signal} waybar";
           };
 

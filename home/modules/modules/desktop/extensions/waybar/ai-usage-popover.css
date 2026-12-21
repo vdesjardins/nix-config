@@ -1,0 +1,260 @@
+window.ai-usage-backdrop {
+  background-color: transparent;
+}
+
+.lp-card {
+  background-color: #1a1b26;
+  color: #c0caf5;
+  border: 1px solid #3b4261;
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+  font-family: "mononoki Nerd Font", monospace;
+  font-size: 13px;
+}
+
+.lp-header {
+  background-color: #1f2335;
+  border-bottom: 1px solid #2f354d;
+  border-top-left-radius: 11px;
+  border-top-right-radius: 11px;
+  padding: 11px 14px 10px 14px;
+}
+
+.lp-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #7aa2f7;
+}
+
+.lp-stamp {
+  font-size: 11px;
+  color: #565f89;
+}
+
+.lp-stamp.warn {
+  color: #e0af68;
+}
+
+.lp-tabs {
+  background-color: #1a1b26;
+  padding: 8px 12px 6px 12px;
+}
+
+button.lp-tab {
+  background-color: #1f2335;
+  background-image: none;
+  color: #7882ad;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 5px 6px;
+  font-size: 12px;
+  font-weight: 400;
+  box-shadow: none;
+  text-shadow: none;
+  min-height: 0;
+  min-width: 0;
+}
+
+button.lp-tab:hover {
+  color: #e6ecff;
+  border-color: #3b4261;
+}
+
+button.lp-tab.active {
+  background-color: #292e42;
+  color: #7aa2f7;
+  border-color: rgba(122, 162, 247, 0.55);
+  font-weight: 700;
+}
+
+.lp-body {
+  padding: 6px 12px 12px 12px;
+}
+
+.lp-hero {
+  background-image: linear-gradient(135deg, #24283b, #1f2335);
+  border: 1px solid #3b4261;
+  border-radius: 9px;
+  padding: 11px 13px 10px 13px;
+}
+
+.lp-hero-label {
+  font-size: 11px;
+  color: #7882ad;
+  letter-spacing: 1px;
+}
+
+.lp-hero-pill {
+  font-size: 11px;
+  color: #7dcfff;
+  background-color: rgba(125, 207, 255, 0.1);
+  border: 1px solid rgba(125, 207, 255, 0.25);
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+
+.lp-kpi-cost {
+  font-size: 22px;
+  font-weight: 700;
+  color: #e6ecff;
+}
+
+.lp-kpi-tokens {
+  font-size: 22px;
+  font-weight: 700;
+  color: #7dcfff;
+}
+
+.lp-kpi-sub {
+  font-size: 11px;
+  color: #565f89;
+}
+
+.lp-comp-wrap {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(59, 66, 97, 0.65);
+}
+
+.lp-comp-legend {
+  font-size: 10px;
+  color: #7882ad;
+}
+
+.lp-section {
+  background-color: #24283b;
+  border: 1px solid #323854;
+  border-radius: 9px;
+  padding: 9px 11px;
+}
+
+.lp-sec-head {
+  font-size: 12px;
+  font-weight: 700;
+  color: #c0caf5;
+}
+
+.lp-sec-sub {
+  font-size: 10px;
+  color: #565f89;
+}
+
+.lp-sec-head-row {
+  margin-bottom: 6px;
+}
+
+.lp-col-head {
+  font-size: 10px;
+  color: #565f89;
+  margin-bottom: 4px;
+}
+
+.lp-agent-name {
+  font-size: 12px;
+  color: #e6ecff;
+}
+
+.lp-agent-tok {
+  font-size: 12px;
+  color: #7dcfff;
+}
+
+.lp-agent-cost {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e6ecff;
+}
+
+.lp-empty {
+  font-size: 12px;
+  color: #565f89;
+  padding: 4px 2px;
+}
+
+.lp-quota-provider {
+  font-size: 12px;
+  font-weight: 700;
+  color: #b48ead;
+}
+
+.lp-quota-plan {
+  font-size: 11px;
+  color: #565f89;
+}
+
+.lp-quota-label {
+  font-size: 12px;
+  color: #c0caf5;
+}
+
+.lp-quota-pct {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lp-quota-reset {
+  font-size: 11px;
+  color: #565f89;
+}
+
+.lp-credit-pill {
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: rgba(125, 207, 255, 0.08);
+  border: 1px solid rgba(125, 207, 255, 0.2);
+  font-size: 11px;
+  color: #7dcfff;
+}
+
+.lp-scroll {
+  background-color: transparent;
+}
+
+.lp-scroll scrollbar {
+  background-color: transparent;
+}
+
+.lp-scroll scrollbar slider {
+  min-width: 5px;
+  min-height: 24px;
+  border-radius: 999px;
+  background-color: rgba(120, 130, 173, 0.4);
+}
+
+.lp-scroll scrollbar slider:hover {
+  background-color: rgba(122, 162, 247, 0.65);
+}
+
+.lp-footer {
+  background-color: #1f2335;
+  border-top: 1px solid #2f354d;
+  border-bottom-left-radius: 11px;
+  border-bottom-right-radius: 11px;
+  padding: 8px 12px;
+}
+
+button.lp-action-btn {
+  background-color: #24283b;
+  background-image: none;
+  color: #c0caf5;
+  border: 1px solid #3b4261;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12px;
+  box-shadow: none;
+  text-shadow: none;
+  min-height: 0;
+  min-width: 0;
+}
+
+button.lp-action-btn:hover {
+  background-color: #292e42;
+  border-color: #7aa2f7;
+  color: #e6ecff;
+}
+
+button.lp-action-btn:disabled {
+  color: #565f89;
+  border-color: #2f354d;
+}
