@@ -70,25 +70,25 @@
     {
       mode = "n";
       key = "<C-Up>";
-      action = "resize -2<CR>";
+      action = "<cmd>resize -2<CR>";
       options = {silent = true;};
     }
     {
       mode = "n";
       key = "<C-Down>";
-      action = "resize +2<CR>";
+      action = "<cmd>resize +2<CR>";
       options = {silent = true;};
     }
     {
       mode = "n";
       key = "<C-Left>";
-      action = "vertical resize -2<CR>";
+      action = "<cmd>vertical resize -2<CR>";
       options = {silent = true;};
     }
     {
       mode = "n";
       key = "<C-Right>";
-      action = "vertical resize +2<CR>";
+      action = "<cmd>vertical resize +2<CR>";
       options = {silent = true;};
     }
 
