@@ -10,6 +10,12 @@ coding agents.
 exposure. When running inside a remote **Rex** session, keep `crit`
 loopback-only and forward/open it on demand with:
 
-- `rex open http://127.0.0.1:<port>` (or set `"open_cmd": "rex open"` in
-  `~/.crit.config.json`)
+- `rex open http://127.0.0.1:<port>`
 - `rex forward open` on the terminal block
+
+## Which browser opens
+
+`openCommand` names an executable that receives the review URL. Activation
+writes it to `open_cmd` in crit's global config, keeping every other key and
+leaving an `open_cmd` you set by hand alone. crit uses the platform default
+browser when the option is null or the command fails.
