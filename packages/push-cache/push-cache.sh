@@ -5,13 +5,31 @@ remote=${PUSH_CACHE_HOST:-admin@falcon.cerberus-pollux.ts.net}
 gcroots=${PUSH_CACHE_GCROOTS:-/home/admin/gcroots}
 keep_days=30
 
-usage="usage: push-cache <installable>..."
+usage="usage: push-cache [--best-effort] <installable>..."
 if [[ $# -eq 0 ]]; then
 	echo "$usage" >&2
 	exit 2
 fi
 if [[ $1 == -h || $1 == --help ]]; then
 	echo "$usage"
+	exit 0
+fi
+# For the git pre-push hook: report problems, but never fail or wait on a prompt.
+if [[ $1 == --best-effort ]]; then
+	shift
+	# git exports these to hooks; they must not redirect nix's own git calls.
+	unset GIT_DIR GIT_WORK_TREE
+	# ssh keeps the first value of an option, so the caller's still win.
+	export NIX_SSHOPTS="${NIX_SSHOPTS:-} -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15"
+	read -ra ssh_opts <<<"$NIX_SSHOPTS"
+	# Probe before building. The outer timeout covers a server that accepts the
+	# connection and then stops responding.
+	if ! timeout --foreground 10 ssh -n "${ssh_opts[@]}" "$remote" true; then
+		echo "push-cache: warning: server $remote not reachable/responding; nothing pushed" >&2
+	# A new process, because errexit is ignored in a function called by "if".
+	elif ! "$0" "$@"; then
+		echo "push-cache: warning: push failed; continuing" >&2
+	fi
 	exit 0
 fi
 
