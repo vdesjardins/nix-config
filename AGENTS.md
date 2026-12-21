@@ -60,6 +60,9 @@ Home Manager activation does not scan skills.
 - Extract substantial non-Nix code (e.g., Python, shell, JS/TS scripts) into
   standalone files rather than embedding them inline in `.nix` files, so they
   get proper syntax highlighting and pre-commit linting/formatting.
+- A Home Manager switch starts only user units wanted by an active `.target`.
+  Also list `default.target` in `WantedBy` for a unit that follows a service,
+  or it stays stopped while that service keeps running.
 
 ## Upgrade Follow-ups
 
