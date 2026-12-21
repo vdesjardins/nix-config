@@ -16,7 +16,7 @@ buildGoModule rec {
 
   vendorHash = "sha256-WPzMjn3vJtvfr6JcG0Sfn4tdltX9TtO4k4K0GjOdcys=";
 
-  # The pinned toolchain trails upstream's patch-level go directive.
+  # WAITING(go >= 1.27.5): drop this patch; the pinned toolchain trails upstream's go directive.
   postPatch = ''
     substituteInPlace go.mod --replace-fail 'go 1.27.5' 'go 1.27.4'
   '';

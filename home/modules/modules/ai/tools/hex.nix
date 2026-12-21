@@ -20,6 +20,7 @@ in {
       inherit (cfg) autostart;
       # Upstream checkPhase fails because model.rs tests include_str! an iOS
       # script omitted from the Nix package source.
+      # WAITING(hex): re-enable checks once the package source includes that script.
       package = inputs.hex.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
         doCheck = false;
       };

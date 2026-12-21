@@ -490,7 +490,8 @@
       # for images
       imagemagick
       ghostscript
-      # tectonic # FIX  broken in unstable 2025-02-23
+      # WAITING(tectonic): re-enable, broken in unstable 2025-02-23
+      # tectonic
       mermaid-cli
     ];
   };

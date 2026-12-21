@@ -141,7 +141,7 @@
       allowUnsupportedSystem = true;
       allowBroken = true;
       # Home Manager still builds a GTK2 input-method cache for Fcitx5.
-      # Retain this legacy toolkit until that unconditional dependency is removed.
+      # WAITING(home-manager): drop this handler once that unconditional dependency is removed.
       problems.handlers."gtk+".broken = "ignore";
       # contentAddressedByDefault = true;
 
