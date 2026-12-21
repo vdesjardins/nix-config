@@ -10,6 +10,20 @@ palette actions.
 modules.shell.tools.terminal-browser.enable = true;
 ```
 
+## Shortcuts
+
+`shortcuts` is written to `~/.config/terminal-browser/shortcuts.json`. The
+module adds a chord for commands that terminal multiplexers, Rex among them,
+commonly take first:
+
+| Command | Added | Upstream, still bound |
+| --- | --- | --- |
+| Edit URL | `alt+d` | `ctrl+l` |
+| Command palette | `alt+p` | `ctrl+k`, `alt+k` |
+
+The file is read-only, so change shortcuts here; `terminal-browser config set
+shortcuts.*` and in-app rebinding cannot write it.
+
 ## Changes to the upstream build
 
 - The profile directory no longer depends on the store path, so logins and

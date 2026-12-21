@@ -29,12 +29,16 @@
     (home.extendModules {
       modules = [{modules.shell.tools.terminal-browser.enable = lib.mkForce false;}];
     }).config;
+  shortcutsFile = "terminal-browser/shortcuts.json";
+  rexInit = cfg.modules.shell.tools.rex.config + cfg.modules.shell.tools.rex.extraConfig;
 in {
   systems = ["x86_64-linux"];
   assertions = {
     independent = independence.ok || throw (builtins.toJSON independence);
     installedOnV = lib.elem package cfg.home.packages;
     disableRemovesPackage = !(lib.elem package disabled.home.packages);
+    disableRemovesShortcuts = !(disabled.xdg.configFile ? ${shortcutsFile});
+    addedChordsUnboundInRexOnV = lib.all (chord: !(lib.hasInfix ''"${chord}"'' rexInit)) ["alt+d" "alt+p"];
   };
 
   checks.runtime =
@@ -50,6 +54,11 @@ in {
       terminal-browser config >/dev/null 2>&1 || true
       test -z "$(find "$HOME" -path '*skills*')"
       test ! -e "$HOME/.local/state/terminal-browser/setup-version"
+
+      mkdir -p "$HOME/.config/terminal-browser"
+      ln -s ${cfg.xdg.configFile.${shortcutsFile}.source} "$HOME/.config/${shortcutsFile}"
+      test "$(terminal-browser config get shortcuts.url.edit)" = ctrl+l,alt+d
+      test "$(terminal-browser config get shortcuts.palette)" = ctrl+k,alt+k,alt+p
 
       ! terminal-browser upgrade 2> upgrade.log
       grep -F 'managed by Nix' upgrade.log
