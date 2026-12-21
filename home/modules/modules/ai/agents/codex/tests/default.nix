@@ -56,6 +56,17 @@ in {
     disablingOpenCodeRemovesService = !(withoutOpenCode.systemd.user.services ? opencode-web);
   };
   checks = {
+    workflowCatalog = pkgs.runCommand "codex-workflow-catalog" {nativeBuildInputs = [cfg.modules.ai.agents.codex.package pkgs.python3];} ''
+      export HOME="$PWD/home" CODEX_HOME="$PWD/home/.codex"
+      root="$HOME/.agents/skills"
+      mkdir -p "$root" "$CODEX_HOME"
+      cp ${cfg.home.file.".codex/nix-config.toml".source} "$CODEX_HOME/config.toml"
+      ${lib.concatMapStringsSep "\n" (name: ''
+        ln -s ${cfg.home.file.".agents/skills/${name}".source} "$root/${name}"
+      '') ["ship-it" "wrap-up" "dispatch" "beads" "conventional-commits"]}
+      codex debug prompt-input | python3 ${./check-catalog.py} "$root"
+      touch "$out"
+    '';
     exporterConfig = pkgs.runCommand "agent-telemetry-exporter-config" {nativeBuildInputs = [pkgs.python3];} ''
       python3 - ${cfg.home.file.".codex/nix-config.toml".source} <<'PY'
       import sys
