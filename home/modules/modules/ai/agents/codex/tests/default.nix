@@ -56,14 +56,14 @@ in {
     disablingOpenCodeRemovesService = !(withoutOpenCode.systemd.user.services ? opencode-web);
   };
   checks = {
-    workflowCatalog = pkgs.runCommand "codex-workflow-catalog" {nativeBuildInputs = [cfg.modules.ai.agents.codex.package pkgs.python3];} ''
+    workflowCatalog = pkgs.runCommand "codex-workflow-catalog" {nativeBuildInputs = [cfg.modules.ai.agents.codex.package (pkgs.python3.withPackages (ps: [ps.pyyaml]))];} ''
       export HOME="$PWD/home" CODEX_HOME="$PWD/home/.codex"
       root="$HOME/.agents/skills"
       mkdir -p "$root" "$CODEX_HOME"
       cp ${cfg.home.file.".codex/nix-config.toml".source} "$CODEX_HOME/config.toml"
       ${lib.concatMapStringsSep "\n" (name: ''
         ln -s ${cfg.home.file.".agents/skills/${name}".source} "$root/${name}"
-      '') ["ship-it" "wrap-up" "dispatch" "beads" "conventional-commits"]}
+      '') (lib.mapAttrsToList (_: skill: skill.name) cfg.modules.ai.registry.skills)}
       codex debug prompt-input | python3 ${./check-catalog.py} "$root"
       touch "$out"
     '';
