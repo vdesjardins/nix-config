@@ -196,6 +196,14 @@ in {
       default = defaultInitLua;
       description = "Rex Lua configuration written to ~/.config/rex/init.lua";
     };
+
+    beadLabels = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = pkgs.stdenv.hostPlatform.isLinux;
+        description = "Label Rex sessions whose label matches a Beads issue ID as '<id> · <repo> · <title>'";
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -287,5 +295,34 @@ in {
           ;
       };
     };
+
+    # Rex 1.1.0-preview.1 ignores `rex.on` handlers in init.lua ("Handlers in
+    # init.lua run from a later version of Rex"), so keep `rex do --all` alive
+    # as a user service tied to rex.service.
+    systemd.user.services.rex-bead-labels =
+      lib.mkIf (
+        cfg.server.enable && cfg.beadLabels.enable && pkgs.stdenv.hostPlatform.isLinux
+      ) {
+        Unit = {
+          Description = "Label Rex sessions with Beads ID, repository, and title";
+          After = ["rex.service"];
+          PartOf = ["rex.service"];
+        };
+        Service = {
+          ExecStart = lib.concatStringsSep " " [
+            (lib.getExe cfg.package)
+            "do"
+            "${./bead-session-labels.lua}"
+            "--all"
+            "git=${lib.getExe pkgs.git}"
+            "bd=${lib.getExe pkgs.beads}"
+          ];
+          Restart = "on-failure";
+          RestartSec = "5s";
+        };
+        Install = {
+          WantedBy = ["rex.service" "default.target"];
+        };
+      };
   };
 }
