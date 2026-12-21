@@ -1,80 +1,102 @@
+# Disable independence and agent targeting, on a home holding only the modules
+# that take part so each variant stays cheap to evaluate.
 {
   flake,
-  homeName,
+  pkgs,
+  system,
 }: let
   lib = flake.inputs.nixpkgs.lib;
-  home = flake.homeConfigurations.${homeName};
-  cfg = home.config;
-  extend = settings: (home.extendModules {modules = [settings];}).config;
+  modules = ../../..;
+  fixture = flake.inputs.home-manager.lib.homeManagerConfiguration {
+    inherit pkgs;
+    extraSpecialArgs = {
+      inherit (flake) inputs;
+      my-packages = flake.packages.${system};
+    };
+    modules =
+      map (name: modules + "/${name}") [
+        "registry"
+        "agents/codex"
+        "agents/opencode"
+        "agents/pi"
+        "tools/diagnose-crash"
+        "skills/flux"
+        "skills/collections"
+        "../shell/nushell"
+      ]
+      ++ [
+        {
+          home = {
+            username = "test";
+            homeDirectory =
+              if pkgs.stdenv.hostPlatform.isDarwin
+              then "/Users/test"
+              else "/home/test";
+            stateVersion = "24.11";
+          };
+          modules.ai = {
+            agents = {
+              codex.enable = true;
+              opencode.enable = true;
+              pi.enable = true;
+            };
+            skills = {
+              flux.enable = true;
+              collections = {
+                enable = true;
+                selections.pstack = ["ketchup"];
+              };
+            };
+          };
+        }
+      ];
+  };
+  extend = settings: (fixture.extendModules {modules = [settings];}).config;
+  enabled = fixture.config;
   disabled = extend {modules.ai.skills.collections.enable = lib.mkForce false;};
-  noPi = extend {modules.ai.agents.pi.enable = lib.mkForce false;};
-  noCodex = extend {modules.ai.agents.codex.enable = lib.mkForce false;};
-  reduced = extend {
-    modules.ai.skills.collections.selections = lib.mkForce {pstack = ["why"];};
+  opencodeOnly = extend {
+    modules.ai.agents = lib.genAttrs ["codex" "pi"] (_: {enable = lib.mkForce false;});
   };
-  optionalSkill = extend {
-    roles.ai.tools.skills.collections.selections.pstack = ["why" "benchmark-checklist" "how"];
+
+  # Skill names installed under each agent's discovery root.
+  installed = c: let
+    under = root: files:
+      lib.sort lib.lessThan (map (lib.removePrefix root)
+        (builtins.filter (lib.hasPrefix root) (builtins.attrNames files)));
+  in {
+    codex = under ".agents/skills/" c.home.file;
+    opencode = under "opencode/skills/" c.xdg.configFile;
+    pi = under ".pi/agent/skills/" c.home.file;
   };
-  pstackCompanions = extend {
-    modules.ai.skills.collections.selections = lib.mkForce {pstack = ["teach" "ketchup-video"];};
+  everywhere = names: {
+    codex = names;
+    opencode = names;
+    pi = names;
   };
-  measurement = extend {
-    modules.ai.skills.collections.selections = lib.mkForce {pstack = ["principle-explain-the-number"];};
-  };
-  verification = extend {
-    modules.ai.skills.collections.selections = lib.mkForce {pstack = ["create-verification-skill" "create-formal-verification-skill"];};
-  };
-  noAgents = extend {
-    modules.ai.agents = lib.genAttrs ["pi" "claude-code" "codex" "antigravity" "opencode"] (_: {enable = lib.mkForce false;});
-  };
-  prefix = ".pi/agent/skills/";
-  present = c: name: builtins.hasAttr (prefix + name) c.home.file;
 in {
-  resolver = import ./resolve.nix {inherit lib;};
-  selected =
-    present cfg "diagnosing-bugs"
-    && present cfg "grilling"
-    && present cfg "writing-for-agents"
-    && present cfg "ketchup-video"
-    && present cfg "ketchup"
-    && present cfg "teach"
-    && present cfg "technical-writing"
-    && present cfg "blast-radius"
-    && present cfg "tdd"
-    && present cfg "correct"
-    && present cfg "sharpen"
-    && present cfg "reframe"
-    && present cfg "in-your-own-words";
-  pstackCompanionExpansion =
-    present pstackCompanions "teach"
-    && present pstackCompanions "bro"
-    && present pstackCompanions "ketchup"
-    && present pstackCompanions "how"
-    && present pstackCompanions "why"
-    && present pstackCompanions "unslop"
-    && !(present pstackCompanions "tdd");
-  principleCompanion = present measurement "benchmark-checklist" && !(present measurement "principle-attack-the-premise");
-  verificationSkills = lib.all (present verification) [
-    "create-verification-skill"
-    "maintain-verification-skill"
-    "create-formal-verification-skill"
-    "maintain-formal-verification-skill"
-    "statechart"
-  ];
-  verificationDefaults = lib.all (present cfg) [
-    "create-verification-skill"
-    "maintain-verification-skill"
-    "create-formal-verification-skill"
-    "maintain-formal-verification-skill"
-    "statechart"
-  ];
-  typescriptExcluded = !((import ../catalog.nix).pstack ? typescript-best-practices) && !(present cfg "typescript-best-practices");
-  moduleDisabled = !(present disabled "diagnosing-bugs");
-  piDisabled = !(present noPi "diagnosing-bugs");
-  codexDisabled = !(builtins.hasAttr ".agents/skills/diagnosing-bugs" noCodex.home.file);
-  removedSelection = !(present reduced "diagnosing-bugs") && present reduced "why" && !(present reduced "grilling");
-  unrelatedSkillSurvives = present disabled "flux";
-  optionalSelection = present optionalSkill "how" && present optionalSkill "diagnosing-bugs" && present optionalSkill "security-and-hardening";
-  routersNotInstalled = !(present cfg "poteto-mode") && !(present cfg "using-agent-skills");
-  allAgentsDisabled = !(present noAgents "diagnosing-bugs") && !(builtins.hasAttr "opencode/skills/diagnosing-bugs" noAgents.xdg.configFile);
+  assertions = {
+    selectionInstalledWithCompanions = installed enabled == everywhere ["bro" "flux" "ketchup"];
+    disablingKeepsUnrelatedSkills = installed disabled == everywhere ["flux"];
+    disabledAgentsReceiveNothing =
+      installed opencodeOnly
+      == {
+        codex = [];
+        opencode = ["bro" "flux" "ketchup"];
+        pi = [];
+      };
+  };
+
+  # Follow the generation's links the way an agent's loader would.
+  installedLayout = pkgs.runCommand "collection-installed-layout" {} ''
+    files=${enabled.home-files}
+    test -L "$files/.agents/skills/ketchup"
+    for root in .agents/skills .config/opencode/skills .pi/agent/skills; do
+      for name in bro ketchup; do
+        grep -Fx "name: $name" "$files/$root/$name/SKILL.md"
+      done
+      grep -F '../bro/SKILL.md' "$files/$root/ketchup/SKILL.md"
+      grep -Fx 'name: bro' "$(realpath "$files/$root/ketchup")/../bro/SKILL.md"
+    done
+    touch $out
+  '';
 }

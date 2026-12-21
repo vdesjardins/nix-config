@@ -20,6 +20,12 @@
   };
   run = selections: resolve {inherit catalog selections;};
   names = selections: map (item: item.name) (run selections);
+  # Companion expansion declared by the audited catalog.
+  audited = selections:
+    lib.sort lib.lessThan (map (item: item.name) (resolve {
+      catalog = import ../catalog.nix;
+      inherit selections;
+    }));
   fails = selections: !(builtins.tryEval (builtins.deepSeq (run selections) true)).success;
 in
   lib.runTests {
@@ -69,5 +75,27 @@ in
         second = ["leaf"];
       };
       expected = true;
+    };
+    testTransitiveAndSharedCompanions = {
+      expr = audited {pstack = ["teach" "ketchup-video"];};
+      expected = ["bro" "how" "ketchup" "ketchup-video" "teach" "unslop" "why"];
+    };
+    testPrincipleCompanion = {
+      expr = audited {pstack = ["principle-explain-the-number"];};
+      expected = ["benchmark-checklist" "principle-explain-the-number"];
+    };
+    testVerificationCompanions = {
+      expr = audited {pstack = ["create-verification-skill" "create-formal-verification-skill"];};
+      expected = [
+        "create-formal-verification-skill"
+        "create-verification-skill"
+        "maintain-formal-verification-skill"
+        "maintain-verification-skill"
+        "statechart"
+      ];
+    };
+    testTypescriptNotOffered = {
+      expr = (import ../catalog.nix).pstack ? typescript-best-practices;
+      expected = false;
     };
   }

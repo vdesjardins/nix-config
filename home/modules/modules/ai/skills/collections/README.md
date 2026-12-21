@@ -124,8 +124,9 @@ instructions and dependencies after updating; compute hashes through targeted
 `nix build` failures. No flake input update is needed.
 
 `tests/default.nix` registers this suite with automatic flake-check discovery.
-The `module-tests` aggregate runs contribution/resolver assertions, builds the
-resource-validated bundle, and runs Pi's loader smoke test. CI runs the x86-64
+The `module-tests` aggregate runs contribution/resolver assertions, checks the
+installed link layout, builds the resource-validated bundle, and runs Pi's loader
+smoke test. CI runs the x86-64
 Linux aggregate; Apple Silicon macOS checks are also exposed by the flake.
 See [the test guide](../../../../../../checks/README.md) to add another suite.
 
@@ -139,20 +140,19 @@ nix develop -c nix build .#checks.x86_64-linux.module-tests --no-link
 nix develop -c prek run -a
 ```
 
-Run resolver and Home Manager contribution tests, replacing the home name:
+Run only the selection and companion rules, which need no Home Manager
+evaluation; `[]` means no failed tests:
 
 ```sh
-nix develop -c nix eval --json --impure --expr '
+nix develop -c nix eval --impure --expr '
   let f = builtins.getFlake (toString ./.);
-  in import ./home/modules/modules/ai/skills/collections/tests/module.nix {
-    flake = f;
-    homeName = "vince@v";
+  in import ./home/modules/modules/ai/skills/collections/tests/resolve.nix {
+    inherit (f.inputs.nixpkgs) lib;
   }'
 ```
 
-All booleans should be `true` and `resolver` should be `[]` (no failed tests).
-This exercises dependency expansion, invalid selections, collisions, selection
-removal, module/agent disable behavior, and preservation of an unrelated skill.
+Disable and agent independence use a minimal Home Manager fixture in
+`tests/module.nix`; default installation is checked on one full home.
 
 For Pi's actual loader, obtain the bundle path and pass the installed Pi
 `dist/core/skills.js` module path as the first argument. This uses temporary
