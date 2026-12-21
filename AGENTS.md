@@ -61,6 +61,20 @@ Home Manager activation does not scan skills.
   standalone files rather than embedding them inline in `.nix` files, so they
   get proper syntax highlighting and pre-commit linting/formatting.
 
+## Upgrade Follow-ups
+
+Mark work that waits on an upgrade with a comment the nix-update workflow can
+detect:
+
+```text
+# WAITING(<package> >= <version>): <what to do>
+```
+
+Omit `>= <version>` when the needed version is unknown, and use the file's
+comment syntax. Remove the marker when the work is done. Label every bead for
+work waiting on an upgrade `upgrade-followup`, including beads filed by hand;
+check `bd list --label upgrade-followup --all` before filing to avoid duplicates.
+
 ## Module Independence
 
 - Keep reusable Nix modules independent. Each module owns its feature's

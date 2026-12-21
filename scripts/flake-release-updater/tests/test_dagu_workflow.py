@@ -960,3 +960,21 @@ def test_dag_follow_up_bead_instructions_and_dagu_beads_path() -> None:
     commit_prompt = main_steps["generate_commit_msg"]["with"]["prompt"]
     assert "/var/lib/dagu/ai-fix-notes.md" in commit_prompt
     assert "bead" in commit_prompt.lower()
+
+
+@pytest.mark.parametrize("outcome", ["success", "failure"])
+def test_dag_upgrade_research_cannot_fail_the_update(outcome: str) -> None:
+    main_dag, _ = _load_dag_docs()
+    step = _step_map(main_dag)["research_upgrades"]
+    assert step["depends"] == ["commit_and_pr"]
+    assert "flake_release_updater.upgrade_research" in step["run"]
+    assert step["timeout_sec"] > 0
+
+    statuses, failed = _simulate_dag(
+        main_dag,
+        params={"UPDATE_FLAKE": "true", "UPDATE_PACKAGES": "true"},
+        step_outcomes={"research_upgrades": outcome},
+    )
+    assert not failed
+    assert statuses["commit_and_pr"] == "success"
+    assert statuses["notify_discord"] == "success"
