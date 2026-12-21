@@ -11,6 +11,7 @@
   withoutCloser = extend {modules.shell.tools.rex.closeEmptySessions.enable = lib.mkForce false;};
   withoutServer = extend {modules.shell.tools.rex.server.enable = lib.mkForce false;};
   closerOf = config: config.systemd.user.services.rex-close-empty-sessions or null;
+  withoutBeadLabels = extend {modules.shell.tools.rex.beadLabels.enable = lib.mkForce false;};
   completionsOf = config: lib.filter (p: lib.getName p == "rex-completions") config.home.packages;
   completions = lib.head (completionsOf cfg);
   nushellSource = lib.findFirst (lib.hasSuffix "-completion.nu") null (lib.splitString "\n" cfg.programs.nushell.extraConfig);
@@ -69,6 +70,10 @@ in {
       closerOf withoutRex == null && closerOf withoutServer == null;
     rexEnabled = cfg.programs.rex.enable && cfg.services.rex.enable;
     rexUserServiceConfigured = cfg.systemd.user.services ? rex;
+    rexBeadLabelsServiceConfigured = cfg.systemd.user.services ? rex-bead-labels;
+    disablingRexBeadLabelsRemovesService =
+      withoutBeadLabels.systemd.user.services ? rex
+      && !(withoutBeadLabels.systemd.user.services ? rex-bead-labels);
     rexConfigManaged = cfg.xdg.configFile ? "rex/init.lua";
     rexUsesLocalSocketOnly = cfg.services.rex.extraListen == [] && !cfg.services.rex.allowAnonymous;
     rexTailscaleConfigured =
@@ -81,6 +86,7 @@ in {
       && !withoutRex.services.rex.enable
       && !withoutRex.services.rex.tailscale.enable
       && !(withoutRex.systemd.user.services ? rex)
+      && !(withoutRex.systemd.user.services ? rex-bead-labels)
       && !(withoutRex.xdg.configFile ? "rex/init.lua");
     rexSkillRegistered = cfg.modules.ai.registry.skills ? rex;
     rexSkillInstalledForAgents = cfg.home.file ? ".claude/skills/rex" && cfg.home.file ? ".agents/skills/rex";
@@ -138,6 +144,13 @@ in {
         export HOME="$TMPDIR/home" XDG_RUNTIME_DIR="$TMPDIR/run"
         mkdir -p -m 700 "$HOME" "$XDG_RUNTIME_DIR"
         bash ${./close-empty-sessions.sh} ${lib.escapeShellArg (closerOf cfg).Service.ExecStart}
+        touch "$out"
+      '';
+    rexBeadLabels =
+      pkgs.runCommand "rex-bead-labels-check" {
+        nativeBuildInputs = [pkgs.lua5_1];
+      } ''
+        lua ${./bead-session-labels-test.lua} ${../bead-session-labels.lua}
         touch "$out"
       '';
   };
