@@ -21,5 +21,6 @@ in {
 
   config = lib.mkIf cfg.enable {
     home.packages = [cfg.package];
+    modules.shell.tools.leaf.browserPackage = lib.mkDefault cfg.package;
   };
 }

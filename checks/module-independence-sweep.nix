@@ -74,6 +74,7 @@
     ++ lib.optionals (name == "shell/tools/atuin") ["ai/agents/codex" "ai/agents/claude-code" "ai/agents/pi" "ai/agents/opencode" "ai/tools/diagnose-crash" "shell/nushell"]
     ++ lib.optional (name == "ai/agents/pi") "shell/nushell"
     ++ lib.optionals (name == "shell/tools/leaf") (["shell/tools/rex"] ++ baseDepIds "shell/tools/rex")
+    ++ lib.optionals (name == "shell/tools/terminal-browser") (["shell/tools/leaf"] ++ baseDepIds "shell/tools/leaf")
     ++ lib.optionals (name == "shell/tools/rex") ["ai/agents/antigravity" "ai/agents/codex" "ai/agents/claude-code" "ai/tools/diagnose-crash" "shell/nushell"]
     ++ lib.optional (name == "shell/tools/claude") "ai/tools/diagnose-crash"
     ++ lib.optional (builtins.elem name ["ai/tools/hex" "desktop/extensions/rofi" "desktop/extensions/shortcut-overlay" "desktop/extensions/desktop-toggles" "desktop/tools/screen-recorder" "desktop/tools/ocr" "desktop/tools/satty"]) "desktop/window-managers/niri"

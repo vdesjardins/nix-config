@@ -3,11 +3,15 @@
 Home Manager installs Leaf v0.22.1, its shell completions and its seven upstream
 skills. It validates the generated TOML with `leaf config check`. The bundled
 reader, Git, diff, PR, plan review and whiteboard are available on a fresh
-installation. PDF and HTML use Leaf's default reader.
+installation. When a browser package is registered via `browserPackage` (as
+`modules.shell.tools.terminal-browser` does on `v`), Leaf is wrapped with it on
+`PATH` and `[reader] pdf` and `html` default to `"browser"` (override via
+`modules.shell.tools.leaf.reader.{pdf,html}`).
 
 ## Rex palette
 
-The generated Rex configuration loads the upstream plugin. On a read-only
+The generated Rex configuration loads the upstream plugin, including
+**Leaf: Open Browser** (`leaf_browser`). On a read-only
 configuration, **Open** appears at idle and ordinary state-write failures are
 silent. When a document opens, the failed write prevents Leaf from requesting
 a palette reload, so **Ask Agent About Selection** can stay hidden until Rex

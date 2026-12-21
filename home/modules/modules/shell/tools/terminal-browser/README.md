@@ -1,7 +1,10 @@
 # Terminal Browser
 
 [Terminal Browser](https://terminal-browser.com/) from the pinned `llm-agents`
-input. `leaf browser` finds it on `PATH`.
+input. When enabled alongside Leaf, it registers itself as
+`modules.shell.tools.leaf.browserPackage` so `leaf browser` and browser-backed
+PDF/HTML opening find it on `PATH` even from minimal environments such as Rex
+palette actions.
 
 ```nix
 modules.shell.tools.terminal-browser.enable = true;
