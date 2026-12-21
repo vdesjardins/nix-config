@@ -15,6 +15,7 @@
       "shell/tools/leaf"
       "shell/tools/rex"
       "ai/registry"
+      "ai/tools/crit"
       "ai/agents/antigravity"
       "ai/agents/codex"
       "ai/agents/claude-code"
@@ -30,6 +31,7 @@
       modules = [{modules.shell.tools.terminal-browser.enable = lib.mkForce false;}];
     }).config;
   shortcutsFile = "terminal-browser/shortcuts.json";
+  openCommand = cfg.modules.ai.tools.crit.openCommand;
   rexInit = cfg.modules.shell.tools.rex.config + cfg.modules.shell.tools.rex.extraConfig;
 in {
   systems = ["x86_64-linux"];
@@ -38,6 +40,8 @@ in {
     installedOnV = lib.elem package cfg.home.packages;
     disableRemovesPackage = !(lib.elem package disabled.home.packages);
     disableRemovesShortcuts = !(disabled.xdg.configFile ? ${shortcutsFile});
+    registersCritOpenerOnV = lib.hasSuffix "/bin/terminal-browser-open-url" openCommand;
+    disableUnregistersCritOpener = disabled.modules.ai.tools.crit.openCommand == null;
     addedChordsUnboundInRexOnV = lib.all (chord: !(lib.hasInfix ''"${chord}"'' rexInit)) ["alt+d" "alt+p"];
   };
 
@@ -72,6 +76,15 @@ in {
       JS
       node identity.js "$dist/cli/dist/main.js"
       node identity.js "$dist/browser/dist/main.js"
+      # Stand in for Rex to see what the registered opener asks it to do.
+      mkdir stub
+      printf '#!${pkgs.runtimeShell}\nprintf "%%s\\n" "$@" > "$TMPDIR/rex-args"\n' > stub/rex
+      chmod +x stub/rex
+      if env -u REX_BLOCK PATH="$PWD/stub:$PATH" ${openCommand} http://127.0.0.1:1; then exit 1; fi
+      test ! -e rex-args
+      REX_BLOCK=block:1 PATH="$PWD/stub:$PATH" ${openCommand} http://127.0.0.1:1
+      printf '%s\n' split -b block:1 -- ${lib.getExe package} open http://127.0.0.1:1 | diff - rex-args
+
       touch "$out"
     '';
 }

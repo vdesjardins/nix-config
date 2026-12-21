@@ -10,6 +10,12 @@ palette actions.
 modules.shell.tools.terminal-browser.enable = true;
 ```
 
+## Crit reviews
+
+The module registers `modules.ai.tools.crit.openCommand`. From a Rex pane
+(`REX_BLOCK` set), `/crit` opens the review in a Terminal Browser split;
+elsewhere crit uses the default browser.
+
 ## Shortcuts
 
 `shortcuts` is written to `~/.config/terminal-browser/shortcuts.json`. The
