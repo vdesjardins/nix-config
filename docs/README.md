@@ -12,6 +12,11 @@ notes. See also
 [AGENT_SKILL_INSTALL_MATRIX.md](./AGENT_SKILL_INSTALL_MATRIX.md) for the full
 inventory and D1–D14 decisions.
 
+### [Pushing Local Builds to the Binary Cache](./PUSH_CACHE.md)
+
+`nix run .#push-cache -- <installable>` seeds `cache.kube-stack.org` with
+locally built paths.
+
 ### [Flake Stable-Release Input Updates](./FLAKE_RELEASE_UPDATES.md)
 
 Operator policy, `# nix-update:` annotation examples, CLI dry-run/apply usage,

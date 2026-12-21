@@ -32,8 +32,11 @@ in {
         ControlPersist = "5m";
         ControlPath = "~/.ssh/controlmasters/%r@%h:%p";
 
-        UserKnownHostsFile =
-          toString (mkOutOfStoreSymlink "${configDirectory}/shell/tools/ssh/config/known_hosts");
+        # ssh records newly accepted keys in the first, mutable file only; the
+        # second pins hosts that automation reaches non-interactively.
+        UserKnownHostsFile = "${
+          mkOutOfStoreSymlink "${configDirectory}/shell/tools/ssh/config/known_hosts"
+        } ${./pinned_known_hosts}";
       };
     };
   };
