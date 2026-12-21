@@ -4,11 +4,11 @@ This directory contains comprehensive documentation for the nix-config project.
 
 ## Documentation Index
 
-### [Agent Skill Registry](./AGENT_SKILL_REGISTRY.md)
+### [AI Agent Registry](./AI_AGENT_REGISTRY.md)
 
-Extension API for registering new AI agent skill targets and skill providers
-with `modules.ai.registry`, build-time SkillSpector validation, and migration
-compatibility notes. See also
+Extension API of `modules.ai.registry`: skill targets and providers, MCP server
+definitions, build-time SkillSpector validation, and migration compatibility
+notes. See also
 [AGENT_SKILL_INSTALL_MATRIX.md](./AGENT_SKILL_INSTALL_MATRIX.md) for the full
 inventory and D1–D14 decisions.
 

@@ -1,16 +1,23 @@
-# Agent Skill Registry
+# AI Agent Registry
 
-AI agent skill installation is decoupled through a neutral Home Manager registry
-(`home/modules/modules/ai/registry/default.nix`). Agent modules register where
-they discover skills, skill providers register what they supply, and the
-registry renders `home.file` and `xdg.configFile` links once without any
-cross-module `enable` reads.
+What AI agents consume is declared once in a neutral Home Manager registry,
+`modules.ai.registry` (`home/modules/modules/ai/registry/`), without any
+cross-module `enable` reads. It holds:
 
-## How It Works
+- [skills](#skills): providers register skills, agent modules register where
+  they discover them, and the registry links them;
+- [MCP servers](#mcp-servers): providers register servers, and each agent module
+  renders them in its own schema.
+
+## Skills
+
+### How It Works
 
 - **Agent targets** (`modules.ai.registry.targets.<id>`) declare a discovery
   root relative to `$HOME` (`base = "home"`) or `xdg.configHome`
-  (`base = "xdgConfig"`).
+  (`base = "xdgConfig"`). Set `recursive = true` for an agent that does not
+  enter symlinked skill directories (zaly): every skill is then a real directory
+  of per-file links.
 - **Skill providers** (`modules.ai.registry.skills.<id>`) declare one or more
   skills with a `directory` or `file` layout and a Nix store `source`.
 - **Renderer** (`modules.ai.registry`) composes every valid target and skill
@@ -22,7 +29,7 @@ cross-module `enable` reads.
 Registration is inert when only one side is present: targets without skills or
 skills without targets emit no files.
 
-## Adding a New Agent Target
+### Adding a New Agent Target
 
 1. In your agent module (`home/modules/modules/ai/agents/<agent>/default.nix`),
    register the target unconditionally inside `lib.mkIf cfg.enable`:
@@ -47,7 +54,7 @@ skills without targets emit no files.
 4. Keep `root` a clean relative path: empty segments, `.` segments, `..`
    segments, and leading/trailing slashes fail evaluation with an assertion.
 
-### Built-in Targets
+#### Built-in Targets
 
 | Agent | Option | Base | Root |
 | --- | --- | --- | --- |
@@ -56,15 +63,16 @@ skills without targets emit no files.
 | Codex | `modules.ai.agents.codex.enable` | `home` | `.agents/skills` |
 | OpenCode | `modules.ai.agents.opencode.enable` | `xdgConfig` | `opencode/skills` |
 | Pi | `modules.ai.agents.pi.enable` | `home` | `.pi/agent/skills` |
+| Zaly | `modules.ai.agents.zaly.enable` | `xdgConfig` | `zaly/skills` |
 
-## Adding a New Skill Provider
+### Adding a New Skill Provider
 
 Register each skill under `modules.ai.registry.skills.<id>` inside your
 provider's `lib.mkIf cfg.enable` block. The attribute key `<id>` must be unique
 across providers; `name` defaults to `<id>` and sets the installed directory
 name (`<root>/<name>`).
 
-### Directory Skill (Store Symlink)
+#### Directory Skill (Store Symlink)
 
 Links `source` directly as `<root>/<name>`:
 
@@ -74,7 +82,7 @@ config = lib.mkIf cfg.enable {
 };
 ```
 
-### Local Repository Skill (`recursive = true`)
+#### Local Repository Skill (`recursive = true`)
 
 For local skill directories maintained inside this repository, filter out Nix
 and test files with `mkSkillSource` (`lib/skill-source.nix`) so Home Manager
@@ -99,7 +107,7 @@ in {
 `recursive = true` is valid only with `layout = "directory"` and creates a real
 directory containing per-file symlinks to the Nix store.
 
-### Single-File Skill (`layout = "file"`)
+#### Single-File Skill (`layout = "file"`)
 
 Links a single markdown file as `<root>/<name>/SKILL.md` (creating a real
 parent directory):
@@ -113,20 +121,20 @@ config = lib.mkIf cfg.enable {
 };
 ```
 
-### Bundles and Collections
+#### Bundles and Collections
 
 Register one attribute per skill (e.g., via `lib.genAttrs` or `lib.listToAttrs`)
 inside the provider's enable guard. Keep non-skill integrations (packages,
 commands, plugins, permissions) in the provider module as before.
 
-### Module Independence Registration
+#### Module Independence Registration
 
 Add your provider module path to `skillProviderModules` in
 `checks/module-independence-sweep.nix` so isolated-module checks include
 `ai/registry` as an explicit dependency. Do not read sibling
 `config.modules.ai.agents.*` options from a skill provider.
 
-## Validation and Constraints
+### Validation and Constraints
 
 - **Collision detection:** Registering two different skill IDs that resolve to
   the same absolute `<root>/<name>` slot fails Home Manager evaluation with an
@@ -143,7 +151,43 @@ Add your provider module path to `skillProviderModules` in
   `home/modules/modules/ai/registry/tests/default.nix` and
   `checks/skillspector/tests/default.nix` for reference patterns.
 
-## Compatibility Changes
+## MCP Servers
+
+`modules.ai.registry.mcpServers` (implemented in `registry/mcp.nix`) holds one
+neutral definition per server, keyed by the name agents see.
+
+### Registering a Server
+
+Register the server once, inside the provider module's enable guard. Do not
+write per-agent entries:
+
+```nix
+modules.ai.registry.mcpServers.<name> = {
+  command = lib.getExe cfg.package; # or: transport = "http"; url = "...";
+  args = ["serve"];
+  env = ["API_TOKEN"]; # variable names only
+  enabled = false; # opt-in; default is true
+  agents.pi.enabled = false; # optional per-agent override
+};
+```
+
+A `stdio` server (the default) needs `command` and accepts `args` and `env`. An
+`http` server takes only `url`. Invalid definitions fail evaluation. `env` holds
+variable names, never values, so secrets stay out of the Nix store.
+
+### Consuming Servers
+
+Each agent module (`antigravity`, `claude-code`, `codex`, `opencode`, `pi`,
+`zaly`, and Neovim) calls `modules.ai.registry.resolveMcp "<agent>"` inside its
+own enable guard and renders its native schema. The result has the per-agent
+`enabled` overrides applied. To add a consumer or change how one spells a
+transport or credential, edit that agent module. Its native `mcpServers` option
+still accepts entries that only make sense for that agent.
+
+For packaging and module layout of a new server, see the
+[MCP guide](MCP_BOOTSTRAP_GUIDE.md).
+
+## Skill Compatibility Changes
 
 Migrating from hardcoded per-agent links to `modules.ai.registry` introduced
 the following intentional behavior changes (documented in detail in
