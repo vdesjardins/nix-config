@@ -1,5 +1,6 @@
 {
   flake,
+  lib,
   pkgs,
   system,
   ...
@@ -10,17 +11,43 @@
     then "inf10906@FCV4TW0H2P"
     else "vince@v";
   home = flake.homeConfigurations.${homeName}.config;
-  results = import ./module.nix {inherit flake homeName;};
+  fixture = import ./module.nix {inherit flake pkgs system;};
   bundle = home.modules.ai.skills.collections.bundle;
   pi = home.modules.ai.agents.pi.package;
+  present = name: builtins.hasAttr ".pi/agent/skills/${name}" home.home.file;
 in {
   systems = ["x86_64-linux" "aarch64-darwin"];
   assertions =
-    removeAttrs results ["resolver"]
+    fixture.assertions
     // {
-      resolver = results.resolver == [];
+      resolver = import ./resolve.nix {inherit lib;} == [];
+      roleSelectionsForwarded =
+        home.modules.ai.skills.collections.selections
+        == home.roles.ai.tools.skills.collections.selections;
+      defaultsInstalled = lib.all present [
+        "diagnosing-bugs"
+        "grilling"
+        "writing-for-agents"
+        "ketchup-video"
+        "ketchup"
+        "teach"
+        "technical-writing"
+        "blast-radius"
+        "tdd"
+        "correct"
+        "sharpen"
+        "reframe"
+        "in-your-own-words"
+        "create-verification-skill"
+        "maintain-verification-skill"
+        "create-formal-verification-skill"
+        "maintain-formal-verification-skill"
+        "statechart"
+      ];
+      excludedSkillsNotInstalled = !(lib.any present ["typescript-best-practices" "poteto-mode" "using-agent-skills"]);
     };
   checks = {
+    installed-layout = fixture.installedLayout;
     # Building the bundle runs its local-link/resource validator.
     resources = bundle;
     companion-links = pkgs.runCommand "collection-companion-links" {nativeBuildInputs = [pkgs.python3];} ''
