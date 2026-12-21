@@ -297,9 +297,28 @@ steps:
         --changed-files-file /var/lib/dagu/changed-files.txt \
         --result-json-out /var/lib/dagu/last-update-result.json
 
-  - name: notify_discord
+  # Runs after the PR exists so neither a failure nor a stray edit can affect the update.
+  - name: research_upgrades
     depends:
       - commit_and_pr
+    preconditions:
+      - condition: "${HAS_CHANGES}"
+        expected: "true"
+    continue_on:
+      failure: true
+      skipped: true
+    timeout_sec: 3600
+    working_dir: /var/lib/nix-auto-update/repo
+    run: |
+      set -euo pipefail
+      nix develop -c env PYTHONPATH=scripts/flake-release-updater \
+        python3 -P -s -m flake_release_updater.upgrade_research \
+        --model "${PI_MODEL}" \
+        --thinking "${PI_THINKING}"
+
+  - name: notify_discord
+    depends:
+      - research_upgrades
     preconditions:
       - condition: "${HAS_CHANGES}"
         expected: "true"
