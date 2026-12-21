@@ -19,6 +19,11 @@
       "shared.json:${sharedFile}"
     ];
 
+  resize = direction: px: {
+    command = "pane.resize";
+    args = {inherit direction px;};
+  };
+
   mkSkill = {
     name,
     description,
@@ -108,10 +113,14 @@ in {
             "ctrl-space l" = "pane.go:right";
             "ctrl-space v" = "pane.split:right";
             "ctrl-space s" = "pane.split:down";
-            "alt-h" = "pane.resize:left";
-            "alt-j" = "pane.resize:down";
-            "alt-k" = "pane.resize:up";
-            "alt-l" = "pane.resize:right";
+            "alt-h" = resize "left" 10;
+            "alt-j" = resize "down" 10;
+            "alt-k" = resize "up" 10;
+            "alt-l" = resize "right" 10;
+            "alt-shift-h" = resize "left" 50;
+            "alt-shift-j" = resize "down" 50;
+            "alt-shift-k" = resize "up" 50;
+            "alt-shift-l" = resize "right" 50;
             "ctrl-alt-h" = "pane.swap:left";
             "ctrl-alt-j" = "pane.swap:down";
             "ctrl-alt-k" = "pane.swap:up";

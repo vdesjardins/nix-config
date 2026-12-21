@@ -6,14 +6,26 @@
 }: let
   backend = my-packages.vimPlugins-smart-splits-backend-tmux;
 in {
-  programs.tmux.extraConfig = lib.mkIf config.modules.desktop.editors.nixvim.enable "run-shell ${backend}/smart-splits.tmux";
+  # The backend only binds the fine step, so the coarse keys are bound here with
+  # the same Neovim passthrough.
+  programs.tmux.extraConfig = lib.mkIf config.modules.desktop.editors.nixvim.enable ''
+    set-option -g @smart-splits_resize_step_size 1
+    run-shell ${backend}/smart-splits.tmux
+    bind-key -n M-H if-shell -F '#{@pane-is-vim}' 'send-keys M-H' 'resize-pane -L 5'
+    bind-key -n M-J if-shell -F '#{@pane-is-vim}' 'send-keys M-J' 'resize-pane -D 5'
+    bind-key -n M-K if-shell -F '#{@pane-is-vim}' 'send-keys M-K' 'resize-pane -U 5'
+    bind-key -n M-L if-shell -F '#{@pane-is-vim}' 'send-keys M-L' 'resize-pane -R 5'
+  '';
 
   programs.nixvim = {
     extraPlugins = [backend];
 
     plugins.smart-splits = {
       enable = true;
-      settings.mux.backend = "smart-splits-backend-tmux";
+      settings = {
+        mux.backend = "smart-splits-backend-tmux";
+        resize.amount = 1;
+      };
     };
 
     keymaps = [
@@ -43,6 +55,30 @@ in {
         key = "<A-l>";
         action.__raw = ''require("smart-splits").resize_right'';
         options.desc = "Resize Buffer Right";
+      }
+      {
+        mode = "n";
+        key = "<A-H>";
+        action.__raw = ''function() require("smart-splits").resize_left(5) end'';
+        options.desc = "Resize Buffer Left (coarse)";
+      }
+      {
+        mode = "n";
+        key = "<A-J>";
+        action.__raw = ''function() require("smart-splits").resize_down(5) end'';
+        options.desc = "Resize Buffer Down (coarse)";
+      }
+      {
+        mode = "n";
+        key = "<A-K>";
+        action.__raw = ''function() require("smart-splits").resize_up(5) end'';
+        options.desc = "Resize Buffer Up (coarse)";
+      }
+      {
+        mode = "n";
+        key = "<A-L>";
+        action.__raw = ''function() require("smart-splits").resize_right(5) end'';
+        options.desc = "Resize Buffer Right (coarse)";
       }
 
       # moving between splits

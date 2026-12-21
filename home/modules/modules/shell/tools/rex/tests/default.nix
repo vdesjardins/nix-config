@@ -121,10 +121,14 @@ in {
       REX_CONFIG=${cfg.xdg.configFile."rex/init.lua".source} ${lib.getExe cfg.programs.rex.package} config check >/dev/null
       grep -q 'rex.bind("ctrl+space>z", "pane.zoom")' ${cfg.xdg.configFile."rex/init.lua".source}
       grep -q 'rex.bind("ctrl+space>v", "pane.split", { direction = "right" })' ${cfg.xdg.configFile."rex/init.lua".source}
-      grep -q 'rex.bind("alt+h", "pane.resize", { direction = "left", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
-      grep -q 'rex.bind("alt+j", "pane.resize", { direction = "down", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
-      grep -q 'rex.bind("alt+k", "pane.resize", { direction = "up", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
-      grep -q 'rex.bind("alt+l", "pane.resize", { direction = "right", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("alt+h", "pane.resize", { direction = "left", amount = 1 })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("alt+j", "pane.resize", { direction = "down", amount = 1 })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("alt+k", "pane.resize", { direction = "up", amount = 1 })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("alt+l", "pane.resize", { direction = "right", amount = 1 })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("alt+shift+h", "pane.resize", { direction = "left", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("alt+shift+j", "pane.resize", { direction = "down", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("alt+shift+k", "pane.resize", { direction = "up", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("alt+shift+l", "pane.resize", { direction = "right", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
       touch "$out"
     '';
     rexCloseEmptySessions =

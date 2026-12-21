@@ -50,10 +50,14 @@ in {
       keybind = ctrl+space>v=new_split:right
       keybind = ctrl+space>s=new_split:down
 
-      keybind = alt+h=resize_split:left,50
-      keybind = alt+k=resize_split:up,50
-      keybind = alt+j=resize_split:down,50
-      keybind = alt+l=resize_split:right,50
+      keybind = alt+h=resize_split:left,10
+      keybind = alt+k=resize_split:up,10
+      keybind = alt+j=resize_split:down,10
+      keybind = alt+l=resize_split:right,10
+      keybind = alt+shift+h=resize_split:left,50
+      keybind = alt+shift+k=resize_split:up,50
+      keybind = alt+shift+j=resize_split:down,50
+      keybind = alt+shift+l=resize_split:right,50
 
       keybind = ctrl+h=goto_split:left
       keybind = ctrl+k=goto_split:top
