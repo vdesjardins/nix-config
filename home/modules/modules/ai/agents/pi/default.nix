@@ -135,12 +135,26 @@ in {
     # Keep codemode enabled alongside the selected startup tools and load the
     # Home Manager Bash aliases for !/!! commands.
     modules.ai.agents.pi = {
-      mcpServers = mkIf cfg.radius.enable {
-        radius = {
-          url = "https://radius.pi.dev/mcp";
-          auth.provider = "radius";
-        };
-      };
+      mcpServers = lib.mkMerge [
+        (lib.mapAttrs (_: server:
+            {inherit (server) enabled;}
+            // (
+              if server.transport == "http"
+              then {inherit (server) url;}
+              else
+                {inherit (server) command args;}
+                // lib.optionalAttrs (server.env != []) {
+                  env = lib.genAttrs server.env (name: "\${${name}}");
+                }
+            ))
+          (config.modules.ai.registry.resolveMcp "pi"))
+        (mkIf cfg.radius.enable {
+          radius = {
+            url = "https://radius.pi.dev/mcp";
+            auth.provider = "radius";
+          };
+        })
+      ];
 
       settings = {
         defaultTools = lib.mkAfter ["+codemode"];

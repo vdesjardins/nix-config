@@ -54,7 +54,7 @@ in {
       isolatedHyprland = (compositor "hyprland").wayland.windowManager.hyprland.settings.bind != [];
       isolatedNixvim = let
         cfg = isolated (modulesRoot + "/desktop/editors/nixvim") {
-          imports = [flake.homeModules.nixvim];
+          imports = [flake.homeModules.nixvim (modulesRoot + "/ai/registry")];
           modules.desktop.editors.nixvim.enable = true;
         };
       in
@@ -283,6 +283,24 @@ in {
         exit 1
       fi
       grep -q ":2: \[CROSS_MODULE_CONFIG_READ\]" regbad.err
+
+      cat > home/modules/modules/shell/demo/mcp-ok.nix <<'EOF'
+      {config, ...}: {
+        r = config.modules.ai.registry.resolveMcp "demo";
+      }
+      EOF
+      ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/mcp-ok.nix
+
+      cat > home/modules/modules/shell/demo/mcp-bad.nix <<'EOF'
+      {config, ...}: {
+        s = config.modules.ai.registry.mcpServers;
+      }
+      EOF
+      if ${moduleIndependenceHook.entry} home/modules/modules/shell/demo/mcp-bad.nix 2> mcpbad.err; then
+        echo "Expected non-consumer MCP registry server read to fail" >&2
+        exit 1
+      fi
+      grep -q ":2: \[CROSS_MODULE_CONFIG_READ\]" mcpbad.err
 
       # Finding 6: fail closed on unknown namespace and symlinks
       cat > outside.nix <<'EOF'

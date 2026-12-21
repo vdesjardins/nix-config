@@ -15,50 +15,9 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules = {
-      desktop.editors.nixvim.ai.mcpServers.git = {
-        command = getExe cfg.package;
-      };
-
-      ai.agents = {
-        antigravity.mcpServers.git = {
-          command = getExe cfg.package;
-          args = [];
-          disabled = true;
-        };
-
-        codex.mcpServers.git = {
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-
-        claude-code.mcpServers.git = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-
-        pi.mcpServers.git = {
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-
-        zaly.mcpServers.git = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-      };
-    };
-
-    modules.ai.agents.opencode.mcpServers.git = {
+    modules.ai.registry.mcpServers.git = {
+      command = getExe cfg.package;
       enabled = false;
-      type = "local";
-      command = [(getExe cfg.package)];
     };
   };
 }

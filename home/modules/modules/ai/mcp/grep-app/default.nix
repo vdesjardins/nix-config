@@ -12,40 +12,8 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules = {
-      desktop.editors.nixvim.ai.mcpServers.grep-app = {
-        url = "https://mcp.grep.app";
-      };
-
-      ai.agents = {
-        antigravity.mcpServers.grep-app = {
-          serverUrl = "https://mcp.grep.app";
-        };
-
-        codex.mcpServers.grep-app = {
-          url = "https://mcp.grep.app";
-        };
-
-        claude-code.mcpServers.grep-app = {
-          type = "http";
-          url = "https://mcp.grep.app";
-        };
-
-        pi.mcpServers.grep-app = {
-          url = "https://mcp.grep.app";
-          enabled = true;
-        };
-
-        zaly.mcpServers.grep-app = {
-          type = "http";
-          url = "https://mcp.grep.app";
-          enabled = true;
-        };
-      };
-    };
-
-    modules.ai.agents.opencode.mcpServers.grep-app = {
-      type = "remote";
+    modules.ai.registry.mcpServers.grep-app = {
+      transport = "http";
       url = "https://mcp.grep.app";
     };
   };

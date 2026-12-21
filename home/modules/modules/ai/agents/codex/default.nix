@@ -95,6 +95,30 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    modules.ai = {
+      agents.codex.mcpServers =
+        lib.mapAttrs (_: server:
+          {inherit (server) enabled;}
+          // (
+            if server.transport == "http"
+            then {inherit (server) url;}
+            else
+              {inherit (server) command args;}
+              // lib.optionalAttrs (server.env != []) {env_vars = server.env;}
+          ))
+        (config.modules.ai.registry.resolveMcp "codex");
+
+      registry.targets.codex = {
+        base = "home";
+        root = ".agents/skills";
+        directoryLinks = true;
+      };
+
+      tools.diagnose-crash.agents.codex = {
+        command = "codex";
+      };
+    };
+
     home = {
       packages = [cfg.package] ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [pkgs.bubblewrap];
       file = {
@@ -114,16 +138,6 @@ in {
         ]}
         fi
       '';
-    };
-
-    modules.ai.registry.targets.codex = {
-      base = "home";
-      root = ".agents/skills";
-      directoryLinks = true;
-    };
-
-    modules.ai.tools.diagnose-crash.agents.codex = {
-      command = "codex";
     };
   };
 }

@@ -22,64 +22,10 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules = {
-      desktop.editors.nixvim.ai.mcpServers.exa = {
-        command = getExe cfg.package;
-        env = {
-          EXA_API_KEY = "";
-        };
-      };
-
-      ai.agents = {
-        antigravity.mcpServers.exa = {
-          command = getExe cfg.package;
-          args = [];
-          disabled = true;
-          # Credentials and other session variables are inherited at runtime.
-        };
-
-        codex.mcpServers.exa = {
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-          env_vars = ["EXA_API_KEY"];
-        };
-
-        claude-code.mcpServers.exa = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-
-        pi.mcpServers.exa = {
-          command = getExe cfg.package;
-          args = [];
-          env = {
-            EXA_API_KEY = "\${EXA_API_KEY}";
-          };
-          enabled = false;
-        };
-
-        zaly.mcpServers.exa = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = [];
-          env = {
-            EXA_API_KEY = "\${EXA_API_KEY}";
-          };
-          enabled = false;
-        };
-      };
-    };
-
-    modules.ai.agents.opencode.mcpServers.exa = {
+    modules.ai.registry.mcpServers.exa = {
+      command = getExe cfg.package;
+      env = ["EXA_API_KEY"];
       enabled = false;
-      type = "local";
-      command = [(getExe cfg.package)];
-      environment = {
-        EXA_API_KEY = "{env:EXA_API_KEY}";
-      };
     };
 
     home.sessionVariables.EXA_API_KEY = cfg.exaApiKey;

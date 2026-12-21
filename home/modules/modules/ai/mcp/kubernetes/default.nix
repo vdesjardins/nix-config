@@ -15,50 +15,9 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules = {
-      desktop.editors.nixvim.ai.mcpServers.kubernetes = {
-        command = getExe cfg.package;
-      };
-
-      ai.agents = {
-        antigravity.mcpServers.kubernetes = {
-          command = getExe cfg.package;
-          args = [];
-          disabled = true;
-        };
-
-        codex.mcpServers.kubernetes = {
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-
-        claude-code.mcpServers.kubernetes = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-
-        pi.mcpServers.kubernetes = {
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-
-        zaly.mcpServers.kubernetes = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-      };
-    };
-
-    modules.ai.agents.opencode.mcpServers.kubernetes = {
+    modules.ai.registry.mcpServers.kubernetes = {
+      command = getExe cfg.package;
       enabled = false;
-      type = "local";
-      command = [(getExe cfg.package)];
     };
   };
 }

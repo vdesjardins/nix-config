@@ -71,6 +71,17 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    modules.ai.agents.antigravity.mcpServers =
+      lib.mapAttrs (_: server:
+        {disabled = !server.enabled;}
+        // (
+          if server.transport == "http"
+          then {serverUrl = server.url;}
+          # Credentials and other session variables are inherited at runtime.
+          else {inherit (server) command args;}
+        ))
+      (config.modules.ai.registry.resolveMcp "antigravity");
+
     home = {
       packages = [wrappedPackage];
       file = {

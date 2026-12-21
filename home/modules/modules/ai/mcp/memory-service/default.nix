@@ -15,48 +15,9 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules = {
-      desktop.editors.nixvim.ai.mcpServers.memory_service = {
-        command = getExe cfg.package;
-        args = ["server"];
-      };
-
-      ai.agents = {
-        antigravity.mcpServers.memory_service = {
-          command = getExe cfg.package;
-          args = ["server"];
-        };
-
-        codex.mcpServers.memory_service = {
-          command = getExe cfg.package;
-          args = ["server"];
-        };
-
-        claude-code.mcpServers.memory_service = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = ["server"];
-        };
-
-        pi.mcpServers.memory_service = {
-          command = getExe cfg.package;
-          args = ["server"];
-          enabled = true;
-        };
-
-        zaly.mcpServers.memory_service = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = ["server"];
-          enabled = true;
-        };
-      };
-    };
-
-    modules.ai.agents.opencode.mcpServers.memory_service = {
-      enabled = true;
-      type = "local";
-      command = [(getExe cfg.package) "server"];
+    modules.ai.registry.mcpServers.memory_service = {
+      command = getExe cfg.package;
+      args = ["server"];
     };
   };
 }

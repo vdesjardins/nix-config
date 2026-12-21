@@ -28,6 +28,22 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    modules.ai.agents.claude-code.mcpServers =
+      lib.mapAttrs (_: server:
+        {inherit (server) enabled;}
+        // (
+          if server.transport == "http"
+          then {
+            type = "http";
+            inherit (server) url;
+          }
+          else {
+            type = "stdio";
+            inherit (server) command args;
+          }
+        ))
+      (config.modules.ai.registry.resolveMcp "claude-code");
+
     programs.claude-code = {
       enable = true;
       inherit (cfg) package mcpServers;
