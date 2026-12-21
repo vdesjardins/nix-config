@@ -20,7 +20,7 @@ in {
       awslogs
       eks-node-viewer
       eksctl
-      # TODO: Re-enable ssm-session-manager-plugin once nixpkgs fixes vendor issues
+      # WAITING(ssm-session-manager-plugin): re-enable once nixpkgs fixes vendor issues
       # ssm-session-manager-plugin
     ];
 

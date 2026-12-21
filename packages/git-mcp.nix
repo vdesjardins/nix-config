@@ -43,9 +43,8 @@ stdenv.mkDerivation (finalAttrs: {
 
   dontNpmPrune = true;
 
-  # TODO: wrangler does not support to override the temp directory created at
-  # the base of project. A patch will be required or submit a pr and cross fingers that
-  # it is accepted.
+  # WAITING(wrangler): use an override for the temp directory created at the base of
+  # the project once wrangler supports it. Otherwise a patch or upstream PR is required.
   preFixup = ''
     makeWrapper ${lib.getExe wrangler} $out/git-mcp \
       --append-flags "dev" \

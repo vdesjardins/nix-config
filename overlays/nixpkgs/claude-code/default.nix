@@ -12,6 +12,7 @@ _inputs: self: super: {
 
     strictDeps = true;
 
+    # WAITING(claude-code): drop the shebang patch once https://github.com/anthropics/claude-code/issues/15195 is fixed
     postPatch = ''
       cp ${./package-lock.json} package-lock.json
 

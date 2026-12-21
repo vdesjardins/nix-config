@@ -31,7 +31,7 @@ in {
   };
 
   config = mkIf cfg.enable (let
-    # TODO: workaround for https://github.com/NixOS/nixpkgs/issues/298539
+    # WAITING(nixpkgs): restore rofi-file-browser once https://github.com/NixOS/nixpkgs/issues/298539 is fixed
     plugins = [
       # pkgs.rofi-file-browser
       pkgs.rofi-menugen

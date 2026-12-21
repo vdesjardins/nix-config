@@ -31,7 +31,7 @@ in {
         type = lib.types.attrs;
         default = {
           enable = true;
-          # TODO: not yet supported by home-manager module
+          # WAITING(home-manager): set acceleration once the ollama module supports it
           # acceleration = "vulkan";
           package = pkgs.ollama-vulkan;
         };

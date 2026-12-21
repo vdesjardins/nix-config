@@ -57,7 +57,7 @@ in {
   #   };
   # };
 
-  # HACK for missing kernel module "sun4i-drm" causing build failure
+  # WAITING(nixpkgs): drop this hack for the missing "sun4i-drm" kernel module build failure
   # More info here: https://github.com/NixOS/nixpkgs/issues/154163#issuecomment-1350599022
   nixpkgs.overlays = [
     (final: super: {
