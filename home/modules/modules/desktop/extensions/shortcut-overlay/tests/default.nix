@@ -373,7 +373,7 @@ in {
       assert ws1_exec[0].endswith("/bin/niri") and ws1_exec[1:] == ["msg", "action", "focus-workspace", "1"]
 
       dec_width_exec = by_key["Mod+Alt+H"]["exec"]
-      assert dec_width_exec[0].endswith("/bin/niri") and dec_width_exec[1:] == ["msg", "action", "set-column-width", "--", "-50"]
+      assert dec_width_exec[0].endswith("/bin/niri") and dec_width_exec[1:] == ["msg", "action", "set-column-width", "--", "-10"]
 
       # Raw fallback bind also compiles action
       raw_exec = by_key["Mod+F9"]["exec"]

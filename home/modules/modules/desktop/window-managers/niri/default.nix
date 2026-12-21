@@ -633,10 +633,22 @@ in {
         title = "Decrease Column Width";
         category = "Windows & Layout";
         keywords = ["resize"];
+        action.set-column-width = "-10";
+      };
+      "Mod+Alt+Shift+H" = {
+        title = "Decrease Column Width (Coarse)";
+        category = "Windows & Layout";
+        keywords = ["resize"];
         action.set-column-width = "-50";
       };
       "Mod+Alt+L" = {
         title = "Increase Column Width";
+        category = "Windows & Layout";
+        keywords = ["resize"];
+        action.set-column-width = "+10";
+      };
+      "Mod+Alt+Shift+L" = {
+        title = "Increase Column Width (Coarse)";
         category = "Windows & Layout";
         keywords = ["resize"];
         action.set-column-width = "+50";
@@ -645,10 +657,22 @@ in {
         title = "Increase Window Height";
         category = "Windows & Layout";
         keywords = ["resize"];
+        action.set-window-height = "+10";
+      };
+      "Mod+Alt+Shift+J" = {
+        title = "Increase Window Height (Coarse)";
+        category = "Windows & Layout";
+        keywords = ["resize"];
         action.set-window-height = "+50";
       };
       "Mod+Alt+K" = {
         title = "Decrease Window Height";
+        category = "Windows & Layout";
+        keywords = ["resize"];
+        action.set-window-height = "-10";
+      };
+      "Mod+Alt+Shift+K" = {
+        title = "Decrease Window Height (Coarse)";
         category = "Windows & Layout";
         keywords = ["resize"];
         action.set-window-height = "-50";

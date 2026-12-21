@@ -264,14 +264,14 @@ in {
           };
 
           "resize" = {
-            "h" = "resize shrink width 20 px or 20 ppt";
-            "j" = "resize grow height 20 px or 20 ppt";
-            "k" = "resize shrink height 20 px or 20 ppt";
-            "l" = "resize grow width 20 px or 20 ppt";
-            "Shift+h" = "resize shrink width 5 px or 5 ppt";
-            "Shift+j" = "resize grow height 5 px or 5 ppt";
-            "Shift+k" = "resize shrink height 5 px or 5 ppt";
-            "Shift+l" = "resize grow width 5 px or 5 ppt";
+            "h" = "resize shrink width 5 px or 5 ppt";
+            "j" = "resize grow height 5 px or 5 ppt";
+            "k" = "resize shrink height 5 px or 5 ppt";
+            "l" = "resize grow width 5 px or 5 ppt";
+            "Shift+h" = "resize shrink width 20 px or 20 ppt";
+            "Shift+j" = "resize grow height 20 px or 20 ppt";
+            "Shift+k" = "resize shrink height 20 px or 20 ppt";
+            "Shift+l" = "resize grow width 20 px or 20 ppt";
 
             Return = "mode default";
             Escape = "mode default";

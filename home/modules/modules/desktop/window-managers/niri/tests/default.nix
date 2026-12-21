@@ -51,6 +51,38 @@ in {
   systems = lib.platforms.linux;
 
   assertions = {
+    resizeStepsFineAndCoarseWithShift =
+      lib.all ({
+        key,
+        action,
+        sign,
+      }:
+        (binds base)."Mod+Alt+${key}".${action}
+        == "${sign}10"
+        && (binds base)."Mod+Alt+Shift+${key}".${action} == "${sign}50")
+      [
+        {
+          key = "H";
+          action = "set-column-width";
+          sign = "-";
+        }
+        {
+          key = "L";
+          action = "set-column-width";
+          sign = "+";
+        }
+        {
+          key = "J";
+          action = "set-window-height";
+          sign = "+";
+        }
+        {
+          key = "K";
+          action = "set-window-height";
+          sign = "-";
+        }
+      ];
+
     hotkeyOverlayHygiene =
       base.config.wayland.windowManager.niri.settings.hotkey-overlay.skip-at-startup
       == {}

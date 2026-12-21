@@ -99,14 +99,14 @@ in {
         };
 
         mode.resize.binding = {
-          h = "resize width -20";
-          j = "resize height +20";
-          k = "resize height -20";
-          l = "resize width +20";
-          shift-h = "resize width -5";
-          shift-j = "resize height +5";
-          shift-k = "resize height -5";
-          shift-l = "resize width +5";
+          h = "resize width -5";
+          j = "resize height +5";
+          k = "resize height -5";
+          l = "resize width +5";
+          shift-h = "resize width -20";
+          shift-j = "resize height +20";
+          shift-k = "resize height -20";
+          shift-l = "resize width +20";
           enter = "mode main";
           esc = "mode main";
         };

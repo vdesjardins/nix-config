@@ -777,10 +777,22 @@ in {
         title = "Resize Window Left";
         category = "Window Management";
         keywords = ["resize" "shrink" "left"];
+        action = "hl.dsp.window.resize({ x = -10, y = 0, relative = true })";
+      };
+      "SUPER + ALT + SHIFT + h" = {
+        title = "Resize Window Left (Coarse)";
+        category = "Window Management";
+        keywords = ["resize" "shrink" "left"];
         action = "hl.dsp.window.resize({ x = -50, y = 0, relative = true })";
       };
       "SUPER + ALT + j" = {
         title = "Resize Window Down";
+        category = "Window Management";
+        keywords = ["resize" "grow" "down"];
+        action = "hl.dsp.window.resize({ x = 0, y = 10, relative = true })";
+      };
+      "SUPER + ALT + SHIFT + j" = {
+        title = "Resize Window Down (Coarse)";
         category = "Window Management";
         keywords = ["resize" "grow" "down"];
         action = "hl.dsp.window.resize({ x = 0, y = 50, relative = true })";
@@ -789,10 +801,22 @@ in {
         title = "Resize Window Up";
         category = "Window Management";
         keywords = ["resize" "shrink" "up"];
+        action = "hl.dsp.window.resize({ x = 0, y = -10, relative = true })";
+      };
+      "SUPER + ALT + SHIFT + k" = {
+        title = "Resize Window Up (Coarse)";
+        category = "Window Management";
+        keywords = ["resize" "shrink" "up"];
         action = "hl.dsp.window.resize({ x = 0, y = -50, relative = true })";
       };
       "SUPER + ALT + l" = {
         title = "Resize Window Right";
+        category = "Window Management";
+        keywords = ["resize" "grow" "right"];
+        action = "hl.dsp.window.resize({ x = 10, y = 0, relative = true })";
+      };
+      "SUPER + ALT + SHIFT + l" = {
+        title = "Resize Window Right (Coarse)";
         category = "Window Management";
         keywords = ["resize" "grow" "right"];
         action = "hl.dsp.window.resize({ x = 50, y = 0, relative = true })";
@@ -1317,14 +1341,14 @@ in {
       };
 
       submaps.resize.settings.bind = [
-        (mkBindOpts "h" "hl.dsp.window.resize({ x = -50, y = 0, relative = true })" {repeating = true;})
-        (mkBindOpts "j" "hl.dsp.window.resize({ x = 0, y = 50, relative = true })" {repeating = true;})
-        (mkBindOpts "k" "hl.dsp.window.resize({ x = 0, y = -50, relative = true })" {repeating = true;})
-        (mkBindOpts "l" "hl.dsp.window.resize({ x = 50, y = 0, relative = true })" {repeating = true;})
-        (mkBindOpts "SHIFT + h" "hl.dsp.window.resize({ x = -10, y = 0, relative = true })" {repeating = true;})
-        (mkBindOpts "SHIFT + j" "hl.dsp.window.resize({ x = 0, y = 10, relative = true })" {repeating = true;})
-        (mkBindOpts "SHIFT + k" "hl.dsp.window.resize({ x = 0, y = -10, relative = true })" {repeating = true;})
-        (mkBindOpts "SHIFT + l" "hl.dsp.window.resize({ x = 10, y = 0, relative = true })" {repeating = true;})
+        (mkBindOpts "h" "hl.dsp.window.resize({ x = -10, y = 0, relative = true })" {repeating = true;})
+        (mkBindOpts "j" "hl.dsp.window.resize({ x = 0, y = 10, relative = true })" {repeating = true;})
+        (mkBindOpts "k" "hl.dsp.window.resize({ x = 0, y = -10, relative = true })" {repeating = true;})
+        (mkBindOpts "l" "hl.dsp.window.resize({ x = 10, y = 0, relative = true })" {repeating = true;})
+        (mkBindOpts "SHIFT + h" "hl.dsp.window.resize({ x = -50, y = 0, relative = true })" {repeating = true;})
+        (mkBindOpts "SHIFT + j" "hl.dsp.window.resize({ x = 0, y = 50, relative = true })" {repeating = true;})
+        (mkBindOpts "SHIFT + k" "hl.dsp.window.resize({ x = 0, y = -50, relative = true })" {repeating = true;})
+        (mkBindOpts "SHIFT + l" "hl.dsp.window.resize({ x = 50, y = 0, relative = true })" {repeating = true;})
         (mkBind "escape" ''hl.dsp.submap("reset")'')
       ];
     };

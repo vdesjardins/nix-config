@@ -102,6 +102,22 @@ in {
     vince-falcon-has-terminal-bind = lib.hasInfix ''hl.bind("SUPER + return", (hl.dsp.exec_cmd("ghostty")))'' vinceFalconLua;
     vince-falcon-has-resize-submap = lib.hasInfix ''hl.define_submap("resize", function()'' vinceFalconLua;
 
+    resize-steps-fine-and-coarse-with-shift = let
+      resize = x: y: "hl.dsp.window.resize({ x = ${toString x}, y = ${toString y}, relative = true })";
+      step = key: (registry vinceVConfig).${key}.action;
+    in
+      step "SUPER + ALT + h"
+      == resize (-10) 0
+      && step "SUPER + ALT + j" == resize 0 10
+      && step "SUPER + ALT + k" == resize 0 (-10)
+      && step "SUPER + ALT + l" == resize 10 0
+      && step "SUPER + ALT + SHIFT + h" == resize (-50) 0
+      && step "SUPER + ALT + SHIFT + j" == resize 0 50
+      && step "SUPER + ALT + SHIFT + k" == resize 0 (-50)
+      && step "SUPER + ALT + SHIFT + l" == resize 50 0
+      && lib.hasInfix ''hl.bind("h", (${resize (-10) 0})'' vinceVLua
+      && lib.hasInfix ''hl.bind("SHIFT + h", (${resize (-50) 0})'' vinceVLua;
+
     core-bind-registered-and-compiled =
       hasInBoth "SUPER + h" vinceVConfig
       && (registry vinceVConfig)."SUPER + h".title == "Focus Left"
