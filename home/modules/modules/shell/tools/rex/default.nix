@@ -325,7 +325,8 @@ in {
           Restart = "always";
           RestartSec = "5s";
         };
-        Install.WantedBy = ["rex.service"];
+        # default.target for the same reason as rex-close-empty-sessions.
+        Install.WantedBy = ["rex.service" "default.target"];
       };
   };
 }
