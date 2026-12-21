@@ -16,6 +16,7 @@ in {
     ../shared/podman.nix
     ../shared/harmonia.nix
     ../shared/dagu
+    ../shared/atuin
     ../shared/dolt-beads
     ../shared/omada-controller.nix
     ../shared/it-tools.nix
@@ -38,6 +39,8 @@ in {
   networking.hostName = hostname;
 
   networking.firewall.enable = false;
+
+  modules.atuinServer.enable = true;
 
   modules.smartd = {
     enable = true;
