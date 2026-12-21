@@ -248,7 +248,9 @@ in {
         Restart = "always";
         RestartSec = "5s";
       };
-      Install.WantedBy = ["rex.service"];
+      # Home Manager's sd-switch only starts units wanted by an active target,
+      # and keeps rex.service running, so rex.service alone never starts this.
+      Install.WantedBy = ["rex.service" "default.target"];
     };
 
     programs = {
