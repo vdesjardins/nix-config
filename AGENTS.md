@@ -98,6 +98,9 @@ check `bd list --label upgrade-followup --all` before filing to avoid duplicates
   (e.g., `agents.<name> = { command; promptArgs; }`) and have each provider
   module register itself unconditionally inside its own `lib.mkIf cfg.enable`
   block, so disabling a provider cleanly unregisters it.
+- A module that sets another module's option must list that module in its
+  dependencies in `checks/module-independence-sweep.nix`, as well as in the
+  `explicitDeps` of its own test.
 
 ## Bootstrap Guides
 
