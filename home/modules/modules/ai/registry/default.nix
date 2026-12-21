@@ -30,7 +30,7 @@
   targets =
     lib.mapAttrsToList (id: t: {
       inherit id;
-      inherit (t) base root directoryLinks;
+      inherit (t) base root directoryLinks recursive;
       abs = "${bases.${t.base}}/${t.root}";
       error = pathError "modules.ai.registry.targets.${id}.root" t.root;
     })
@@ -66,6 +66,13 @@
   conflicts = lib.filterAttrs (_: group: lib.length (lib.unique (map (i: i.s.id) group)) > 1) bySlot;
   unique = lib.mapAttrsToList (_: group: lib.head group) bySlot;
 
+  linksPerFile = i: i.s.recursive || (i.t.recursive && i.s.layout == "directory");
+
+  # Slots that may still hold the single directory link of an earlier
+  # generation. Home Manager keeps such a link, because the path still exists in
+  # the new generation, and then writes through it into the store.
+  staleSlots = map (i: i.slot) (lib.filter (i: i.t.recursive && i.s.layout == "directory") unique);
+
   render = base:
     lib.listToAttrs (map (i:
         if i.t.directoryLinks
@@ -83,7 +90,7 @@
         else
           lib.nameValuePair
           "${i.t.root}/${i.s.name}${lib.optionalString (i.s.layout == "file") "/SKILL.md"}"
-          ({inherit (i.s) source;} // lib.optionalAttrs i.s.recursive {recursive = true;}))
+          ({inherit (i.s) source;} // lib.optionalAttrs (linksPerFile i) {recursive = true;}))
       (lib.filter (i: i.t.base == base) unique));
 in {
   imports = [./mcp.nix];
@@ -121,6 +128,14 @@ in {
             type = types.str;
             example = ".claude/skills";
             description = "Relative path of the directory that holds installed skills.";
+          };
+          recursive = mkOption {
+            type = types.bool;
+            default = false;
+            description = ''
+              Install every skill as a real directory of per-file links, for
+              agents whose discovery does not enter symlinked directories.
+            '';
           };
         };
       });
@@ -181,6 +196,20 @@ in {
       })
       conflicts
     );
+
+    home.activation = mkIf (cfg.enable && staleSlots != []) {
+      registrySkillDirectories = {
+        after = [];
+        before = ["checkLinkTargets"];
+        data = ''
+          for slot in ${lib.escapeShellArgs staleSlots}; do
+            if [[ -L $slot && $(readlink -- "$slot") == ${builtins.storeDir}/*-home-manager-files/* ]]; then
+              run rm $VERBOSE_ARG -- "$slot"
+            fi
+          done
+        '';
+      };
+    };
 
     home.file = mkIf cfg.enable (render "home");
     xdg.configFile = mkIf cfg.enable (render "xdgConfig");

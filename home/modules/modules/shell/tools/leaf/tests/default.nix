@@ -61,7 +61,7 @@ in {
       done
       for root in ${lib.escapeShellArgs (map (lib.removePrefix "${cfg.home.homeDirectory}/") (lib.attrValues cfg.modules.ai.registry.roots))}; do
         for skill in ${lib.escapeShellArgs (skills cfg)}; do
-          test -L "$installedFiles/$root/$skill"
+          test -L "$installedFiles/$root/$skill" || test -L "$installedFiles/$root/$skill/SKILL.md"
           grep -Fqx "name: $skill" "$installedFiles/$root/$skill/SKILL.md"
         done
       done

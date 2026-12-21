@@ -114,6 +114,8 @@ in {
     modules.ai.registry.targets.zaly = {
       base = "xdgConfig";
       root = "zaly/skills";
+      # zaly does not enter symlinked directories when discovering skills.
+      recursive = true;
     };
   };
 }

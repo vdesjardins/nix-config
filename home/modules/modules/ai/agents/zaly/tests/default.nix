@@ -31,6 +31,21 @@
       ];
     }).config;
 
+  # A directory skill whose SKILL.md is itself a link, and a single-file skill.
+  skillsStandalone = evalStandalone {
+    modules.ai = {
+      agents.zaly.enable = true;
+      registry.skills = {
+        linked-dir.source = pkgs.linkFarm "linked-dir" {
+          "SKILL.md" = pkgs.writeText "linked-dir.md" "---\nname: linked-dir\ndescription: fixture\n---\n";
+        };
+        single-file = {
+          layout = "file";
+          source = pkgs.writeText "single-file.md" "---\nname: single-file\ndescription: fixture\n---\n";
+        };
+      };
+    };
+  };
   disabledStandalone = evalStandalone {};
   enabledStandalone = evalStandalone {
     modules.ai.agents.zaly.enable = true;
@@ -163,6 +178,17 @@ in {
           assert "reasoning" not in cleaned
           assert "mcp" not in cleaned
       PY
+      touch "$out"
+    '';
+
+    discoversInstalledSkills = pkgs.runCommand "zaly-skill-discovery-test" {nativeBuildInputs = [pkgs.nodejs];} ''
+      export HOME="$PWD/home"
+      mkdir -p "$HOME/.config"
+      ln -s ${skillsStandalone.home-files}/.config/zaly "$HOME/.config/zaly"
+      node ${./discover-skills.mjs} ${zalyPkg}/lib/node_modules/@zaly/cli/node_modules/@zaly > found
+      for name in linked-dir single-file; do
+        grep -qx "$HOME/.config/zaly/skills/$name/SKILL.md" found
+      done
       touch "$out"
     '';
 
