@@ -1,7 +1,11 @@
 # shellcheck shell=bash
 # Test double: "ultimate" is true for paths whose name contains "local".
 case $1 in
-build) echo '[{"drvPath":"/nix/store/aaa-top.drv","outputs":{}}]' ;;
+build)
+	echo "$*" >>"$STATE/build-args"
+	[[ -z ${FAIL_BUILD:-} ]] || exit 1
+	echo '[{"drvPath":"/nix/store/aaa-top.drv","outputs":{}}]'
+	;;
 path-info)
 	jq -Rn '[inputs | {key: ., value: {ultimate: test("local")}}] | from_entries'
 	;;

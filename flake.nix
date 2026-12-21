@@ -343,6 +343,17 @@
                 });
               };
               rumdl.enable = true;
+              push-cache = {
+                # CI only builds the x86_64-linux checks.
+                enable = system == "x86_64-linux";
+                name = "push CI closures to the binary cache";
+                entry = "${self.packages.${system}.push-cache}/bin/push-cache --best-effort .#checks.x86_64-linux.module-tests";
+                stages = ["pre-push"];
+                always_run = true;
+                pass_filenames = false;
+                # prek hides the output, and so the warnings, of passing hooks.
+                verbose = true;
+              };
               skillspector-local-skills = import ./checks/skillspector-local-skills.nix {
                 inherit lib;
                 pkgs = pkgs.${system};

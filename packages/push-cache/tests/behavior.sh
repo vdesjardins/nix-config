@@ -35,6 +35,28 @@ rm "$STATE/ssh-hosts"
 if FAIL_COPY=1 push-cache .#thing; then exit 1; fi
 [[ ! -e $STATE/ssh-hosts ]]
 
+# Best effort: the same push, but every problem is a warning and exit 0.
+rm "$STATE/copied"
+push-cache --best-effort .#thing
+[[ -s $STATE/copied ]]
+diff <(roots) - <<<"$expected"
+
+for failure in FAIL_COPY FAIL_BUILD; do
+	env "$failure=1" push-cache --best-effort .#thing 2>log
+	grep -q 'warning: push failed' log
+done
+
+# An unusable server is reported before anything is built.
+for failure in SSH_DOWN SSH_HANG; do
+	rm "$STATE/build-args"
+	start=$SECONDS
+	env "$failure=1" push-cache --best-effort .#thing 2>log
+	grep -q 'not reachable/responding' log
+	[[ ! -e $STATE/build-args ]]
+	((SECONDS - start < 30))
+	touch "$STATE/build-args"
+done
+
 status=0
 push-cache || status=$?
 [[ $status -eq 2 ]]

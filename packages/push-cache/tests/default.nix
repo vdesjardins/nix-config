@@ -1,5 +1,6 @@
 {
   flake,
+  lib,
   pkgs,
   system,
   ...
@@ -7,6 +8,19 @@
   push-cache = flake.packages.${system}.push-cache;
   fake = name: pkgs.writeShellScriptBin name (builtins.readFile (./fake + "/${name}.sh"));
 in {
+  assertions.pre-push-hook = let
+    hook = flake.checks.${system}.pre-commit-check.config.hooks.push-cache;
+  in
+    if system == "x86_64-linux"
+    then
+      hook.enable
+      && hook.stages == ["pre-push"]
+      && hook.always_run
+      && hook.verbose
+      && !hook.pass_filenames
+      && lib.hasSuffix "/bin/push-cache --best-effort .#checks.x86_64-linux.module-tests" hook.entry
+    else !hook.enable;
+
   checks.behavior =
     pkgs.runCommand "push-cache-behavior" {
       nativeBuildInputs = [push-cache (fake "nix") (fake "nix-store") (fake "ssh")];
