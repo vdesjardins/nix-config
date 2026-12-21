@@ -14,10 +14,16 @@
         type = lib.types.listOf lib.types.raw;
         default = [];
       };
-      home.homeDirectory = lib.mkOption {type = lib.types.str;};
-      home.file = lib.mkOption {
-        type = lib.types.attrsOf lib.types.raw;
-        default = {};
+      home = {
+        homeDirectory = lib.mkOption {type = lib.types.str;};
+        activation = lib.mkOption {
+          type = lib.types.attrsOf lib.types.raw;
+          default = {};
+        };
+        file = lib.mkOption {
+          type = lib.types.attrsOf lib.types.raw;
+          default = {};
+        };
       };
       xdg.configHome = lib.mkOption {type = lib.types.str;};
       xdg.configFile = lib.mkOption {
@@ -83,6 +89,9 @@
   };
   disabled = evaluate {
     imports = [homeTarget skillA {modules.ai.registry.enable = false;}];
+  };
+  perFile = evaluate {
+    imports = [homeTarget xdgTarget skillA skillB {modules.ai.registry.targets.claude.recursive = true;}];
   };
   # Two independent providers composing into one target.
   twoProviders = evaluate {imports = [homeTarget skillA skillB];};
@@ -246,6 +255,18 @@ in {
       skills-only-emits-nothing = noSkills skillsOnly == [] && failures skillsOnly == [];
       disabled-emits-nothing = noSkills disabled == [] && disabled.modules.ai.registry.roots == {};
 
+      recursive-target-links-directory-skills-per-file =
+        perFile.home.file.".claude/skills/alpha".recursive
+        && !(perFile.home.file.".claude/skills/beta/SKILL.md" ? recursive)
+        && !(perFile.xdg.configFile."opencode/skills/alpha" ? recursive);
+      only-recursive-targets-replace-directory-links =
+        composed.home.activation
+        == {}
+        && perFile.home.activation.registrySkillDirectories.before == ["checkLinkTargets"]
+        && lib.hasInfix "/home/test/.claude/skills/alpha" perFile.home.activation.registrySkillDirectories.data
+        && !(lib.hasInfix "beta" perFile.home.activation.registrySkillDirectories.data)
+        && !(lib.hasInfix "opencode" perFile.home.activation.registrySkillDirectories.data);
+
       independent-providers-compose = lib.all (n: builtins.elem n (installed twoProviders)) [
         ".claude/skills/alpha"
         ".claude/skills/beta/SKILL.md"
@@ -327,61 +348,65 @@ in {
     }
     // (import ./mcp.nix {inherit flake lib;}).assertions;
 
-  checks.installed-layout = let
-    home = realHome {
-      imports = [homeTarget xdgTarget skillA skillB skillRec];
-    };
-  in
-    pkgs.runCommand "registry-installed-layout" {} ''
-      files=${home.home-files}
-      for root in .claude/skills .config/opencode/skills; do
-        grep -Fxq 'dir skill' "$files/$root/alpha/SKILL.md"
-        grep -Fxq 'file skill' "$files/$root/beta/SKILL.md"
-        grep -Fxq 'dir skill' "$files/$root/gamma/SKILL.md"
-        test -d "$files/$root/beta" && ! test -L "$files/$root/beta"
-        test -d "$files/$root/gamma" && ! test -L "$files/$root/gamma"
-      done
-      touch $out
-    '';
+  checks = {
+    installed-layout = let
+      home = realHome {
+        imports = [homeTarget xdgTarget skillA skillB skillRec];
+      };
+    in
+      pkgs.runCommand "registry-installed-layout" {} ''
+        files=${home.home-files}
+        for root in .claude/skills .config/opencode/skills; do
+          grep -Fxq 'dir skill' "$files/$root/alpha/SKILL.md"
+          grep -Fxq 'file skill' "$files/$root/beta/SKILL.md"
+          grep -Fxq 'dir skill' "$files/$root/gamma/SKILL.md"
+          test -d "$files/$root/beta" && ! test -L "$files/$root/beta"
+          test -d "$files/$root/gamma" && ! test -L "$files/$root/gamma"
+        done
+        touch $out
+      '';
 
-  checks.synthetic-third-party-providers = let
-    home = realHome {
-      imports = [
-        ../../skills/flux
-        ../../skills/dispatch
-        ../../tools/beads
-      ];
-      modules.ai = {
-        skills.flux.enable = true;
-        skills.dispatch.enable = true;
-        tools.beads.enable = true;
-        registry.targets = {
-          third-party-home = {
-            base = "home";
-            root = ".third-party/skills";
-          };
-          third-party-xdg = {
-            base = "xdgConfig";
-            root = "third-party/skills";
+    directory-link-migration = import ./migration.nix {inherit flake lib pkgs;};
+
+    synthetic-third-party-providers = let
+      home = realHome {
+        imports = [
+          ../../skills/flux
+          ../../skills/dispatch
+          ../../tools/beads
+        ];
+        modules.ai = {
+          skills.flux.enable = true;
+          skills.dispatch.enable = true;
+          tools.beads.enable = true;
+          registry.targets = {
+            third-party-home = {
+              base = "home";
+              root = ".third-party/skills";
+            };
+            third-party-xdg = {
+              base = "xdgConfig";
+              root = "third-party/skills";
+            };
           };
         };
       };
-    };
-  in
-    pkgs.runCommand "registry-synthetic-third-party-providers" {} ''
-      files=${home.home-files}
-      for root in .third-party/skills .config/third-party/skills; do
-        test -L "$files/$root/flux"
-        grep -Eq '^name: flux$' "$files/$root/flux/SKILL.md"
+    in
+      pkgs.runCommand "registry-synthetic-third-party-providers" {} ''
+        files=${home.home-files}
+        for root in .third-party/skills .config/third-party/skills; do
+          test -L "$files/$root/flux"
+          grep -Eq '^name: flux$' "$files/$root/flux/SKILL.md"
 
-        test -d "$files/$root/dispatch" && ! test -L "$files/$root/dispatch"
-        test -L "$files/$root/dispatch/SKILL.md"
-        grep -Eq '^name: dispatch$' "$files/$root/dispatch/SKILL.md"
+          test -d "$files/$root/dispatch" && ! test -L "$files/$root/dispatch"
+          test -L "$files/$root/dispatch/SKILL.md"
+          grep -Eq '^name: dispatch$' "$files/$root/dispatch/SKILL.md"
 
-        test -d "$files/$root/beads" && ! test -L "$files/$root/beads"
-        test -L "$files/$root/beads/SKILL.md"
-        grep -Eq '^name: beads$' "$files/$root/beads/SKILL.md"
-      done
-      touch $out
-    '';
+          test -d "$files/$root/beads" && ! test -L "$files/$root/beads"
+          test -L "$files/$root/beads/SKILL.md"
+          grep -Eq '^name: beads$' "$files/$root/beads/SKILL.md"
+        done
+        touch $out
+      '';
+  };
 }

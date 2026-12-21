@@ -229,7 +229,13 @@ in {
   checks.installed-all-agents = pkgs.runCommand "flux-all-agents-installed" {} ''
     files=${allAgents.home-files}
     for path in ${lib.concatMapStringsSep " " (n: agents.${n}.installed) allAgentNames}; do
-      test -L "$files/$path"
+      # Either one directory link, or (zaly) a real directory of file links.
+      if [[ $path == .config/zaly/* ]]; then
+        test -d "$files/$path" && ! test -L "$files/$path"
+        test -L "$files/$path/SKILL.md"
+      else
+        test -L "$files/$path"
+      fi
       grep -Eq '^name: flux' "$files/$path/SKILL.md"
     done
     test ! -e "$files/.config/opencode/skill/flux"
