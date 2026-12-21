@@ -106,7 +106,7 @@
     };
 
     rex-rune = {
-      url = "github:shuv1337/rex-rune/v0.23.0";
+      url = "github:shuv1337/rex-rune/v0.23.1";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

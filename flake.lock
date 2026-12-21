@@ -1214,16 +1214,16 @@
         "zig": "zig_2"
       },
       "locked": {
-        "lastModified": 1797545056,
-        "narHash": "sha256-FeRcFET5SyDYXP99xejvP00U/bN3lCXLpd9JJyM0jPk=",
+        "lastModified": 1797810844,
+        "narHash": "sha256-p0+UEwZvxQmSjuPpr/44HmtYA0ubIVuub1GBu7xvxhg=",
         "owner": "shuv1337",
         "repo": "rex-rune",
-        "rev": "5a9e4a3160c8aab1c3d54b7fbdc35d2056c0085d",
+        "rev": "36bfc9a192ba74d8b9c8f80662ec99cdae779f73",
         "type": "github"
       },
       "original": {
         "owner": "shuv1337",
-        "ref": "v0.23.0",
+        "ref": "v0.23.1",
         "repo": "rex-rune",
         "type": "github"
       }
