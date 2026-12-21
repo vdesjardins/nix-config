@@ -5,11 +5,22 @@
   system,
   ...
 }: let
+  modulesRoot = flake.outPath + "/home/modules/modules";
   harness = import (flake.outPath + "/checks/module-independence-eval.nix") {inherit flake system;};
   independence = harness.checkModule {
     name = "terminal-browser";
     module = ../default.nix;
     optionPath = ["modules" "shell" "tools" "terminal-browser"];
+    explicitDeps = map (id: modulesRoot + "/${id}") [
+      "shell/tools/leaf"
+      "shell/tools/rex"
+      "ai/registry"
+      "ai/agents/antigravity"
+      "ai/agents/codex"
+      "ai/agents/claude-code"
+      "ai/tools/diagnose-crash"
+      "shell/nushell"
+    ];
   };
   home = flake.homeConfigurations."vince@v";
   cfg = home.config;

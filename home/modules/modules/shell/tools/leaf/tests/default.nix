@@ -9,8 +9,15 @@
   extend = module: (home.extendModules {modules = [module];}).config;
   withoutLeaf = extend {modules.shell.tools.leaf.enable = lib.mkForce false;};
   withoutRex = extend {modules.shell.tools.rex.enable = lib.mkForce false;};
-  package = cfg.modules.shell.tools.leaf.package;
-  hasPackage = c: lib.elem package c.home.packages;
+  withoutTerminalBrowser = extend {modules.shell.tools.terminal-browser.enable = lib.mkForce false;};
+  readerOverride = extend {
+    modules.shell.tools.leaf.reader = {
+      pdf = "reader";
+      html = "reader";
+    };
+  };
+  package = cfg.modules.shell.tools.leaf.finalPackage;
+  hasPackage = c: lib.elem c.modules.shell.tools.leaf.finalPackage c.home.packages;
   hasConfig = c: c.xdg.configFile ? "leaf/config.toml";
   hasPlugin = c: c.xdg.configFile ? "rex/plugins/leaf/init.lua";
   skills = c: builtins.filter (lib.hasPrefix "leaf") (lib.attrNames c.modules.ai.registry.skills);
@@ -18,6 +25,22 @@ in {
   systems = ["x86_64-linux"];
   assertions = {
     installedOnV = hasPackage cfg && hasConfig cfg && hasPlugin cfg;
+    browserModeEnabledOnV =
+      cfg.modules.shell.tools.leaf.browserPackage
+      == cfg.modules.shell.tools.terminal-browser.package
+      && cfg.modules.shell.tools.leaf.settings.reader.pdf == "browser"
+      && cfg.modules.shell.tools.leaf.settings.reader.html == "browser"
+      && cfg.modules.shell.tools.leaf.finalPackage != cfg.modules.shell.tools.leaf.package;
+    disablingTerminalBrowserFallsBackToReader =
+      withoutTerminalBrowser.modules.shell.tools.leaf.browserPackage
+      == null
+      && withoutTerminalBrowser.modules.shell.tools.leaf.settings.reader.pdf == "reader"
+      && withoutTerminalBrowser.modules.shell.tools.leaf.settings.reader.html == "reader"
+      && withoutTerminalBrowser.modules.shell.tools.leaf.finalPackage == withoutTerminalBrowser.modules.shell.tools.leaf.package;
+    readerViewerOptionsOverride =
+      readerOverride.modules.shell.tools.leaf.settings.reader.pdf
+      == "reader"
+      && readerOverride.modules.shell.tools.leaf.settings.reader.html == "reader";
     disableRemovesLeaf =
       !(hasPackage withoutLeaf)
       && !(hasConfig withoutLeaf)
@@ -26,6 +49,9 @@ in {
     disablingLeafPreservesRex =
       withoutLeaf.programs.rex.enable
       && !(withoutLeaf.services.rex.environment ? REX_CONFIG);
+    disablingLeafPreservesTerminalBrowser =
+      withoutLeaf.modules.shell.tools.terminal-browser.enable
+      && lib.elem withoutLeaf.modules.shell.tools.terminal-browser.package withoutLeaf.home.packages;
     leafWorksWithoutRex =
       hasPackage withoutRex
       && hasConfig withoutRex
@@ -52,9 +78,30 @@ in {
       mkdir -p "$XDG_CONFIG_HOME/leaf" "$XDG_DATA_HOME/leaf/readers"
       ln -s "$leafConfig" "$XDG_CONFIG_HOME/leaf/config.toml"
       leaf config check
+      grep -Fqx 'pdf = "browser"' "$leafConfig"
+      grep -Fqx 'html = "browser"' "$leafConfig"
+
+      # Wrapped leaf must find terminal-browser even with an empty caller PATH.
+      env -i HOME="$HOME" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" \
+        "${package}/bin/leaf" browser setup | grep -Fq 'Terminal Browser is already installed.'
+
+      # Verify leaf open routes PDF and HTML files to terminal-browser via config.toml.
+      mkdir -p "$TMPDIR/stub-bin" "$TMPDIR/docs"
+      cat > "$TMPDIR/stub-bin/terminal-browser" <<'EOF'
+      #!/bin/sh
+      printf '%s\n' "$@"
+      EOF
+      chmod +x "$TMPDIR/stub-bin/terminal-browser"
+      printf '%%PDF-1.4\n' > "$TMPDIR/docs/sample.pdf"
+      printf '<html><body>hi</body></html>\n' > "$TMPDIR/docs/sample.html"
+      PATH="$TMPDIR/stub-bin:$PATH" leaf open "$TMPDIR/docs/sample.pdf" > "$TMPDIR/pdf.out"
+      printf 'open\nfile://%s/docs/sample.pdf\n' "$TMPDIR" | diff -u - "$TMPDIR/pdf.out"
+      PATH="$TMPDIR/stub-bin:$PATH" leaf open "$TMPDIR/docs/sample.html" > "$TMPDIR/html.out"
+      printf 'open\nfile://%s/docs/sample.html\n' "$TMPDIR" | diff -u - "$TMPDIR/html.out"
+
       leaf extension list --installed --json | jq -e '
         [ .[] | select(.enabled and .installed) | .id ] |
-        contains(["reader", "git", "diff", "pr", "plan", "board"])
+        contains(["browser", "reader", "git", "diff", "pr", "plan", "board"])
       '
       for completion in share/zsh/site-functions/_leaf share/fish/vendor_completions.d/leaf.fish share/nushell/vendor/autoload/leaf.nu share/powershell/leaf.Completion.ps1; do
         test -s "${package}/$completion"
@@ -69,6 +116,7 @@ in {
       check_idle_palette() {
         rex config check --json | jq -e '
           any(.actions[]; .name == "leaf_open") and
+          any(.actions[]; .name == "leaf_browser") and
           all(.actions[]; .name != "leaf_ask")
         '
       }
