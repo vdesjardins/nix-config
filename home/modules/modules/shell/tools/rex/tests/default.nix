@@ -63,7 +63,11 @@ in {
       completionsOf withoutRex
       == []
       && !(lib.any (lib.hasSuffix "-completion.nu") (lib.splitString "\n" withoutRex.programs.nushell.extraConfig));
-    rexEmptySessionCloserConfigured = closerOf cfg != null && (closerOf cfg).Install.WantedBy == ["rex.service"];
+    rexEmptySessionCloserConfigured = closerOf cfg != null && lib.elem "rex.service" (closerOf cfg).Install.WantedBy;
+    # sd-switch ignores `<service>.wants`, so a switch would leave these dead.
+    rexServicesStartOnSwitch = lib.all (name: cfg.xdg.configFile ? "systemd/user/default.target.wants/${name}.service") (
+      lib.filter (lib.hasPrefix "rex-") (lib.attrNames cfg.systemd.user.services)
+    );
     disablingCloserKeepsServer =
       closerOf withoutCloser == null && withoutCloser.systemd.user.services ? rex;
     disablingRexOrServerRemovesCloser =
