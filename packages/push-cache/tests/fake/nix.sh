@@ -1,0 +1,14 @@
+# shellcheck shell=bash
+# Test double: "ultimate" is true for paths whose name contains "local".
+case $1 in
+build) echo '[{"drvPath":"/nix/store/aaa-top.drv","outputs":{}}]' ;;
+path-info)
+	jq -Rn '[inputs | {key: ., value: {ultimate: test("local")}}] | from_entries'
+	;;
+copy)
+	echo "$*" >>"$STATE/copy-args"
+	cat >"$STATE/copied"
+	[[ -z ${FAIL_COPY:-} ]]
+	;;
+*) exit 64 ;;
+esac

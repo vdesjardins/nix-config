@@ -1,0 +1,40 @@
+# shellcheck shell=bash
+set -euo pipefail
+
+export STATE=$PWD/state PUSH_CACHE_GCROOTS="$PWD/gc roots"
+mkdir -p "$STATE" "$PUSH_CACHE_GCROOTS"
+roots() {
+	find "$PUSH_CACHE_GCROOTS" -mindepth 1 -printf '%f\n' | sort
+}
+today=$(date -u +%Y%m%d)
+recent=$(date -u -d '29 days ago' +%Y%m%d)
+old=$(date -u -d '31 days ago' +%Y%m%d)
+for name in "push-cache-$old-x" "push-cache-$recent-x" "leaf-reader" "other-$old-x"; do
+	ln -s /nix/store/zzz "$PUSH_CACHE_GCROOTS/$name"
+done
+
+push-cache .#thing
+
+diff "$STATE/copied" - <<'END'
+/nix/store/bbb-local-dep
+/nix/store/ddd-local-top
+END
+grep -q -- '--to ssh-ng://admin@falcon.cerberus-pollux.ts.net ' "$STATE/copy-args"
+grep -q -- '--substitute-on-destination --no-check-sigs' "$STATE/copy-args"
+grep -qx admin@falcon.cerberus-pollux.ts.net "$STATE/ssh-hosts"
+
+expected=$(printf '%s\n' leaf-reader "other-$old-x" "push-cache-$recent-x" \
+	"push-cache-$today-bbb-local-dep" "push-cache-$today-ddd-local-top" | sort)
+diff <(roots) - <<<"$expected"
+
+push-cache .#thing
+diff <(roots) - <<<"$expected"
+
+# A failed copy fails the command and never touches the roots.
+rm "$STATE/ssh-hosts"
+if FAIL_COPY=1 push-cache .#thing; then exit 1; fi
+[[ ! -e $STATE/ssh-hosts ]]
+
+status=0
+push-cache || status=$?
+[[ $status -eq 2 ]]
