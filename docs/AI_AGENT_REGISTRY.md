@@ -17,7 +17,9 @@ cross-module `enable` reads. It holds:
   root relative to `$HOME` (`base = "home"`) or `xdg.configHome`
   (`base = "xdgConfig"`). Set `recursive = true` for an agent that does not
   enter symlinked skill directories (zaly): every skill is then a real directory
-  of per-file links.
+  of per-file links. Set `directoryLinks = true` for the opposite case, a loader
+  that skips symlinked `SKILL.md` files (codex): every skill is then a single
+  directory link.
 - **Skill providers** (`modules.ai.registry.skills.<id>`) declare one or more
   skills with a `directory` or `file` layout and a Nix store `source`.
 - **Renderer** (`modules.ai.registry`) composes every valid target and skill
