@@ -1,0 +1,26 @@
+# Terminal Browser
+
+[Terminal Browser](https://terminal-browser.com/) from the pinned `llm-agents`
+input. `leaf browser` finds it on `PATH`.
+
+```nix
+modules.shell.tools.terminal-browser.enable = true;
+```
+
+## Changes to the upstream build
+
+- The profile directory no longer depends on the store path, so logins and
+  history survive rebuilds. After an update, run `terminal-browser shutdown` to
+  stop a browser still running the previous build.
+- Nothing is set up on first launch. Upstream would link agent skills and edit
+  editor `settings.json` files; `terminal-browser setup` still does so on request.
+- Update checks and `terminal-browser upgrade` are disabled. Telemetry and crash
+  reports are disabled by `llm-agents`.
+
+## Runtime requirements
+
+- A terminal with the kitty graphics protocol (Rex, Ghostty, Kitty, and others).
+- Electron is bundled (a patched fork, so nixpkgs' Electron cannot replace it).
+  Without `DISPLAY` or `WAYLAND_DISPLAY` it runs headless.
+- The Chromium sandbox needs unprivileged user namespaces, which NixOS enables
+  by default. No setuid helper is installed.
