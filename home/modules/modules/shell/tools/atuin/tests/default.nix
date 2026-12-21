@@ -2,121 +2,148 @@
   flake,
   lib,
   pkgs,
+  system,
   ...
 }: let
-  # Rex also registers agent hooks; these assertions are about atuin's alone.
-  home = flake.homeConfigurations."vince@v".extendModules {
-    modules = [{modules.shell.tools.rex.agents.hooks = lib.mkForce [];}];
-  };
-  extend = module: (home.extendModules {modules = [module];}).config;
-  cfg = home.config;
+  # Installed integration on a real host. Rex also registers agent hooks; these
+  # assertions are about atuin's alone.
+  cfg =
+    (flake.homeConfigurations."vince@v".extendModules {
+      modules = [{modules.shell.tools.rex.agents.hooks = lib.mkForce [];}];
+    }).config;
   agents = cfg.modules.ai.agents;
   atuin = lib.getExe cfg.programs.atuin.package;
 
-  withoutAtuin = extend {modules.shell.tools.atuin.enable = lib.mkForce false;};
-  withoutThreads = extend {modules.shell.tools.atuin.threads.enable = lib.mkForce false;};
-  daemonWithoutThreads = extend {
-    modules.shell.tools.atuin.threads.enable = lib.mkForce false;
-    modules.shell.tools.atuin.enableDaemon = lib.mkForce true;
+  # Selection and disable rules use only the participating modules: every variant
+  # of a full host costs a whole home evaluation.
+  root = ../../../..;
+  agentNames = ["claude-code" "codex" "opencode" "pi"];
+  fixture = flake.inputs.home-manager.lib.homeManagerConfiguration {
+    inherit pkgs;
+    extraSpecialArgs = {
+      inherit (flake) inputs;
+      my-packages = flake.packages.${system};
+    };
+    modules =
+      map (name: root + "/ai/agents/${name}") agentNames
+      ++ [
+        (root + "/ai/registry")
+        (root + "/ai/tools/diagnose-crash")
+        (root + "/shell/nushell")
+        (root + "/shell/tools/atuin")
+        {
+          home = {
+            username = "atuin-test";
+            homeDirectory = "/home/atuin-test";
+            stateVersion = "24.11";
+          };
+          modules = {
+            ai.agents = lib.genAttrs agentNames (_: {enable = true;});
+            shell.tools.atuin.enable = true;
+          };
+        }
+      ];
   };
-  onlyPi = extend {modules.shell.tools.atuin.agentHistory.agents = lib.mkForce ["pi"];};
-  onlyPiPicker = extend {modules.shell.tools.atuin.historyPicker.agents = lib.mkForce ["pi"];};
-  onlyCodexMcp = extend {modules.shell.tools.atuin.mcp.agents = lib.mkForce ["codex"];};
-  withoutClaude = extend {modules.ai.agents.claude-code.enable = lib.mkForce false;};
-  withoutPi = extend {modules.ai.agents.pi.enable = lib.mkForce false;};
-  withoutOpenCode = extend {modules.ai.agents.opencode.enable = lib.mkForce false;};
-  withoutCodex = extend {modules.ai.agents.codex.enable = lib.mkForce false;};
+  variant = settings: (fixture.extendModules {modules = [settings];}).config;
+  atuinVariant = settings: variant {modules.shell.tools.atuin = settings;};
+
+  enabled = fixture.config;
+  disabled = atuinVariant {enable = lib.mkForce false;};
+  withoutAgents = variant {modules.ai.agents = lib.genAttrs agentNames (_: {enable = lib.mkForce false;});};
+  # A different agent per selector shows each is honoured on its own.
+  selected = atuinVariant {
+    agentHistory.agents = ["pi"];
+    historyPicker.agents = ["opencode"];
+    mcp.agents = ["codex"];
+  };
+  withoutThreads = atuinVariant {threads.enable = false;};
+  daemonWithoutThreads = atuinVariant {
+    threads.enable = false;
+    enableDaemon = true;
+  };
+
+  hasDaemon = c:
+    c.programs.atuin.daemon.enable
+    && c.systemd.user.services ? atuin-daemon
+    && c.systemd.user.sockets ? atuin-daemon;
+  noDaemon = c:
+    !c.programs.atuin.daemon.enable
+    && !(c.systemd.user.services ? atuin-daemon)
+    && !(c.systemd.user.sockets ? atuin-daemon);
+  threadsEnabled = c: c.programs.atuin.settings.threads.enabled or false;
+  threadsAliases = c: map (shell: c.programs.${shell}.shellAliases.atr or null) ["bash" "zsh" "nushell"];
+
+  # Which agents got each contribution.
+  hooked = c:
+    lib.optional (c.modules.ai.agents.claude-code.settings ? hooks) "claude-code"
+    ++ lib.optional (c.modules.ai.agents.codex.hooks != {}) "codex"
+    ++ lib.optional (c.modules.ai.agents.opencode.plugins ? "atuin.ts") "opencode"
+    ++ lib.optional (c.modules.ai.agents.pi.extensions ? "atuin.ts") "pi";
+  pickers = c:
+    lib.optional (c.modules.ai.agents.opencode.plugins ? "atuin-history/tui.ts") "opencode"
+    ++ lib.optional (c.modules.ai.agents.pi.extensions ? "atuin-history-picker.ts") "pi";
+  mcpClients = c:
+    lib.optional (c.modules.ai.agents.claude-code.mcpServers ? atuin) "claude-code"
+    ++ lib.optional (c.modules.ai.agents.codex.mcpServers ? atuin) "codex"
+    ++ lib.optional (c.programs.opencode.settings.mcp or {} ? atuin) "opencode"
+    ++ lib.optional (c.modules.ai.agents.pi.mcpServers ? atuin) "pi";
+  renameKey = c: c.modules.ai.agents.pi.keybindings."app.session.rename" or null;
 in {
   systems = ["x86_64-linux"];
   assertions = {
-    claudeHooksRegistered = (agents.claude-code.settings.hooks.PreToolUse or []) != [];
-    codexHooksRegistered = agents.codex.hooks ? PreToolUse;
-    opencodePluginRegistered = agents.opencode.plugins ? "atuin.ts";
-    opencodeHistoryPickerRegistered = agents.opencode.plugins ? "atuin-history/tui.ts";
-    piExtensionRegistered = agents.pi.extensions ? "atuin.ts";
-    piHistoryPickerRegistered = agents.pi.extensions ? "atuin-history-picker.ts";
-    piRenameKeybindingRebound = (agents.pi.keybindings."app.session.rename" or null) == "alt+r";
-    # The command in every Claude hook is the store path, never a bare name.
-    commandsAreAbsolute = lib.all (group: lib.all (h: lib.hasPrefix "/nix/store/" h.command) group.hooks) (lib.concatLists (lib.attrValues agents.claude-code.settings.hooks));
-
-    disablingAtuinUnregistersEverything =
-      !(withoutAtuin.modules.ai.agents.claude-code.settings ? hooks)
-      && withoutAtuin.modules.ai.agents.codex.hooks == {}
-      && withoutAtuin.modules.ai.agents.opencode.plugins == {}
-      && !(withoutAtuin.modules.ai.agents.pi.extensions ? "atuin.ts")
-      && !(withoutAtuin.modules.ai.agents.pi.extensions ? "atuin-history-picker.ts")
-      && !(withoutAtuin.modules.ai.agents.pi.keybindings ? "app.session.rename");
-    agentSelectionIsHonoured = !(onlyPi.modules.ai.agents.claude-code.settings ? hooks) && onlyPi.modules.ai.agents.codex.hooks == {} && onlyPi.modules.ai.agents.pi.extensions ? "atuin.ts";
-    pickerSelectionIsHonoured =
-      onlyPiPicker.modules.ai.agents.pi.extensions ? "atuin-history-picker.ts"
-      && (onlyPiPicker.modules.ai.agents.pi.keybindings."app.session.rename" or null) == "alt+r"
-      && !(onlyPiPicker.modules.ai.agents.opencode.plugins ? "atuin-history/tui.ts")
-      && onlyPiPicker.modules.ai.agents.opencode.plugins ? "atuin.ts";
-    pickerIndependentOfHistory = let
-      noHistory = extend {modules.shell.tools.atuin.agentHistory.agents = lib.mkForce [];};
-    in
-      noHistory.modules.ai.agents.pi.extensions ? "atuin-history-picker.ts"
-      && noHistory.modules.ai.agents.opencode.plugins ? "atuin-history/tui.ts";
-    disablingAgentsKeepsAtuin = withoutClaude.programs.atuin.enable && withoutPi.programs.atuin.enable && withoutCodex.programs.atuin.enable;
-    disabledAgentsDropHooks =
-      !(withoutCodex.home.file ? ".codex/hooks.json")
-      && !(withoutPi.home.file ? ".pi/agent/extensions/atuin.ts")
-      && !(withoutPi.home.file ? ".pi/agent/extensions/atuin-history-picker.ts");
-    disablingAtuinLeavesNoCodexHooksFile = !(withoutAtuin.home.file ? ".codex/hooks.json");
-    disablingOpenCodeDropsPlugin =
-      !(withoutOpenCode.xdg.configFile ? "opencode/plugins/atuin.ts")
-      && !(withoutOpenCode.xdg.configFile ? "opencode/plugins/atuin-history/tui.ts")
-      && withoutOpenCode.programs.atuin.enable;
-    mcpRegisteredForAllAgents = agents.claude-code.mcpServers ? atuin && agents.codex.mcpServers ? atuin && agents.pi.mcpServers ? atuin && cfg.programs.opencode.settings.mcp ? atuin;
-    mcpCommandsAreAbsolute = lib.all (c: lib.hasPrefix "/nix/store/" c) [agents.claude-code.mcpServers.atuin.command agents.codex.mcpServers.atuin.command agents.pi.mcpServers.atuin.command (lib.head cfg.programs.opencode.settings.mcp.atuin.command)];
-    disablingAtuinUnregistersMcp = !(withoutAtuin.modules.ai.agents.claude-code.mcpServers ? atuin) && !(withoutAtuin.modules.ai.agents.codex.mcpServers ? atuin) && !(withoutAtuin.modules.ai.agents.pi.mcpServers ? atuin) && !(withoutAtuin.programs.opencode.settings.mcp ? atuin);
-    mcpSelectionIsHonoured = onlyCodexMcp.modules.ai.agents.codex.mcpServers ? atuin && !(onlyCodexMcp.modules.ai.agents.claude-code.mcpServers ? atuin) && !(onlyCodexMcp.modules.ai.agents.pi.mcpServers ? atuin) && !(onlyCodexMcp.programs.opencode.settings.mcp ? atuin) && onlyCodexMcp.modules.ai.agents.claude-code.settings.hooks != {};
-    mcpIndependentOfHistory = (extend {modules.shell.tools.atuin.agentHistory.agents = lib.mkForce [];}).modules.ai.agents.codex.mcpServers ? atuin;
+    # Installed on the host.
+    agentsRegistered = hooked cfg == agentNames && pickers cfg == ["opencode" "pi"] && mcpClients cfg == agentNames;
     enabledAgentsInstallHooks =
       cfg.home.file ? ".codex/hooks.json"
       && cfg.home.file ? ".pi/agent/extensions/atuin.ts"
       && cfg.home.file ? ".pi/agent/extensions/atuin-history-picker.ts"
       && cfg.xdg.configFile ? "opencode/plugins/atuin.ts"
       && cfg.xdg.configFile ? "opencode/plugins/atuin-history/tui.ts";
+    piRenameKeybindingRebound = renameKey cfg == "alt+r";
+    # The command in every Claude hook is the store path, never a bare name.
+    commandsAreAbsolute = lib.all (group: lib.all (h: lib.hasPrefix "/nix/store/" h.command) group.hooks) (lib.concatLists (lib.attrValues agents.claude-code.settings.hooks));
+    mcpCommandsAreAbsolute = lib.all (c: lib.hasPrefix "/nix/store/" c) [agents.claude-code.mcpServers.atuin.command agents.codex.mcpServers.atuin.command agents.pi.mcpServers.atuin.command (lib.head cfg.programs.opencode.settings.mcp.atuin.command)];
     threadsAndDaemonEnabledByDefault =
-      (cfg.programs.atuin.settings.threads.enabled or false)
+      threadsEnabled cfg
       && (cfg.programs.atuin.settings.threads.capture_tools or false)
-      && cfg.programs.atuin.daemon.enable
       && (cfg.programs.atuin.settings.daemon.enabled or false)
-      && cfg.systemd.user.services ? atuin-daemon
-      && cfg.systemd.user.sockets ? atuin-daemon;
-    disablingThreadsDropsDaemon =
-      !(withoutThreads.programs.atuin.settings.threads.enabled or false)
-      && !withoutThreads.programs.atuin.daemon.enable
-      && !(withoutThreads.systemd.user.services ? atuin-daemon)
-      && !(withoutThreads.systemd.user.sockets ? atuin-daemon);
-    enableDaemonWorksWithoutThreads =
-      !(daemonWithoutThreads.programs.atuin.settings.threads.enabled or false)
-      && daemonWithoutThreads.programs.atuin.daemon.enable
-      && daemonWithoutThreads.systemd.user.services ? atuin-daemon;
-    disablingAtuinDropsDaemon =
-      !withoutAtuin.programs.atuin.daemon.enable
-      && !(withoutAtuin.systemd.user.services ? atuin-daemon)
-      && !(withoutAtuin.systemd.user.sockets ? atuin-daemon);
-    threadsAliasRegistered =
-      (cfg.programs.bash.shellAliases.atr or null)
-      == "atuin threads resume"
-      && (cfg.programs.zsh.shellAliases.atr or null) == "atuin threads resume"
-      && (cfg.programs.nushell.shellAliases.atr or null) == "atuin threads resume";
-    disablingAtuinDropsThreadsAlias =
-      !(withoutAtuin.programs.bash.shellAliases ? atr)
-      && !(withoutAtuin.programs.zsh.shellAliases ? atr)
-      && !(withoutAtuin.programs.nushell.shellAliases ? atr);
-    disablingThreadsDropsThreadsAlias =
-      !(withoutThreads.programs.bash.shellAliases ? atr)
-      && !(withoutThreads.programs.zsh.shellAliases ? atr)
-      && !(withoutThreads.programs.nushell.shellAliases ? atr);
+      && hasDaemon cfg;
+    threadsAliasRegistered = threadsAliases cfg == lib.replicate 3 "atuin threads resume";
+
+    # Selection rules.
+    agentSelectionIsHonoured = hooked selected == ["pi"];
+    pickerSelectionIsHonoured = pickers selected == ["opencode"] && renameKey selected == null;
+    mcpSelectionIsHonoured = mcpClients selected == ["codex"];
+
+    disablingThreadsDropsDaemonAndAlias =
+      !(threadsEnabled withoutThreads)
+      && noDaemon withoutThreads
+      && threadsAliases withoutThreads == [null null null];
+    enableDaemonWorksWithoutThreads = !(threadsEnabled daemonWithoutThreads) && hasDaemon daemonWithoutThreads;
+
+    # Disable cleanup and independence.
+    disablingAtuinUnregistersEverything =
+      hooked disabled
+      == []
+      && pickers disabled == []
+      && mcpClients disabled == []
+      && renameKey disabled == null
+      && noDaemon disabled
+      && threadsAliases disabled == [null null null]
+      && !(disabled.home.file ? ".codex/hooks.json");
+    disablingAgentsKeepsAtuin =
+      withoutAgents.programs.atuin.enable
+      && !(withoutAgents.home.file ? ".codex/hooks.json")
+      && !(withoutAgents.home.file ? ".pi/agent/extensions/atuin.ts")
+      && !(withoutAgents.home.file ? ".pi/agent/extensions/atuin-history-picker.ts")
+      && !(withoutAgents.xdg.configFile ? "opencode/plugins/atuin.ts")
+      && !(withoutAgents.xdg.configFile ? "opencode/plugins/atuin-history/tui.ts");
   };
 
   checks = {
     noCodexScar = pkgs.runCommand "atuin-disabled-codex-config" {} ''
-      ! grep -q 'hooks' ${withoutAtuin.home.file.".codex/nix-config.toml".source}
-      grep -q 'hooks' ${cfg.home.file.".codex/nix-config.toml".source}
+      ! grep -q 'hooks' ${disabled.home.file.".codex/nix-config.toml".source}
+      grep -q 'hooks' ${enabled.home.file.".codex/nix-config.toml".source}
       touch "$out"
     '';
 
