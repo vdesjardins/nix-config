@@ -10,6 +10,11 @@
   json = pkgs.formats.json {};
   python = pkgs.python3.withPackages (ps: [ps.tomlkit]);
   defaultSettings = {
+    features.omit_skill_descriptions = false;
+    skills = {
+      catalog_layout = "legacy";
+      max_context_tokens = 10000;
+    };
     approval_policy = "never";
     sandbox_mode = "danger-full-access";
     otel = {
@@ -114,6 +119,7 @@ in {
     modules.ai.registry.targets.codex = {
       base = "home";
       root = ".agents/skills";
+      directoryLinks = true;
     };
 
     modules.ai.tools.diagnose-crash.agents.codex = {

@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }: let
   inherit (lib) mkIf mkOption types;
@@ -29,7 +30,7 @@
   targets =
     lib.mapAttrsToList (id: t: {
       inherit id;
-      inherit (t) base root;
+      inherit (t) base root directoryLinks;
       abs = "${bases.${t.base}}/${t.root}";
       error = pathError "modules.ai.registry.targets.${id}.root" t.root;
     })
@@ -67,9 +68,22 @@
 
   render = base:
     lib.listToAttrs (map (i:
-        lib.nameValuePair
-        "${i.t.root}/${i.s.name}${lib.optionalString (i.s.layout == "file") "/SKILL.md"}"
-        ({inherit (i.s) source;} // lib.optionalAttrs i.s.recursive {recursive = true;}))
+        if i.t.directoryLinks
+        then
+          lib.nameValuePair "${i.t.root}/${i.s.name}" {
+            source =
+              if i.s.layout == "file"
+              then
+                pkgs.runCommand "installed-skill-document" {} ''
+                  mkdir "$out"
+                  cp ${lib.escapeShellArg "${i.s.source}"} "$out/SKILL.md"
+                ''
+              else i.s.source;
+          }
+        else
+          lib.nameValuePair
+          "${i.t.root}/${i.s.name}${lib.optionalString (i.s.layout == "file") "/SKILL.md"}"
+          ({inherit (i.s) source;} // lib.optionalAttrs i.s.recursive {recursive = true;}))
       (lib.filter (i: i.t.base == base) unique));
 in {
   options.modules.ai.registry = {
@@ -91,6 +105,11 @@ in {
       '';
       type = types.attrsOf (types.submodule {
         options = {
+          directoryLinks = mkOption {
+            type = types.bool;
+            default = false;
+            description = "Install whole directory links for loaders that skip symlinked SKILL.md files.";
+          };
           base = mkOption {
             type = types.enum ["home" "xdgConfig"];
             description = "Directory `root` is relative to: `$HOME` or `xdg.configHome`.";
