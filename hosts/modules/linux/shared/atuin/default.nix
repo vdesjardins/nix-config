@@ -432,7 +432,9 @@ in {
 
       systemd.tmpfiles.rules = [
         "d ${backupDir} 0750 atuin users -"
-        "d ${snapshotDir} 0750 atuin users -"
+        # Setgid ensures snapshots created by user `atuin` inherit group `users`
+        # so Dagu (`admin:users`) can read them without adding `admin` to `atuin`.
+        "d ${snapshotDir} 2750 atuin users -"
       ];
 
       system.activationScripts.backups-atuin = {
@@ -444,7 +446,8 @@ in {
 
             mkdir -p ${snapshotDir}
             chown atuin:users ${backupDir} ${snapshotDir}
-            chmod 750 ${backupDir} ${snapshotDir}
+            chmod 750 ${backupDir}
+            chmod 2750 ${snapshotDir}
 
             AWS_ACCESS_KEY_ID="$(${pkgs.passage}/bin/passage hosts/${hostName}/backups/atuin/b2.key-id 2>/dev/null || true)"
             AWS_SECRET_ACCESS_KEY="$(${pkgs.passage}/bin/passage hosts/${hostName}/backups/atuin/b2.key 2>/dev/null || true)"

@@ -139,6 +139,7 @@ in {
       daguCfg.services.dagu.dags ? backup-atuin
       && daguCfg.services.dagu.dags ? validate-restore-atuin
       && daguCfg.services.dagu.dags ? restore-atuin
+      && builtins.elem "d /var/backups/atuin/snapshots 2750 atuin users -" daguCfg.systemd.tmpfiles.rules
       && lib.hasInfix "sudo -n -u atuin" backupDagText
       && lib.hasInfix "restic backup" backupDagText
       && lib.hasInfix "restic check" backupDagText
