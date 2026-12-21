@@ -15,56 +15,20 @@ may not need a package at all.
 - Modules and packages are automatically discovered. Track new files; do not
   add manual imports or update flake inputs just to register them.
 
-Choose the intended agents explicitly and follow a matching current module:
-
-| Consumer | Configuration path |
-| --- | --- |
-| Neovim | `modules.desktop.editors.nixvim.ai.mcpServers.<name>` |
-| OpenCode | `modules.ai.agents.opencode.mcpServers.<name>` (v2 layout: `mcpServers.servers.<name>`) |
-| Pi | `modules.ai.agents.pi.mcpServers.<name>` |
-| Antigravity CLI | `modules.ai.agents.antigravity.mcpServers.<name>` |
-| Codex CLI | `modules.ai.agents.codex.mcpServers.<name>` |
-| Claude Code | `modules.ai.agents.claude-code.mcpServers.<name>` |
-
-Antigravity definitions belong in each MCP module's enable guard, using its
-native `command`/`args` or `serverUrl` schema and explicit `disabled` defaults.
-Do not derive them from another agent's configuration.
-
-Codex follows the same ownership pattern, using native `command`/`args` or
-`url` entries, `enabled = false` for opt-in servers, and `env_vars` to forward
-runtime credentials.
-
-Claude Code follows the same ownership pattern. Use native `type = "stdio"`
-with `command`/`args`, or `type = "http"` with `url`. Home Manager converts
-`enabled = false` to its disabled-server settings and installs a generated
-personal plugin, leaving `~/.claude.json` unmanaged.
-
-For agent skill installation (targets and providers), use `modules.ai.registry`
-as described in the [Agent Skill Registry guide](AGENT_SKILL_REGISTRY.md) rather
-than linking skill directories directly.
-
-Pi follows the same standalone ownership pattern. Define each server directly
-under `modules.ai.agents.pi.mcpServers.<name>` using Pi's native schema:
-`command`/`args` (with optional `env` using `\${VAR}` interpolation and
-`timeout` in seconds) for stdio servers, or `url` (with optional `headers`) for
-remote servers, plus `enabled = false` for opt-in servers. Do not derive Pi
-entries from OpenCode or another agent's configuration.
+Register the server once with `modules.ai.registry.mcpServers`, inside the
+module's enable guard. The [AI agent registry](AI_AGENT_REGISTRY.md#mcp-servers)
+describes the fields, per-agent overrides and how agents consume them.
 
 ## Transport and Defaults
 
-- For stdio, reference installed binaries with `lib.getExe cfg.package`, passing
-  arguments separately where the consumer requires it. OpenCode local commands
-  are lists containing executable plus arguments. Current OpenCode v2 entries use
-  `disabled`, not v1's `enabled`; verify the pinned CLI schema before copying a
-  legacy module.
-- Remote transports and authentication differ by consumer. Verify the pinned
-  version's API rather than copying one agent's configuration verbatim.
-- Decide role and per-agent enable states separately. Existing OpenCode, Codex,
-  Claude Code, and Pi entries commonly use `enabled = false`, and Antigravity
-  uses `disabled = true`; preserve intentional defaults.
-- Do not embed credentials in generated JSON or Nix expressions. Use the
-  consumer's supported runtime environment or authentication mechanism, keeping
-  secrets outside the Nix store.
+- For stdio, reference installed binaries with `lib.getExe cfg.package` and pass
+  arguments in `args`.
+- Verify remote transports and authentication against each agent's pinned
+  version before extending the registry schema.
+- Decide role enable and registry `enabled` separately; preserve intentional
+  defaults.
+- Do not embed credentials in Nix expressions. List variable names in `env` and
+  keep secrets outside the Nix store.
 
 ## Validation
 

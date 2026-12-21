@@ -109,7 +109,7 @@ a package, module, or MCP server:
   an upstream repository provides its own `flake.nix` when a package is not
   found in `nixpkgs` or existing flake inputs.
 - [Home Manager modules](docs/HM_MODULE_BOOTSTRAP.md)
-- [Agent skill registry](docs/AGENT_SKILL_REGISTRY.md)
+- [AI agent registry](docs/AI_AGENT_REGISTRY.md) (skills and MCP servers)
 - [MCP integration](docs/MCP_BOOTSTRAP_GUIDE.md)
 - [SkillSpector patching](docs/SKILLSPECTOR_PATCHING.md)
 
