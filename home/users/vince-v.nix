@@ -11,12 +11,15 @@
       codex.enable = true;
       claude-code.enable = true;
     };
-    shell.tools.leaf.enable = true;
-    shell.tools.rex = {
-      enable = true;
-      server.tailscale = {
+    shell.tools = {
+      leaf.enable = true;
+      terminal-browser.enable = true;
+      rex = {
         enable = true;
-        hostname = "rex-v";
+        server.tailscale = {
+          enable = true;
+          hostname = "rex-v";
+        };
       };
     };
     desktop = {
