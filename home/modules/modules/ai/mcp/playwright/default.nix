@@ -24,58 +24,10 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules = {
-      desktop.editors.nixvim.ai.mcpServers.playwright = {
-        command = getExe cfg.package;
-        args = [
-          "--executable-path"
-          cfg.executable
-        ];
-      };
-
-      ai.agents = {
-        antigravity.mcpServers.playwright = {
-          command = getExe cfg.package;
-          args = ["--executable-path" cfg.executable];
-          disabled = true;
-        };
-
-        codex.mcpServers.playwright = {
-          command = getExe cfg.package;
-          args = ["--executable-path" cfg.executable];
-          enabled = false;
-        };
-
-        claude-code.mcpServers.playwright = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = ["--executable-path" cfg.executable];
-          enabled = false;
-        };
-
-        pi.mcpServers.playwright = {
-          command = getExe cfg.package;
-          args = ["--executable-path" cfg.executable];
-          enabled = false;
-        };
-
-        zaly.mcpServers.playwright = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = ["--executable-path" cfg.executable];
-          enabled = false;
-        };
-      };
-    };
-
-    modules.ai.agents.opencode.mcpServers.playwright = {
+    modules.ai.registry.mcpServers.playwright = {
+      command = getExe cfg.package;
+      args = ["--executable-path" cfg.executable];
       enabled = false;
-      type = "local";
-      command = [
-        (getExe cfg.package)
-        "--executable-path"
-        cfg.executable
-      ];
     };
   };
 }

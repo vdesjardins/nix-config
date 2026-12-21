@@ -15,65 +15,11 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules = {
-      desktop.editors.nixvim.ai.mcpServers.fluxcd = {
-        command = getExe cfg.package;
-        args = ["serve"];
-        env = {
-          KUBECONFIG = "";
-        };
-      };
-
-      ai.agents = {
-        antigravity.mcpServers.fluxcd = {
-          command = getExe cfg.package;
-          args = ["serve"];
-          disabled = true;
-          # Credentials and other session variables are inherited at runtime.
-        };
-
-        codex.mcpServers.fluxcd = {
-          command = getExe cfg.package;
-          args = ["serve"];
-          enabled = false;
-          env_vars = ["KUBECONFIG"];
-        };
-
-        claude-code.mcpServers.fluxcd = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = ["serve"];
-          enabled = false;
-        };
-
-        pi.mcpServers.fluxcd = {
-          command = getExe cfg.package;
-          args = ["serve"];
-          env = {
-            KUBECONFIG = "\${KUBECONFIG}";
-          };
-          enabled = false;
-        };
-
-        zaly.mcpServers.fluxcd = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = ["serve"];
-          env = {
-            KUBECONFIG = "\${KUBECONFIG}";
-          };
-          enabled = false;
-        };
-      };
-    };
-
-    modules.ai.agents.opencode.mcpServers.fluxcd = {
+    modules.ai.registry.mcpServers.fluxcd = {
+      command = getExe cfg.package;
+      args = ["serve"];
+      env = ["KUBECONFIG"];
       enabled = false;
-      type = "local";
-      command = [(getExe cfg.package) "serve"];
-      environment = {
-        KUBECONFIG = "{env:KUBECONFIG}";
-      };
     };
   };
 }

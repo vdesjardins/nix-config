@@ -326,6 +326,26 @@ in {
     };
 
     modules.ai = {
+      agents.opencode.mcpServers.servers =
+        lib.mapAttrs (_: server:
+          {disabled = !server.enabled;}
+          // (
+            if server.transport == "http"
+            then {
+              type = "remote";
+              inherit (server) url;
+            }
+            else
+              {
+                type = "local";
+                command = [server.command] ++ server.args;
+              }
+              // lib.optionalAttrs (server.env != []) {
+                environment = lib.genAttrs server.env (name: "{env:${name}}");
+              }
+          ))
+        (config.modules.ai.registry.resolveMcp "opencode");
+
       registry.targets.opencode = {
         base = "xdgConfig";
         root = "opencode/skills";

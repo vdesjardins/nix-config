@@ -22,51 +22,10 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules = {
-      desktop.editors.nixvim.ai.mcpServers.fff = {
-        command = fffMcpBin;
-      };
-
-      ai.agents = {
-        antigravity.mcpServers.fff = {
-          command = fffMcpBin;
-          args = [];
-          disabled = false;
-        };
-
-        codex.mcpServers.fff = {
-          command = fffMcpBin;
-          args = [];
-          enabled = true;
-        };
-
-        claude-code.mcpServers.fff = {
-          type = "stdio";
-          command = fffMcpBin;
-          args = [];
-          enabled = true;
-        };
-
-        pi.mcpServers.fff = {
-          command = fffMcpBin;
-          args = [];
-          # Pi uses the native @ff-labs/pi-fff extension instead of the MCP server.
-          enabled = false;
-        };
-
-        zaly.mcpServers.fff = {
-          type = "stdio";
-          command = fffMcpBin;
-          args = [];
-          enabled = true;
-        };
-      };
-    };
-
-    modules.ai.agents.opencode.mcpServers.fff = {
-      enabled = true;
-      type = "local";
-      command = [fffMcpBin];
+    modules.ai.registry.mcpServers.fff = {
+      command = fffMcpBin;
+      # Pi uses the native @ff-labs/pi-fff extension instead of the MCP server.
+      agents.pi.enabled = false;
     };
   };
 }

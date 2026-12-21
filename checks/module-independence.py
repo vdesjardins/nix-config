@@ -170,6 +170,9 @@ def is_shared_interface(target: AttrPath) -> bool:
     # `modules.ai.registry.roots`: read-only consumer interface of registered skill roots.
     if target == ("modules", "ai", "registry", "roots"):
         return True
+    # `modules.ai.registry.resolveMcp`: read-only consumer interface of MCP servers.
+    if target == ("modules", "ai", "registry", "resolveMcp"):
+        return True
     return False
 
 

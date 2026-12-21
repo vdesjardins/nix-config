@@ -6,7 +6,6 @@
   ...
 }: let
   cfg = config.modules.ai.mcp.browse;
-  agents = config.modules.ai.agents;
   command = lib.getExe cfg.package;
 in {
   options.modules.ai.mcp.browse = {
@@ -25,41 +24,9 @@ in {
   config = lib.mkIf cfg.enable {
     home.packages = [cfg.package pkgs.ffmpeg] ++ lib.optional pkgs.stdenv.hostPlatform.isLinux pkgs.xdg-utils;
 
-    modules.ai.agents = {
-      pi.mcpServers.browse = lib.mkIf agents.pi.enable {
-        inherit command;
-        args = ["mcp"];
-        enabled = true;
-      };
-      claude-code.mcpServers.browse = lib.mkIf agents.claude-code.enable {
-        type = "stdio";
-        inherit command;
-        args = ["mcp"];
-        enabled = true;
-      };
-      codex.mcpServers.browse = lib.mkIf agents.codex.enable {
-        inherit command;
-        args = ["mcp"];
-        enabled = true;
-      };
-      antigravity.mcpServers.browse = lib.mkIf agents.antigravity.enable {
-        inherit command;
-        args = ["mcp"];
-        disabled = false;
-      };
-      zaly.mcpServers.browse = lib.mkIf agents.zaly.enable {
-        type = "stdio";
-        inherit command;
-        args = ["mcp"];
-        enabled = true;
-      };
-    };
-
-    # OpenCode v2 uses mcp.servers and disabled, unlike its legacy v1 schema.
-    modules.ai.agents.opencode.mcpServers.servers.browse = lib.mkIf agents.opencode.enable {
-      type = "local";
-      command = [command "mcp"];
-      disabled = false;
+    modules.ai.registry.mcpServers.browse = {
+      inherit command;
+      args = ["mcp"];
     };
   };
 }

@@ -61,6 +61,26 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    modules.ai.agents.zaly.mcpServers =
+      lib.mapAttrs (_: server:
+        {inherit (server) enabled;}
+        // (
+          if server.transport == "http"
+          then {
+            type = "http";
+            inherit (server) url;
+          }
+          else
+            {
+              type = "stdio";
+              inherit (server) command args;
+            }
+            // lib.optionalAttrs (server.env != []) {
+              env = lib.genAttrs server.env (name: "\${${name}}");
+            }
+        ))
+      (config.modules.ai.registry.resolveMcp "zaly");
+
     home = {
       # Linux OS-level shell sandboxing in zaly (@anthropic-ai/sandbox-runtime)
       # requires bubblewrap and socat; macOS uses built-in sandbox-exec.

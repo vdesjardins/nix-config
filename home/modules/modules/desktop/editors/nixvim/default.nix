@@ -66,6 +66,17 @@ in {
   ];
 
   config = mkIf cfg.enable {
+    modules.desktop.editors.nixvim.ai.mcpServers =
+      lib.mapAttrs (_: server:
+        if server.transport == "http"
+        then {inherit (server) url;}
+        else
+          {inherit (server) command;}
+          // lib.optionalAttrs (server.args != []) {inherit (server) args;}
+          # Blank values are placeholders filled from the session environment.
+          // lib.optionalAttrs (server.env != []) {env = lib.genAttrs server.env (_: "");})
+      (config.modules.ai.registry.resolveMcp "nixvim");
+
     home.shellAliases.v = "nvim";
 
     xdg.mimeApps = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {

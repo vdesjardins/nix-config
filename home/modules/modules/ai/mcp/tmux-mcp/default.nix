@@ -21,58 +21,10 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules = {
-      desktop.editors.nixvim.ai.mcpServers.tmux-mcp = {
-        command = getExe cfg.package;
-        args = [
-          "--shell-type"
-          cfg.shellType
-        ];
-      };
-
-      ai.agents = {
-        antigravity.mcpServers.tmux-mcp = {
-          command = getExe cfg.package;
-          args = ["--shell-type" cfg.shellType];
-          disabled = true;
-        };
-
-        codex.mcpServers.tmux-mcp = {
-          command = getExe cfg.package;
-          args = ["--shell-type" cfg.shellType];
-          enabled = false;
-        };
-
-        claude-code.mcpServers.tmux-mcp = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = ["--shell-type" cfg.shellType];
-          enabled = false;
-        };
-
-        pi.mcpServers.tmux-mcp = {
-          command = getExe cfg.package;
-          args = ["--shell-type" cfg.shellType];
-          enabled = false;
-        };
-
-        zaly.mcpServers.tmux-mcp = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = ["--shell-type" cfg.shellType];
-          enabled = false;
-        };
-      };
-    };
-
-    modules.ai.agents.opencode.mcpServers.tmux-mcp = {
+    modules.ai.registry.mcpServers.tmux-mcp = {
+      command = getExe cfg.package;
+      args = ["--shell-type" cfg.shellType];
       enabled = false;
-      type = "local";
-      command = [
-        (getExe cfg.package)
-        "--shell-type"
-        cfg.shellType
-      ];
     };
   };
 }

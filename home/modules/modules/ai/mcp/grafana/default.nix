@@ -36,76 +36,10 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules = {
-      desktop.editors.nixvim.ai.mcpServers.grafana = {
-        command = getExe cfg.package;
-        env = {
-          GRAFANA_URL = "";
-          GRAFANA_SERVICE_ACCOUNT_TOKEN = "";
-          GRAFANA_USERNAME = "";
-          GRAFANA_PASSWORD = "";
-        };
-      };
-
-      ai.agents = {
-        antigravity.mcpServers.grafana = {
-          command = getExe cfg.package;
-          args = [];
-          disabled = true;
-          # Credentials and other session variables are inherited at runtime.
-        };
-
-        codex.mcpServers.grafana = {
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-          env_vars = ["GRAFANA_URL" "GRAFANA_SERVICE_ACCOUNT_TOKEN" "GRAFANA_USERNAME" "GRAFANA_PASSWORD"];
-        };
-
-        claude-code.mcpServers.grafana = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-
-        pi.mcpServers.grafana = {
-          command = getExe cfg.package;
-          args = [];
-          env = {
-            GRAFANA_URL = "\${GRAFANA_URL}";
-            GRAFANA_SERVICE_ACCOUNT_TOKEN = "\${GRAFANA_SERVICE_ACCOUNT_TOKEN}";
-            GRAFANA_USERNAME = "\${GRAFANA_USERNAME}";
-            GRAFANA_PASSWORD = "\${GRAFANA_PASSWORD}";
-          };
-          enabled = false;
-        };
-
-        zaly.mcpServers.grafana = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = [];
-          env = {
-            GRAFANA_URL = "\${GRAFANA_URL}";
-            GRAFANA_SERVICE_ACCOUNT_TOKEN = "\${GRAFANA_SERVICE_ACCOUNT_TOKEN}";
-            GRAFANA_USERNAME = "\${GRAFANA_USERNAME}";
-            GRAFANA_PASSWORD = "\${GRAFANA_PASSWORD}";
-          };
-          enabled = false;
-        };
-      };
-    };
-
-    modules.ai.agents.opencode.mcpServers.grafana = {
+    modules.ai.registry.mcpServers.grafana = {
+      command = getExe cfg.package;
+      env = ["GRAFANA_URL" "GRAFANA_SERVICE_ACCOUNT_TOKEN" "GRAFANA_USERNAME" "GRAFANA_PASSWORD"];
       enabled = false;
-      type = "local";
-      command = [(getExe cfg.package)];
-      environment = {
-        GRAFANA_URL = "{env:GRAFANA_URL}";
-        GRAFANA_SERVICE_ACCOUNT_TOKEN = "{env:GRAFANA_SERVICE_ACCOUNT_TOKEN}";
-        GRAFANA_USERNAME = "{env:GRAFANA_USERNAME}";
-        GRAFANA_PASSWORD = "{env:GRAFANA_PASSWORD}";
-      };
     };
 
     home.sessionVariables = {

@@ -86,14 +86,17 @@
           ({inherit (i.s) source;} // lib.optionalAttrs i.s.recursive {recursive = true;}))
       (lib.filter (i: i.t.base == base) unique));
 in {
+  imports = [./mcp.nix];
+
   options.modules.ai.registry = {
     enable = mkOption {
       type = types.bool;
       default = true;
       description = ''
-        Render registered skills into registered agent targets. Registration
-        itself is inert; nothing is written unless both a target and a skill
-        are registered.
+        Render registered skills into registered agent targets and expose
+        registered MCP servers to agents. Registration itself is inert: a skill
+        is written only into a registered target, and each agent module renders
+        MCP servers inside its own enable guard.
       '';
     };
 

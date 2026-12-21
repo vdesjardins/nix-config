@@ -15,50 +15,9 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules = {
-      desktop.editors.nixvim.ai.mcpServers.nixos = {
-        command = getExe cfg.package;
-      };
-
-      ai.agents = {
-        antigravity.mcpServers.nixos = {
-          command = getExe cfg.package;
-          args = [];
-          disabled = true;
-        };
-
-        codex.mcpServers.nixos = {
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-
-        claude-code.mcpServers.nixos = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-
-        pi.mcpServers.nixos = {
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-
-        zaly.mcpServers.nixos = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = [];
-          enabled = false;
-        };
-      };
-    };
-
-    modules.ai.agents.opencode.mcpServers.nixos = {
+    modules.ai.registry.mcpServers.nixos = {
+      command = getExe cfg.package;
       enabled = false;
-      type = "local";
-      command = [(getExe cfg.package)];
     };
   };
 }

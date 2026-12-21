@@ -15,47 +15,8 @@ in {
   };
 
   config = mkIf cfg.enable {
-    modules = {
-      desktop.editors.nixvim.ai.mcpServers.sequential-thinking = {
-        command = getExe cfg.package;
-      };
-
-      ai.agents = {
-        antigravity.mcpServers.sequential-thinking = {
-          command = getExe cfg.package;
-          args = [];
-        };
-
-        codex.mcpServers.sequential-thinking = {
-          command = getExe cfg.package;
-          args = [];
-        };
-
-        claude-code.mcpServers.sequential-thinking = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = [];
-        };
-
-        pi.mcpServers.sequential-thinking = {
-          command = getExe cfg.package;
-          args = [];
-          enabled = true;
-        };
-
-        zaly.mcpServers.sequential-thinking = {
-          type = "stdio";
-          command = getExe cfg.package;
-          args = [];
-          enabled = true;
-        };
-      };
-    };
-
-    modules.ai.agents.opencode.mcpServers.sequential-thinking = {
-      enabled = true;
-      type = "local";
-      command = [(getExe cfg.package)];
+    modules.ai.registry.mcpServers.sequential-thinking = {
+      command = getExe cfg.package;
     };
   };
 }

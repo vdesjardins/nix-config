@@ -239,91 +239,93 @@
 in {
   systems = ["x86_64-linux"];
 
-  assertions = {
-    empty-emits-nothing = noSkills empty == [] && failures empty == [] && empty.modules.ai.registry.roots == {};
-    targets-only-emits-nothing = noSkills targetsOnly == [] && failures targetsOnly == [];
-    skills-only-emits-nothing = noSkills skillsOnly == [] && failures skillsOnly == [];
-    disabled-emits-nothing = noSkills disabled == [] && disabled.modules.ai.registry.roots == {};
+  assertions =
+    {
+      empty-emits-nothing = noSkills empty == [] && failures empty == [] && empty.modules.ai.registry.roots == {};
+      targets-only-emits-nothing = noSkills targetsOnly == [] && failures targetsOnly == [];
+      skills-only-emits-nothing = noSkills skillsOnly == [] && failures skillsOnly == [];
+      disabled-emits-nothing = noSkills disabled == [] && disabled.modules.ai.registry.roots == {};
 
-    independent-providers-compose = lib.all (n: builtins.elem n (installed twoProviders)) [
-      ".claude/skills/alpha"
-      ".claude/skills/beta/SKILL.md"
-    ];
-    all-targets-receive-all-skills =
-      installed composed
-      == [".claude/skills/alpha" ".claude/skills/beta/SKILL.md" ".claude/skills/gamma"]
-      && installedXdg composed
-      == ["opencode/skills/alpha" "opencode/skills/beta/SKILL.md" "opencode/skills/gamma"]
-      && failures composed == [];
-    recursive-flag-only-where-requested =
-      composed.home.file.".claude/skills/gamma".recursive or false
-      && !(composed.home.file.".claude/skills/alpha".recursive or false)
-      && !(composed.home.file.".claude/skills/beta/SKILL.md".recursive or false);
-    conflict-fails-real-home-manager =
-      !(builtins.tryEval (builtins.attrNames
-        (realHome {
-          imports = [
-            homeTarget
-            skillA
-            {
-              modules.ai.registry.skills.other = {
-                name = "alpha";
-                source = fileSkill;
-              };
-            }
-          ];
-        }).home.file)).success
-      && (builtins.tryEval (builtins.attrNames (realHome {imports = [homeTarget skillA];}).home.file)).success;
-    roots-are-absolute =
-      composed.modules.ai.registry.roots
-      == {
-        claude = "/home/test/.claude/skills";
-        opencode = "/home/test/.config/opencode/skills";
-      };
-
-    equivalent-targets-install-once = let
-      n = lib.length (lib.filter (x: x == ".claude/skills/alpha") (installed equivalent));
-    in
-      n == 1 && has "../skills" (failures equivalent);
-    home-and-xdg-equivalence-conflicts = has "/home/test/.config/shared/alpha" (failures homeVsXdg) && has "`other`" (failures homeVsXdg);
-    conflict-names-both-providers = has "`alpha`" (failures conflicting) && has "`other`" (failures conflicting);
-    file-and-directory-layouts-conflict = has ".claude/skills/alpha" (failures fileVsDir);
-
-    invalid-roots-rejected = lib.all (id: has "targets.${id}.root" (failures invalidRoot)) ["absolute" "escape" "trailing" "dot" "empty"];
-    invalid-roots-emit-nothing = noSkills invalidRoot == [];
-    invalid-names-rejected = has "skills.nested.name" (failures invalidName) && has "skills.parent.name" (failures invalidName) && has "skills.badRec.recursive" (failures invalidName);
-
-    synthetic-third-party-target-without-sibling-edits =
-      vinceWithThirdParty.modules.ai.registry.roots.third-party-home
-      == "/home/vince/.third-party/skills"
-      && vinceWithThirdParty.modules.ai.registry.roots.third-party-xdg == "/home/vince/.config/third-party/skills"
-      && lib.all (p: vinceWithThirdParty.home.file ? ${p}) [
-        ".third-party/skills/flux"
-        ".third-party/skills/dispatch"
-        ".third-party/skills/beads/SKILL.md"
-        ".third-party/skills/bro"
-      ]
-      && lib.all (p: vinceWithThirdParty.xdg.configFile ? ${p}) [
-        "third-party/skills/flux"
-        "third-party/skills/dispatch"
-        "third-party/skills/beads/SKILL.md"
-        "third-party/skills/bro"
+      independent-providers-compose = lib.all (n: builtins.elem n (installed twoProviders)) [
+        ".claude/skills/alpha"
+        ".claude/skills/beta/SKILL.md"
       ];
+      all-targets-receive-all-skills =
+        installed composed
+        == [".claude/skills/alpha" ".claude/skills/beta/SKILL.md" ".claude/skills/gamma"]
+        && installedXdg composed
+        == ["opencode/skills/alpha" "opencode/skills/beta/SKILL.md" "opencode/skills/gamma"]
+        && failures composed == [];
+      recursive-flag-only-where-requested =
+        composed.home.file.".claude/skills/gamma".recursive or false
+        && !(composed.home.file.".claude/skills/alpha".recursive or false)
+        && !(composed.home.file.".claude/skills/beta/SKILL.md".recursive or false);
+      conflict-fails-real-home-manager =
+        !(builtins.tryEval (builtins.attrNames
+          (realHome {
+            imports = [
+              homeTarget
+              skillA
+              {
+                modules.ai.registry.skills.other = {
+                  name = "alpha";
+                  source = fileSkill;
+                };
+              }
+            ];
+          }).home.file)).success
+        && (builtins.tryEval (builtins.attrNames (realHome {imports = [homeTarget skillA];}).home.file)).success;
+      roots-are-absolute =
+        composed.modules.ai.registry.roots
+        == {
+          claude = "/home/test/.claude/skills";
+          opencode = "/home/test/.config/opencode/skills";
+        };
 
-    darwin-supported-layout =
-      darwinCfg.modules.ai.registry.roots
-      == {
-        opencode = "/Users/inf10906/.config/opencode/skills";
-        pi = "/Users/inf10906/.pi/agent/skills";
-        zaly = "/Users/inf10906/.config/zaly/skills";
-      }
-      && darwinCfg.xdg.configFile ? "opencode/skills/flux"
-      && darwinCfg.home.file ? ".pi/agent/skills/flux"
-      && !(lib.any (lib.hasPrefix "opencode/skill/") (lib.attrNames darwinCfg.xdg.configFile))
-      && !(lib.any (lib.hasPrefix ".claude/skills/") (lib.attrNames darwinCfg.home.file))
-      && darwinWithThirdParty.modules.ai.registry.roots.third-party == "/Users/inf10906/.third-party/skills"
-      && darwinWithThirdParty.home.file ? ".third-party/skills/flux";
-  };
+      equivalent-targets-install-once = let
+        n = lib.length (lib.filter (x: x == ".claude/skills/alpha") (installed equivalent));
+      in
+        n == 1 && has "../skills" (failures equivalent);
+      home-and-xdg-equivalence-conflicts = has "/home/test/.config/shared/alpha" (failures homeVsXdg) && has "`other`" (failures homeVsXdg);
+      conflict-names-both-providers = has "`alpha`" (failures conflicting) && has "`other`" (failures conflicting);
+      file-and-directory-layouts-conflict = has ".claude/skills/alpha" (failures fileVsDir);
+
+      invalid-roots-rejected = lib.all (id: has "targets.${id}.root" (failures invalidRoot)) ["absolute" "escape" "trailing" "dot" "empty"];
+      invalid-roots-emit-nothing = noSkills invalidRoot == [];
+      invalid-names-rejected = has "skills.nested.name" (failures invalidName) && has "skills.parent.name" (failures invalidName) && has "skills.badRec.recursive" (failures invalidName);
+
+      synthetic-third-party-target-without-sibling-edits =
+        vinceWithThirdParty.modules.ai.registry.roots.third-party-home
+        == "/home/vince/.third-party/skills"
+        && vinceWithThirdParty.modules.ai.registry.roots.third-party-xdg == "/home/vince/.config/third-party/skills"
+        && lib.all (p: vinceWithThirdParty.home.file ? ${p}) [
+          ".third-party/skills/flux"
+          ".third-party/skills/dispatch"
+          ".third-party/skills/beads/SKILL.md"
+          ".third-party/skills/bro"
+        ]
+        && lib.all (p: vinceWithThirdParty.xdg.configFile ? ${p}) [
+          "third-party/skills/flux"
+          "third-party/skills/dispatch"
+          "third-party/skills/beads/SKILL.md"
+          "third-party/skills/bro"
+        ];
+
+      darwin-supported-layout =
+        darwinCfg.modules.ai.registry.roots
+        == {
+          opencode = "/Users/inf10906/.config/opencode/skills";
+          pi = "/Users/inf10906/.pi/agent/skills";
+          zaly = "/Users/inf10906/.config/zaly/skills";
+        }
+        && darwinCfg.xdg.configFile ? "opencode/skills/flux"
+        && darwinCfg.home.file ? ".pi/agent/skills/flux"
+        && !(lib.any (lib.hasPrefix "opencode/skill/") (lib.attrNames darwinCfg.xdg.configFile))
+        && !(lib.any (lib.hasPrefix ".claude/skills/") (lib.attrNames darwinCfg.home.file))
+        && darwinWithThirdParty.modules.ai.registry.roots.third-party == "/Users/inf10906/.third-party/skills"
+        && darwinWithThirdParty.home.file ? ".third-party/skills/flux";
+    }
+    // (import ./mcp.nix {inherit flake lib;}).assertions;
 
   checks.installed-layout = let
     home = realHome {
