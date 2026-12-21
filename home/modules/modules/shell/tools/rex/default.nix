@@ -296,9 +296,9 @@ in {
       };
     };
 
-    # Rex 1.1.0-preview.1 ignores `rex.on` handlers in init.lua ("Handlers in
-    # init.lua run from a later version of Rex"), so keep `rex do --all` alive
-    # as a user service tied to rex.service.
+    # Rex ignores `rex.on` handlers in init.lua (including 1.1.0-preview.1:
+    # "Handlers in init.lua run from a later version of Rex"), so keep
+    # `rex do --all` alive as a user service tied to rex.service.
     systemd.user.services.rex-bead-labels =
       lib.mkIf (
         cfg.server.enable && cfg.beadLabels.enable && pkgs.stdenv.hostPlatform.isLinux
@@ -307,22 +307,23 @@ in {
           Description = "Label Rex sessions with Beads ID, repository, and title";
           After = ["rex.service"];
           PartOf = ["rex.service"];
+          # The watcher exits whenever the server goes away, and must keep retrying.
+          StartLimitIntervalSec = 0;
         };
         Service = {
           ExecStart = lib.concatStringsSep " " [
             (lib.getExe cfg.package)
+            "--autostart=false"
             "do"
             "${./bead-session-labels.lua}"
             "--all"
             "git=${lib.getExe pkgs.git}"
             "bd=${lib.getExe pkgs.beads}"
           ];
-          Restart = "on-failure";
+          Restart = "always";
           RestartSec = "5s";
         };
-        Install = {
-          WantedBy = ["rex.service" "default.target"];
-        };
+        Install.WantedBy = ["rex.service"];
       };
   };
 }
