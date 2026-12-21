@@ -1,7 +1,7 @@
 """Drive real tmux key bindings against Neovim with smart-splits v3 + backend-tmux.
 
 Keys must come from an attached client: `tmux send-keys` bypasses key tables.
-Usage: smart-splits-tmux.py TMUX NVIM SMART_SPLITS_NVIM BACKEND_TMUX
+Usage: smart-splits-tmux.py TMUX NVIM SMART_SPLITS_NVIM BACKEND_TMUX TMUX_CONF
 """
 
 import os
@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 
-tmux_bin, nvim_bin, core_plugin, backend_plugin = sys.argv[1:5]
+tmux_bin, nvim_bin, core_plugin, backend_plugin, tmux_conf = sys.argv[1:6]
 tmp = tempfile.mkdtemp()
 sock = os.path.join(tmp, "sock")
 env = {
@@ -28,7 +28,13 @@ with open(os.path.join(tmp, "init.lua"), "w") as f:
     f.write(f"""
 vim.opt.rtp:append("{core_plugin}")
 vim.opt.rtp:append("{backend_plugin}")
-require("smart-splits").setup({{ mux = {{ backend = "smart-splits-backend-tmux" }} }})
+require("smart-splits").setup({{
+  mux = {{ backend = "smart-splits-backend-tmux" }},
+  resize = {{ amount = 1 }},
+}})
+local ss = require("smart-splits")
+vim.keymap.set("n", "<A-l>", ss.resize_right)
+vim.keymap.set("n", "<A-L>", function() ss.resize_right(5) end)
 vim.keymap.set("n", "<C-h>", require("smart-splits").move_cursor_left)
 vim.keymap.set("n", "<C-l>", require("smart-splits").move_cursor_right)
 """)
@@ -77,7 +83,7 @@ tmux(
 )
 tmux("split-window", "-h", "-t", "0", "sh")
 tmux("select-pane", "-t", "0")
-tmux("run-shell", f"{backend_plugin}/smart-splits.tmux")
+tmux("source-file", tmux_conf)
 
 pid, fd = pty.fork()
 if pid == 0:
@@ -114,6 +120,25 @@ tmux("select-pane", "-t", "1")
 tmux("resize-pane", "-Z", "-t", "1")
 key(C_H)
 check("zoomed shell pane: C-h unzooms and moves to nvim pane", state() == "0 0")
+
+tmux("select-pane", "-t", "0")
+
+
+def width():
+    return int(tmux("display-message", "-p", "-t", "0", "#{pane_width}"))
+
+
+for label, pane, seq in [
+    ("fine resize from nvim pane", "0", b"\x1bl"),
+    ("coarse resize from nvim pane", "0", b"\x1bL"),
+    ("fine resize from shell pane", "1", b"\x1bl"),
+    ("coarse resize from shell pane", "1", b"\x1bL"),
+]:
+    tmux("select-pane", "-t", pane)
+    before = width()
+    key(seq)
+    step = 5 if label.startswith("coarse") else 1
+    check(f"{label}: {step} column(s)", abs(width() - before) == step)
 
 tmux("kill-server")
 sys.exit(0 if all(ok for _, ok in results) else 1)

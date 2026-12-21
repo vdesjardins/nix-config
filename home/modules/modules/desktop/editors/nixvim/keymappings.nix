@@ -70,25 +70,49 @@
     {
       mode = "n";
       key = "<C-Up>";
-      action = "<cmd>resize -2<CR>";
+      action = "<cmd>resize -1<CR>";
       options = {silent = true;};
     }
     {
       mode = "n";
       key = "<C-Down>";
-      action = "<cmd>resize +2<CR>";
+      action = "<cmd>resize +1<CR>";
       options = {silent = true;};
     }
     {
       mode = "n";
       key = "<C-Left>";
-      action = "<cmd>vertical resize -2<CR>";
+      action = "<cmd>vertical resize -1<CR>";
       options = {silent = true;};
     }
     {
       mode = "n";
       key = "<C-Right>";
-      action = "<cmd>vertical resize +2<CR>";
+      action = "<cmd>vertical resize +1<CR>";
+      options = {silent = true;};
+    }
+    {
+      mode = "n";
+      key = "<C-S-Up>";
+      action = "<cmd>resize -5<CR>";
+      options = {silent = true;};
+    }
+    {
+      mode = "n";
+      key = "<C-S-Down>";
+      action = "<cmd>resize +5<CR>";
+      options = {silent = true;};
+    }
+    {
+      mode = "n";
+      key = "<C-S-Left>";
+      action = "<cmd>vertical resize -5<CR>";
+      options = {silent = true;};
+    }
+    {
+      mode = "n";
+      key = "<C-S-Right>";
+      action = "<cmd>vertical resize +5<CR>";
       options = {silent = true;};
     }
 

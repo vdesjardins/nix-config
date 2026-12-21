@@ -20,38 +20,33 @@ local direction_keys = {
     l = "Right",
 }
 
-local function mapping(resize_or_move, key)
+local function mapping(key, mods, act)
     return {
         key = key,
-        mods = resize_or_move == "resize" and "META" or "CTRL",
+        mods = mods,
         action = wezterm.action_callback(function(win, pane)
             if is_vim(pane) then
                 -- pass the keys through to vim/nvim
-                win:perform_action({
-                    SendKey = { key = key, mods = resize_or_move == "resize" and "META" or "CTRL" },
-                }, pane)
+                win:perform_action({ SendKey = { key = key, mods = mods } }, pane)
             else
-                if resize_or_move == "resize" then
-                    win:perform_action({ AdjustPaneSize = { direction_keys[key], 3 } }, pane)
-                else
-                    win:perform_action({ ActivatePaneDirection = direction_keys[key] }, pane)
-                end
+                win:perform_action(act, pane)
             end
         end),
     }
 end
 
 function split_nav.configure(config)
-    -- move between split panes
-    table.insert(config.keys, mapping("move", "h"))
-    table.insert(config.keys, mapping("move", "j"))
-    table.insert(config.keys, mapping("move", "k"))
-    table.insert(config.keys, mapping("move", "l"))
-    -- resize panes
-    table.insert(config.keys, mapping("resize", "h"))
-    table.insert(config.keys, mapping("resize", "j"))
-    table.insert(config.keys, mapping("resize", "k"))
-    table.insert(config.keys, mapping("resize", "l"))
+    for _, key in ipairs({ "h", "j", "k", "l" }) do
+        local direction = direction_keys[key]
+        -- move between split panes
+        table.insert(config.keys, mapping(key, "CTRL", { ActivatePaneDirection = direction }))
+        -- resize panes: fine, then coarse with Shift
+        table.insert(config.keys, mapping(key, "META", { AdjustPaneSize = { direction, 1 } }))
+        table.insert(
+            config.keys,
+            mapping(key:upper(), "META|SHIFT", { AdjustPaneSize = { direction, 5 } })
+        )
+    end
 end
 
 return split_nav
