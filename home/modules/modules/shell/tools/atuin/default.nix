@@ -101,6 +101,32 @@
         --replace-fail 'const PICKER = "atuin-prompt-picker";' 'const PICKER = "${promptPicker}";'
     '';
 
+  inherit (cfg) sync;
+  enroll = pkgs.writeShellApplication {
+    name = "atuin-enroll";
+    runtimeInputs = with pkgs; [coreutils gnused];
+    text = ''
+      export ATUIN_BIN=${lib.escapeShellArg atuin}
+      export ATUIN_ENROLL_USERNAME=${lib.escapeShellArg sync.username}
+      export ATUIN_ENROLL_ADDRESS=${lib.escapeShellArg sync.address}
+      export ATUIN_ENROLL_PASSWORD_ENTRY=${lib.escapeShellArg sync.vault.passwordEntry}
+      export ATUIN_ENROLL_KEY_ENTRY=${lib.escapeShellArg sync.vault.keyEntry}
+      export ATUIN_ENROLL_IMPORT=${
+        if sync.importExisting
+        then "1"
+        else "0"
+      }
+      : "''${ATUIN_ENROLL_PASSAGE:=${lib.getExe pkgs.passage}}"
+      export ATUIN_ENROLL_PASSAGE
+      : "''${PASSAGE_AGE:=${lib.getExe pkgs.rage}}"
+      export PASSAGE_AGE
+      ${builtins.readFile ./atuin-enroll.sh}
+    '';
+  };
+
+  enrolledMarker = "${config.home.homeDirectory}/.local/share/atuin/.enrolled";
+  enrollWarning = "atuin sync is enabled but this host is not enrolled; run atuin-enroll";
+
   threadAliases = lib.mkIf cfg.threads.enable {
     atr = "atuin threads resume";
   };
@@ -110,16 +136,59 @@ in {
     enableZshIntegration = lib.mkEnableOption "zsh integration" // {default = true;};
     enableNushellIntegration = lib.mkEnableOption "nushell integration" // {default = true;};
     enableDaemon = lib.mkEnableOption "atuin daemon for history syncing" // {default = false;};
+    sync = {
+      enable = lib.mkEnableOption ''
+        Atuin history sync with the private tailnet server. Opt in per host
+        after data/privacy approval; hosts that do not enable it never contact
+        a sync server (`auto_sync = false`)
+      '';
+      address = lib.mkOption {
+        type = lib.types.strMatching "https://[^/]+";
+        default = "https://atuin.cerberus-pollux.ts.net";
+        description = ''
+          Dedicated Atuin node's MagicDNS HTTPS address on the default port
+          (443); never falcon's primary identity or an alternate port.
+        '';
+      };
+      username = lib.mkOption {
+        type = lib.types.str;
+        default = "vince";
+        description = "Account name on the sync server.";
+      };
+      vault = {
+        passwordEntry = lib.mkOption {
+          type = lib.types.str;
+          default = "services/atuin/password";
+          description = "Passage entry holding the sync account password.";
+        };
+        keyEntry = lib.mkOption {
+          type = lib.types.str;
+          default = "services/atuin/key";
+          description = "Passage entry holding the escrowed Atuin encryption key.";
+        };
+      };
+      importExisting = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          Import existing shell history exactly once during `atuin-enroll`,
+          before the first login, tracked by a marker beside the database.
+        '';
+      };
+    };
     threads = {
       enable =
         lib.mkEnableOption "Atuin thread capture and resume (`atuin threads`, `atuin resume`, Ctrl+T)"
         // {default = true;};
       captureTools = lib.mkOption {
         type = lib.types.bool;
-        default = true;
+        default = !cfg.sync.enable;
+        defaultText = lib.literalExpression "!config.modules.shell.tools.atuin.sync.enable";
         description = ''
           Also capture tool-call inputs and outputs in threads (secrets are
-          redacted by Atuin). When false, only tool names are kept.
+          redacted by Atuin). When false, only tool names are kept. Defaults
+          to false on hosts that sync, so tool I/O never leaves the machine
+          unless explicitly enabled.
         '';
       };
     };
@@ -168,6 +237,8 @@ in {
       };
     };
 
+    home.packages = lib.optional sync.enable enroll;
+
     programs = {
       atuin = {
         enable = true;
@@ -201,9 +272,11 @@ in {
 
           db_path = "${config.home.homeDirectory}/.local/share/atuin/history.db";
           key_path = "${config.home.homeDirectory}/.local/share/atuin/key";
-          auto_sync = true;
+          auto_sync = sync.enable;
           sync_frequency = "5m";
           sync.mode = "full";
+
+          sync_address = lib.mkIf sync.enable sync.address;
 
           threads = lib.mkIf cfg.threads.enable {
             enabled = true;
@@ -225,6 +298,13 @@ in {
           logLevel = null;
         };
       };
+
+      zsh.initContent = lib.mkIf sync.enable (lib.mkAfter ''
+        [[ -e ${lib.escapeShellArg enrolledMarker} ]] || print -u2 -- ${lib.escapeShellArg enrollWarning}
+      '');
+      nushell.extraConfig = lib.mkIf sync.enable (lib.mkAfter ''
+        if not ("${enrolledMarker}" | path exists) { print -e "${enrollWarning}" }
+      '');
 
       bash.shellAliases = threadAliases;
       zsh.shellAliases = threadAliases;

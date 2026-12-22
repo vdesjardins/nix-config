@@ -30,3 +30,33 @@ cancelling (`Esc` / `Ctrl+C`) leaves the current draft untouched.
 | **Codex** (`0.177.3`) | Upstream blocker | Codex's `[tui.keymap]` only maps keys to a fixed Rust enum of built-in actions (`KeymapActionId`). There is no TUI plugin/extension API, no hook event for prompt keybindings, and no action to spawn an external picker and write back to the composer. `Ctrl+R` is natively bound to `tui.keymap.composer.history_search_previous`, which searches Codex's own `~/.codex/history.jsonl` rather than Atuin. |
 | **Antigravity CLI** (`agy` `1.5.30`) | Upstream blocker | `keybindings.json` maps keys only to a fixed Go `keybindings.Action` enum, and `agy` plugins only provide skills, hooks, commands, and MCP servers—there is no TUI plugin or external-picker keybinding API. |
 | **OpenClaw** (`2026.9.5`) | Upstream blocker | Primarily a gateway/chat service; its interactive `tui`/`chat` client does not expose a TUI plugin or custom keybinding command API. |
+
+## Shell History Sync (per-host opt-in)
+
+`modules.shell.tools.atuin.sync.enable` (default `false`) enrolls a host with
+the private Atuin server on the dedicated `atuin` tailnet node
+(`https://atuin.cerberus-pollux.ts.net`, default port 443; never falcon's own
+identity or `:8443`). Without it a host sets `auto_sync = false` and contacts no
+server. Enabled in `vince@falcon`, `vince@v`, `vince@dev-vm` and
+`vince@dev-mac`. The work Mac (`inf10906@FCV4TW0H2P`) is not approved: it must
+stay out of `tag:atuin-client` and never enable sync.
+
+Enabling sync installs `atuin-enroll`, which you run once per host:
+
+1. Reads the account password and escrowed key from Passage
+   (`services/atuin/password`, `services/atuin/key`; configurable under
+   `sync.vault`).
+2. Does nothing but `atuin sync` if the host is already logged in.
+3. Refuses to continue if a different key already exists on disk, so existing
+   keys and databases are never replaced.
+4. Imports existing shell history once (marker `.enroll-imported` beside the
+   database; `sync.importExisting`), then logs in and syncs.
+
+Privacy: `threads.captureTools` defaults to `false` on synced hosts (only tool
+names are recorded; set it to `true` to sync tool inputs and outputs). The
+prompt-picker database (`agent-prompts.db`) has sync disabled in its own config
+and is never uploaded. Agent-authored commands are tagged by author and hidden
+from default search on every host.
+
+The daemon (`enableDaemon` or threads) is managed by Home Manager as a
+systemd/launchd user unit and is independent of `sync.enable`.

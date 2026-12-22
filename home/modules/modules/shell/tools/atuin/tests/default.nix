@@ -56,6 +56,11 @@
     historyPicker.agents = ["opencode"];
     mcp.agents = ["codex"];
   };
+  synced = atuinVariant {sync.enable = true;};
+  syncedWithTools = atuinVariant {
+    sync.enable = true;
+    threads.captureTools = true;
+  };
   withoutThreads = atuinVariant {threads.enable = false;};
   daemonWithoutThreads = atuinVariant {
     threads.enable = false;
@@ -87,6 +92,7 @@
     ++ lib.optional (c.modules.ai.agents.codex.mcpServers ? atuin) "codex"
     ++ lib.optional (c.programs.opencode.settings.mcp or {} ? atuin) "opencode"
     ++ lib.optional (c.modules.ai.agents.pi.mcpServers ? atuin) "pi";
+  hasEnroll = c: lib.any (p: (p.name or "") == "atuin-enroll") c.home.packages;
   renameKey = c: c.modules.ai.agents.pi.keybindings."app.session.rename" or null;
 in {
   systems = ["x86_64-linux"];
@@ -104,10 +110,10 @@ in {
     commandsAreAbsolute = lib.all (group: lib.all (h: lib.hasPrefix "/nix/store/" h.command) group.hooks) (lib.concatLists (lib.attrValues agents.claude-code.settings.hooks));
     mcpCommandsAreAbsolute = lib.all (c: lib.hasPrefix "/nix/store/" c) [agents.claude-code.mcpServers.atuin.command agents.codex.mcpServers.atuin.command agents.pi.mcpServers.atuin.command (lib.head cfg.programs.opencode.settings.mcp.atuin.command)];
     threadsAndDaemonEnabledByDefault =
-      threadsEnabled cfg
-      && (cfg.programs.atuin.settings.threads.capture_tools or false)
-      && (cfg.programs.atuin.settings.daemon.enabled or false)
-      && hasDaemon cfg;
+      threadsEnabled enabled
+      && (enabled.programs.atuin.settings.threads.capture_tools or false)
+      && (enabled.programs.atuin.settings.daemon.enabled or false)
+      && hasDaemon enabled;
     threadsAliasRegistered = threadsAliases cfg == lib.replicate 3 "atuin threads resume";
 
     # Selection rules.
@@ -120,6 +126,33 @@ in {
       && noDaemon withoutThreads
       && threadsAliases withoutThreads == [null null null];
     enableDaemonWorksWithoutThreads = !(threadsEnabled daemonWithoutThreads) && hasDaemon daemonWithoutThreads;
+
+    # Sync is opt-in per host.
+    syncIsOffByDefault =
+      !enabled.programs.atuin.settings.auto_sync
+      && !(enabled.programs.atuin.settings ? sync_address)
+      && !hasEnroll enabled;
+    syncOptInTargetsDedicatedNode =
+      synced.programs.atuin.settings.auto_sync
+      && synced.programs.atuin.settings.sync_address == "https://atuin.cerberus-pollux.ts.net"
+      && hasEnroll synced;
+    syncedHostsKeepToolOutputLocal =
+      !synced.programs.atuin.settings.threads.capture_tools
+      && syncedWithTools.programs.atuin.settings.threads.capture_tools;
+    disablingAtuinDropsSync =
+      !hasEnroll (atuinVariant {
+        enable = lib.mkForce false;
+        sync.enable = true;
+      });
+    unenrolledWarningOnlyWhenSyncing =
+      lib.hasInfix "run atuin-enroll" synced.programs.zsh.initContent
+      && lib.hasInfix "run atuin-enroll" synced.programs.nushell.extraConfig
+      && !lib.hasInfix "atuin-enroll" enabled.programs.zsh.initContent
+      && !lib.hasInfix "atuin-enroll" enabled.programs.nushell.extraConfig;
+    syncKeepsDaemonAndAgents = hasDaemon synced && hooked synced == agentNames;
+    # The work Mac is not approved; Darwin configs cannot be evaluated here.
+    workMacNeverSyncs = !lib.hasInfix "atuin" (builtins.readFile (root + "/../../users/inf10906.nix"));
+    approvedLinuxHostsSync = lib.all (host: flake.homeConfigurations."vince@${host}".config.modules.shell.tools.atuin.sync.enable) ["falcon" "v"];
 
     # Disable cleanup and independence.
     disablingAtuinUnregistersEverything =
@@ -247,6 +280,96 @@ in {
         printf '%s\n' "$prompts" | grep -q 'agy prompt entry'
         printf '%s\n' "$prompts" | grep -q 'live recorded pi prompt'
         ! printf '%s\n' "$prompts" | grep -q 'shell-only-command'
+
+        touch "$out"
+      '';
+
+    # Two isolated machines share one account on a local server: enrollment from
+    # a stubbed vault, one-time import, cross-host capture, and local-only prompt DBs.
+    syncEnroll =
+      pkgs.runCommand "atuin-sync-enroll" {
+        nativeBuildInputs = [cfg.programs.atuin.package pkgs.coreutils pkgs.gnugrep pkgs.curl];
+      } ''
+        atuin_bin=${atuin}
+        enroll=${lib.getExe (lib.head (lib.filter (p: (p.name or "") == "atuin-enroll") synced.home.packages))}
+        port=18888
+        export HOME="$PWD/home"
+        mkdir -p "$HOME" server
+
+        ATUIN_HOST=127.0.0.1 ATUIN_PORT=$port ATUIN_OPEN_REGISTRATION=true \
+          ATUIN_DB_URI="sqlite://$PWD/server/server.db" ATUIN_DB_PATH="$PWD/server/server.db" \
+          atuin server start > server.log 2>&1 &
+        server_pid=$!
+        trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+        for _ in $(seq 1 100); do curl -fs http://127.0.0.1:$port/ >/dev/null && break; sleep 0.2; done
+        curl -fs http://127.0.0.1:$port/ >/dev/null
+
+        mkdir -p bin
+        machine() { # name
+          export ATUIN_CONFIG_DIR="$PWD/$1/cfg" ATUIN_DATA_DIR="$PWD/$1/data" ATUIN_SESSION=0123456789abcdef0123456789abcdef
+          mkdir -p "$ATUIN_CONFIG_DIR" "$ATUIN_DATA_DIR"
+          install -m 644 ${cfg.xdg.configFile."atuin/config.toml".source} "$ATUIN_CONFIG_DIR/config.toml"
+          sed -i \
+            -e "s|^db_path = .*|db_path = \"$ATUIN_DATA_DIR/history.db\"|" \
+            -e "s|^key_path = .*|key_path = \"$ATUIN_DATA_DIR/key\"|" \
+            -e "s|^sync_address = .*|sync_address = \"http://127.0.0.1:$port\"|" \
+            -e '/^systemd_socket/d' "$ATUIN_CONFIG_DIR/config.toml"
+          sed -i '/^\[daemon\]/,$d' "$ATUIN_CONFIG_DIR/config.toml"
+          echo 'record_store_path = "'"$ATUIN_DATA_DIR"'/records.db"' >> "$ATUIN_CONFIG_DIR/config.toml"
+        }
+        enrolled() { # name
+          machine "$1"
+          ATUIN_ENROLL_PASSAGE="$PWD/bin/passage" ATUIN_DATA_DIR="$ATUIN_DATA_DIR" "$enroll"
+        }
+
+        # Account created once on a first machine whose key is escrowed in the "vault".
+        machine seed
+        atuin register -u vince -e vince@example.invalid -p hunter2-hunter2 >/dev/null
+        key="$(atuin key)"
+        cat > bin/passage <<EOF
+        #!/bin/sh
+        case "\$2" in
+          ${synced.modules.shell.tools.atuin.sync.vault.passwordEntry}) echo hunter2-hunter2 ;;
+          ${synced.modules.shell.tools.atuin.sync.vault.keyEntry}) echo "$key" ;;
+          *) exit 1 ;;
+        esac
+        EOF
+        chmod +x bin/passage
+
+        # Existing history on the new host is imported once, never duplicated.
+        machine laptop
+        printf '%s\n' 'echo preexisting-history' > "$HOME/.bash_history"
+        export SHELL=${pkgs.bash}/bin/bash
+        ATUIN_ENROLL_PASSAGE="$PWD/bin/passage" "$enroll"
+        atuin status | grep -q 'Username: vince'
+        [ -e "$ATUIN_DATA_DIR/.enrolled" ]
+        [ -e "$ATUIN_DATA_DIR/.enroll-imported" ]
+        atuin search --cmd-only -- preexisting-history | grep -c preexisting-history | grep -qx 1
+        ATUIN_ENROLL_PASSAGE="$PWD/bin/passage" "$enroll"
+        atuin search --cmd-only -- preexisting-history | grep -c preexisting-history | grep -qx 1
+
+        # A command captured on one host is visible on another after sync.
+        id="$(atuin history start -- echo captured-on-laptop)"
+        atuin history end "$id" --exit 0
+        atuin sync
+        enrolled desktop
+        atuin sync
+        atuin search --cmd-only -- captured-on-laptop | grep -q captured-on-laptop
+
+        # An existing, different key is preserved and enrollment refuses to replace it.
+        machine stranger
+        atuin history list >/dev/null || true
+        key_before="$(cat "$ATUIN_DATA_DIR/key")"
+        if ATUIN_ENROLL_PASSAGE="$PWD/bin/passage" "$enroll"; then exit 1; fi
+        [ "$key_before" = "$(cat "$ATUIN_DATA_DIR/key")" ]
+        ! atuin status >/dev/null 2>&1
+        [ ! -e "$ATUIN_DATA_DIR/.enrolled" ]
+
+        # Prompt history stays local: its config never syncs.
+        prompt_cfg="$(sed -n 's/^PROMPT_CONFIG_DIR = os.environ.get("ATUIN_PROMPT_CONFIG_DIR", "\(.*\)")$/\1/p' \
+          "$(sed -n 's/^const PICKER = "\(.*\)";$/\1/p' ${cfg.home.file.".pi/agent/extensions/atuin-history-picker.ts".source})")"
+        grep -q '^auto_sync = false$' "$prompt_cfg/config.toml"
+        ! grep -q sync_address "$prompt_cfg/config.toml"
 
         touch "$out"
       '';
