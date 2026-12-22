@@ -74,6 +74,7 @@
     lib.optionals (builtins.elem name ["ai/commands/common" "shell/tools/jujutsu"]) ["ai/agents/pi" "ai/tools/diagnose-crash" "shell/nushell"]
     ++ lib.optionals (name == "shell/tools/atuin") ["ai/agents/codex" "ai/agents/claude-code" "ai/agents/pi" "ai/agents/opencode" "ai/tools/diagnose-crash" "shell/nushell"]
     ++ lib.optional (name == "ai/agents/pi") "shell/nushell"
+    ++ lib.optionals (name == "ai/plugins/hunk") (["ai/agents/herdr" "shell/tools/rex"] ++ baseDepIds "shell/tools/rex")
     ++ lib.optionals (name == "shell/tools/leaf") (["shell/tools/rex"] ++ baseDepIds "shell/tools/rex")
     ++ lib.optionals (name == "shell/tools/terminal-browser") (["ai/tools/crit" "shell/tools/leaf"] ++ baseDepIds "shell/tools/leaf")
     ++ lib.optionals (name == "shell/tools/rex") ["ai/agents/antigravity" "ai/agents/codex" "ai/agents/claude-code" "ai/tools/diagnose-crash" "shell/nushell"]
