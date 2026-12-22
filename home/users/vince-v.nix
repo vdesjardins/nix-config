@@ -13,7 +13,10 @@
     };
     shell.tools = {
       leaf.enable = true;
-      terminal-browser.enable = true;
+      terminal-browser = {
+        enable = true;
+        agentSkill.enable = true;
+      };
       rex = {
         enable = true;
         server.tailscale = {

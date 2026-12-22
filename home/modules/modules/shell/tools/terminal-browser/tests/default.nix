@@ -53,6 +53,11 @@
         }
       ];
     }).config;
+  withoutSkill =
+    (home.extendModules {
+      modules = [{modules.shell.tools.terminal-browser.agentSkill.enable = lib.mkForce false;}];
+    }).config;
+  skillSource = cfg.modules.ai.registry.skills.terminal-browser.source;
   shortcutsFile = "terminal-browser/shortcuts.json";
   settingsFile = "terminal-browser/settings.json";
   openCommand = cfg.modules.ai.tools.crit.openCommand;
@@ -79,6 +84,10 @@ in {
         "render.fps" = "30";
         "render.imageRate" = 4;
       };
+    skillRegisteredOnV = skillSource == "${package}/lib/terminal-browser/skills/default/terminal-browser";
+    skillOptionOffRegistersNothing = !(withoutSkill.modules.ai.registry.skills ? terminal-browser);
+    disableUnregistersSkill = !(disabled.modules.ai.registry.skills ? terminal-browser);
+    skillOffKeepsPackage = lib.elem package withoutSkill.home.packages;
     registersCritOpenerOnV = lib.hasSuffix "/bin/terminal-browser-open-url" openCommand;
     disableUnregistersCritOpener = disabled.modules.ai.tools.crit.openCommand == null;
     addedChordsUnboundInRexOnV = lib.all (chord: !(lib.hasInfix ''"${chord}"'' rexInit)) ["alt+d" "alt+p"];
@@ -130,6 +139,8 @@ in {
       test ! -e rex-args
       REX_BLOCK=block:1 PATH="$PWD/stub:$PATH" ${openCommand} http://127.0.0.1:1
       printf '%s\n' split -b block:1 -- ${lib.getExe package} open http://127.0.0.1:1 | diff - rex-args
+
+      grep -Fqx 'name: terminal-browser' ${skillSource}/SKILL.md
 
       touch "$out"
     '';

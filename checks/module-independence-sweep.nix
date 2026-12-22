@@ -58,6 +58,7 @@
     "ai/tools/open-code-review"
     "ai/tools/parallel"
     "shell/tools/leaf"
+    "shell/tools/terminal-browser"
   ];
   registryConsumerModules = agentModules ++ ["desktop/editors/nixvim"];
   depIds = name: let
