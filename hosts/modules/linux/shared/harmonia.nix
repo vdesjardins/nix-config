@@ -7,7 +7,14 @@
   inherit (config.networking) hostName;
   keyDir = "/var/lib/harmonia";
   keyPath = "${keyDir}/cache-priv-key.pem";
+  # Written by `push-cache-key-init --generate`; absent until that has run.
+  pushKeyFile = ./push-cache.pub;
+  pushKeys = lib.optional (builtins.pathExists pushKeyFile) (lib.removeSuffix "\n" (builtins.readFile pushKeyFile));
 in {
+  # The push key can run nothing but the nix daemon, so it needs no touch and
+  # leaks little if stolen.
+  users.users.admin.openssh.authorizedKeys.keys = map (key: ''restrict,command="nix-daemon --stdio" ${key}'') pushKeys;
+
   services.harmonia.cache = {
     enable = true;
     signKeyPaths = [keyPath];

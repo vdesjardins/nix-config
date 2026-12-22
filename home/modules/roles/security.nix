@@ -16,6 +16,7 @@ in {
   config = mkIf cfg.enable {
     modules.shell.tools = {
       ssh.enable = true;
+      push-cache-key.enable = true;
       gpg.enable = true;
       yubikey-agent.enable = true;
       oauth.enable = true;
