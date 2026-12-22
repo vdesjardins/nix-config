@@ -22,6 +22,7 @@ in {
     ../shared/it-tools.nix
     ../shared/frigate.nix
     ../shared/home-assistant.nix
+    ../shared/esphome
     ../shared/mosquitto.nix
     ../shared/victoriametrics.nix
     ../shared/grafana
@@ -40,15 +41,18 @@ in {
 
   networking.firewall.enable = false;
 
-  modules.atuinServer.enable = true;
+  modules = {
+    atuinServer.enable = true;
+    esphome.enable = true;
+
+    smartd = {
+      enable = true;
+      desktopNotify = false;
+      discordWebhookPassageEntry = "hosts/${hostname}/smartd/discord-webhook";
+    };
+  };
 
   services.matterjs-server.extraArgs = ["--primary-interface=enp1s0"];
-
-  modules.smartd = {
-    enable = true;
-    desktopNotify = false;
-    discordWebhookPassageEntry = "hosts/${hostname}/smartd/discord-webhook";
-  };
 
   # Keep Nix builds from starving other services.
   nix = {
