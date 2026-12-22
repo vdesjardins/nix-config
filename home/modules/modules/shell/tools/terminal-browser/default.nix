@@ -7,6 +7,13 @@
 }: let
   cfg = config.modules.shell.tools.terminal-browser;
   format = pkgs.formats.json {};
+  renderSettings = lib.filterAttrs (_: value: value != null) {
+    "render.transport" = cfg.render.transport;
+    "render.presenter" = cfg.render.presenter;
+    "render.tiles" = cfg.render.tiles;
+    "render.fps" = cfg.render.fps;
+    "render.imageRate" = cfg.render.imageRate;
+  };
   openUrl = pkgs.writeShellApplication {
     name = "terminal-browser-open-url";
     runtimeEnv.TERMINAL_BROWSER = lib.getExe cfg.package;
@@ -34,6 +41,30 @@ in {
     };
   };
 
+  options.modules.shell.tools.terminal-browser.render = let
+    nullable = type: default: description:
+      lib.mkOption {
+        type = lib.types.nullOr type;
+        inherit default description;
+      };
+  in {
+    transport =
+      nullable (lib.types.enum ["shared" "file" "inline"]) "inline"
+      "How frames reach the terminal. Inline keeps Rex's server idle where upstream's automatic shared memory saturates a core on large panes. Null leaves upstream's automatic choice. Applies to new windows.";
+    presenter =
+      nullable (lib.types.enum ["full" "patched" "animation"]) null
+      "Image transmission format. Null leaves upstream's automatic choice. Applies to new windows.";
+    tiles =
+      nullable (lib.types.enum ["on" "off"]) null
+      "Send image updates as non-overlapping tiles. Null leaves upstream's automatic choice.";
+    fps =
+      nullable (lib.types.strMatching "(display|uncapped|[1-9][0-9]*(\\.[0-9]+)?)") "30"
+      "Frame rate cap: `display`, `uncapped` or a number. 30 holds steady and uses about a third less browser CPU than the display rate on large panes. Null keeps upstream's `display`.";
+    imageRate =
+      nullable lib.types.numbers.positive null
+      "Cap on image data sent to the terminal, in MB/s. Null leaves upstream's automatic rate.";
+  };
+
   config = lib.mkIf cfg.enable {
     home.packages = [cfg.package];
     modules = {
@@ -49,5 +80,10 @@ in {
     };
     xdg.configFile."terminal-browser/shortcuts.json".source =
       format.generate "terminal-browser-shortcuts.json" cfg.shortcuts;
+    # Linked only when something is set; it is read-only, so `terminal-browser
+    # config set` and the in-app settings cannot save while it is.
+    xdg.configFile."terminal-browser/settings.json" = lib.mkIf (renderSettings != {}) {
+      source = format.generate "terminal-browser-settings.json" renderSettings;
+    };
   };
 }
