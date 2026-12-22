@@ -31,6 +31,9 @@ in {
 
   networking.hostName = hostname;
 
+  # Serial access for flashing ESPHome boards over USB.
+  users.users.${username}.extraGroups = ["dialout"];
+
   modules = {
     hangCapture.enable = true;
     smartd.enable = true;
