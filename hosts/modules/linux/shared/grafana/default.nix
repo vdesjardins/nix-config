@@ -5,6 +5,13 @@
   ...
 }: let
   dashLib = import ./lib {inherit pkgs lib;};
+  ifaces = import ./lib/interfaces.nix;
+
+  fragmentDir = ./fragments;
+  fragments =
+    lib.mapAttrsToList (name: _: fragmentDir + "/${name}")
+    (lib.filterAttrs (name: type: type == "regular" && lib.hasSuffix ".nix" name)
+      (builtins.readDir fragmentDir));
 
   dashboardConfigs = {
     pi-agent-overview = {
@@ -157,6 +164,8 @@
 
   dashboardProviders = lib.mapAttrsToList mkDashboardProvider dashboardConfigs;
 in {
+  imports = fragments;
+
   services.nginx = {
     enable = true;
 
@@ -202,25 +211,28 @@ in {
         datasources = [
           {
             name = "Prometheus";
+            uid = ifaces.datasources.metrics;
             type = "prometheus";
             url = "https://metrics.kube-stack.org";
             isDefault = true;
           }
           {
             name = "VictoriaLogs";
+            uid = ifaces.datasources.logs;
             type = "victoriametrics-logs-datasource";
             access = "proxy";
             url = "http://logs.kube-stack.org";
           }
           {
             name = "VictoriaMetrics";
+            uid = ifaces.datasources.vmMetrics;
             type = "victoriametrics-metrics-datasource";
             access = "proxy";
             url = "http://metrics.kube-stack.org";
           }
           {
             name = "VictoriaTraces";
-            uid = "VictoriaTraces";
+            uid = ifaces.datasources.traces;
             type = "jaeger";
             access = "proxy";
             url = "http://127.0.0.1:10428/select/jaeger";

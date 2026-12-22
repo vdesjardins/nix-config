@@ -1,4 +1,6 @@
-{config, ...}: {
+{config, ...}: let
+  ifaces = import ./grafana/lib/interfaces.nix;
+in {
   services.nginx = {
     enable = true;
 
@@ -32,8 +34,8 @@
           static_configs = [
             {
               targets = ["127.0.0.1:8091"];
-              labels = {
-                instance = "falcon";
+              labels = ifaces.targetLabels {
+                service = "dagu";
                 type = "workflow";
               };
             }
@@ -45,15 +47,10 @@
           static_configs = [
             {
               targets = ["${config.services.victorialogs.listenAddress}"];
-              labels.type = "logging";
-            }
-          ];
-          metric_relabel_configs = [
-            {
-              source_labels = ["instance"];
-              regex = "^${config.services.victorialogs.listenAddress}$";
-              target_label = "instance";
-              replacement = "falcon";
+              labels = ifaces.targetLabels {
+                service = "vl";
+                type = "logging";
+              };
             }
           ];
         }
@@ -63,7 +60,10 @@
           static_configs = [
             {
               targets = ["localhost:${toString config.services.cadvisor.port}"];
-              labels.type = "container";
+              labels = ifaces.targetLabels {
+                service = "cadvisor";
+                type = "container";
+              };
             }
           ];
           metric_relabel_configs = [
@@ -71,12 +71,6 @@
               action = "labelmap";
               regex = "^id$";
               replacement = "name";
-            }
-            {
-              source_labels = ["instance"];
-              regex = "localhost:${toString config.services.cadvisor.port}";
-              target_label = "instance";
-              replacement = "falcon";
             }
           ];
         }
