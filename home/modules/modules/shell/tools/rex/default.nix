@@ -38,6 +38,10 @@
     rex.bind("alt+shift+j", "pane.resize", { direction = "down", amount = 5 })
     rex.bind("alt+shift+k", "pane.resize", { direction = "up", amount = 5 })
     rex.bind("alt+shift+l", "pane.resize", { direction = "right", amount = 5 })
+    rex.bind("ctrl+alt+h", "pane.move.left")
+    rex.bind("ctrl+alt+j", "pane.move.down")
+    rex.bind("ctrl+alt+k", "pane.move.up")
+    rex.bind("ctrl+alt+l", "pane.move.right")
     rex.bind("ctrl+space>v", "pane.split", { direction = "right" })
     rex.bind("ctrl+space>s", "pane.split", { direction = "down" })
     for i = 1, 9 do
