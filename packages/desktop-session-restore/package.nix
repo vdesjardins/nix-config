@@ -35,6 +35,26 @@
       sys.exit(main())
       EOF
       chmod +x $out/bin/desktop-session-restore
+
+      cat > $out/bin/desktop-session-restore-firefox-host <<EOF
+      #!${python3}/bin/python3
+      import sys
+      sys.path.insert(0, "$out/lib/desktop-session-restore")
+      from desktop_session_restore.firefox_host import main
+      sys.exit(main())
+      EOF
+      chmod +x $out/bin/desktop-session-restore-firefox-host
+
+      mkdir -p $out/lib/mozilla/native-messaging-hosts
+      cat > $out/lib/mozilla/native-messaging-hosts/desktop_session_restore.json <<EOF
+      {
+        "name": "desktop_session_restore",
+        "description": "desktop-session-restore window identity",
+        "path": "$out/bin/desktop-session-restore-firefox-host",
+        "type": "stdio",
+        "allowed_extensions": ["desktop-session-restore@vdesjardins.github.io"]
+      }
+      EOF
       runHook postInstall
     '';
 
