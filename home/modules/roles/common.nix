@@ -54,6 +54,10 @@ in {
           rex-rune = {
             inherit font theme;
             fontFallbacks = ["FiraCode Nerd Font Mono"];
+            settings = {
+              match_system_appearance = true;
+              dark_chrome_theme = "ghostty:${theme}";
+            };
           };
           ghostty = {
             inherit font font-italic font-bold font-bold-italic theme;
