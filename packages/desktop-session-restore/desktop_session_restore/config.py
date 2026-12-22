@@ -38,6 +38,7 @@ class Config:
     notify_on_problems: bool = True
     auto_restore_on_login: bool = True
     auto_replace_on_app_restart: bool = True
+    firefox_identity: bool = False
 
     def is_excluded(self, app_id: str) -> bool:
         """Return True if app_id matches any exclude_app_ids entry (case-insensitive or glob)."""
@@ -101,6 +102,9 @@ class Config:
                     "autoReplaceOnAppRestart",
                     data.get("auto_replace_on_app_restart", True),
                 )
+            ),
+            firefox_identity=bool(
+                data.get("firefoxIdentity", data.get("firefox_identity", False))
             ),
         )
 

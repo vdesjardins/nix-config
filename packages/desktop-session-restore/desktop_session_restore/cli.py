@@ -13,6 +13,7 @@ from . import __version__
 from .backend import CompositorBackend
 from .config import Config
 from .daemon import SessionRestoreDaemon
+from .firefox import FirefoxIdentityProvider
 from .models import compute_topology_key
 from .niri import NiriBackend
 from .store import SessionStore
@@ -149,7 +150,14 @@ def main(argv: list[str] | None = None) -> int:
     compositor = detect_compositor(config.compositor)
     backend = build_backend(compositor)
     store = SessionStore(config.state_dir, compositor)
-    daemon = SessionRestoreDaemon(backend, store, config)
+    identity_providers = []
+    if config.firefox_identity:
+        identity_providers.append(
+            FirefoxIdentityProvider(match_timeout_seconds=config.launch_timeout_seconds)
+        )
+    daemon = SessionRestoreDaemon(
+        backend, store, config, identity_providers=identity_providers
+    )
 
     if args.command == "daemon":
         if args.no_login_restore:
