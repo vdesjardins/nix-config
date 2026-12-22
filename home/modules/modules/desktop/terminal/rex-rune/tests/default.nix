@@ -29,6 +29,15 @@
       ];
     }).config;
 
+  settingsOverrideCfg =
+    (home.extendModules {
+      modules = [
+        {
+          modules.desktop.terminal.rex-rune.settings.interface.focus_follows_mouse = false;
+        }
+      ];
+    }).config;
+
   hasRexRunePackage = config:
     builtins.any (pkg: (pkg.pname or pkg.name or "") == "rex-rune") config.home.packages;
 
@@ -51,7 +60,9 @@ in {
     installsPalette = cfg.xdg.configFile ? ${palette};
     disabledOverridesKeepRune = hasRexRunePackage overridesDisabledCfg;
     disabledOverridesRemovePalette = !(overridesDisabledCfg.xdg.configFile ? ${palette});
-    disabledOverridesRunRemoval = lib.hasInfix " false " overridesDisabledCfg.home.activation.rexRuneWorkspace.data;
+    disabledOverridesRunRemoval = lib.hasInfix "\"unset\":[[\"interface\",\"focus_follows_mouse\"]" overridesDisabledCfg.home.activation.rexRuneWorkspace.data;
+    settingsReachActivation = lib.hasInfix "\"dark_chrome_theme\":\"ghostty:TokyoNight Night\"" cfg.home.activation.rexRuneWorkspace.data;
+    settingsOverrideShorthand = lib.hasInfix "\"focus_follows_mouse\":false" settingsOverrideCfg.home.activation.rexRuneWorkspace.data;
     disablingRuneRemovesPalette = !(disabledCfg.xdg.configFile ? ${palette});
     disablingRuneRemovesActivation = !(disabledCfg.home.activation ? rexRuneWorkspace);
     leavesWorkspaceOwnedByRune = !(hasRuneXdgConfig cfg);
@@ -64,45 +75,65 @@ in {
     pkgs.runCommand "rex-rune-workspace-merge-check" {
       nativeBuildInputs = [pkgs.python3 pkgs.jq];
     } ''
-      unset_appearance='{"font_family":null,"font_fallbacks":null,"terminal_theme":null}'
-      desired_appearance='{"font_family":"Fira Code","font_fallbacks":["FiraCode Nerd Font Mono"],"terminal_theme":"named:TokyoNight Night"}'
+      manifest=state/nix-managed.json
       merge() {
-        python3 ${../merge-workspace.py} config/workspace.json "$1" "''${2:-$unset_appearance}"
+        python3 ${../merge-workspace.py} config/workspace.json "$manifest" "$1"
       }
+      none='{"set":{},"unset":[]}'
+      focus='{"set":{"interface":{"focus_follows_mouse":true}},"unset":[]}'
+      unfocus='{"set":{},"unset":[["interface","focus_follows_mouse"]]}'
 
-      merge false
+      merge "$none"
       test ! -e config
-      merge true
+      test ! -e state
+      merge "$focus"
       jq -e '.interface.focus_follows_mouse == true' config/workspace.json
+      jq -e '. == [["interface","focus_follows_mouse"]]' "$manifest"
 
-      echo '{"theme":"dark","interface":{"fade_inactive_panes":true},"custom":[1,2]}' > config/workspace.json
+      echo '{"theme":"dark","sessions":{"a":1},"interface":{"fade_inactive_panes":true},"custom":[1,2]}' > config/workspace.json
       cp config/workspace.json original.json
       chmod 640 config/workspace.json
-      merge true
+      merge "$focus"
       jq -e --slurpfile original original.json '
         .interface.focus_follows_mouse == true and
         (del(.interface.focus_follows_mouse) == $original[0])
       ' config/workspace.json
       test "$(stat -c %a config/workspace.json)" = 640
       cp config/workspace.json enabled.json
-      merge true
+      merge "$focus"
       cmp enabled.json config/workspace.json
-      merge false
+      merge "$unfocus"
       jq -e --slurpfile original original.json '. == $original[0]' config/workspace.json
 
-      echo '{"font_family":"Old","terminal_theme":"follow_chrome","chrome_theme":"midnight","font_size":11,"terminal":{"font":{"style":"regular","spacing":1}}}' > config/workspace.json
-      jq 'del(.font_family, .terminal_theme)' config/workspace.json > original.json
-      merge false "$desired_appearance"
-      jq -e --argjson desired "$desired_appearance" --slurpfile original original.json '
-        . == ($original[0] + $desired)
+      # Arbitrary settings deep-merge, keep state, and are removed once dropped.
+      settings='{"set":{"match_system_appearance":true,"dark_chrome_theme":"ghostty:X","terminal":{"copy_on_selection":true},"font_fallbacks":["A","B"]},"unset":[["font_family"]]}'
+      echo '{"font_family":"Old","terminal":{"cursor_style":"bar"},"sessions":{"a":1},"window_size":[1,2]}' > config/workspace.json
+      jq 'del(.font_family)' config/workspace.json > original.json
+      merge "$settings"
+      jq -e --slurpfile original original.json '
+        .terminal == {"cursor_style":"bar","copy_on_selection":true} and
+        .match_system_appearance == true and
+        .font_fallbacks == ["A","B"] and
+        .sessions == $original[0].sessions and
+        .window_size == $original[0].window_size and
+        (has("font_family") | not)
       ' config/workspace.json
-      merge false
-      jq -e --slurpfile original original.json '. == $original[0]' config/workspace.json
+      jq -e 'length == 4' "$manifest"
+      merge '{"set":{"terminal":{"copy_on_selection":true}},"unset":[]}'
+      jq -e '
+        .terminal == {"cursor_style":"bar","copy_on_selection":true} and
+        (has("match_system_appearance") or has("dark_chrome_theme") or has("font_fallbacks") | not)
+      ' config/workspace.json
+      merge "$none"
+      jq -e --slurpfile original original.json '
+        (.terminal == {"cursor_style":"bar"}) and (del(.terminal) == ($original[0] | del(.terminal)))
+      ' config/workspace.json
+      test ! -e "$manifest"
       test -s "${cfg.xdg.configFile.${palette}.source}"
 
       echo '{"interface":[]}' > config/workspace.json
       cp config/workspace.json invalid.json
-      if merge true; then
+      if merge "$focus"; then
         exit 1
       fi
       cmp invalid.json config/workspace.json

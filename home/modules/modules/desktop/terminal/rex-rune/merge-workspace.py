@@ -1,3 +1,11 @@
+"""Merge Nix-managed settings into Rune's workspace.json.
+
+argv: workspace path, manifest path, JSON {"set": {...}, "unset": [[key, ...], ...]}.
+"set" is deep-merged; leaves are scalars, lists, or empty objects. "unset" names
+keys that are managed but currently unset. The manifest records the leaf paths
+written last time so keys dropped from Nix are removed; keys never managed stay.
+"""
+
 import fcntl
 import json
 import sys
@@ -6,12 +14,73 @@ from pathlib import Path
 from stat import S_IMODE
 
 path = Path(sys.argv[1]).resolve()
-enabled = sys.argv[2] == "true"
-appearance = json.loads(sys.argv[3])
-key = "focus_follows_mouse"
-has_overrides = enabled or any(value is not None for value in appearance.values())
+manifest_path = Path(sys.argv[2])
+request = json.loads(sys.argv[3])
+desired = request["set"]
 
-if not has_overrides and not path.parent.exists():
+
+def leaves(tree, prefix=()):
+    for name, value in tree.items():
+        if isinstance(value, dict) and value:
+            yield from leaves(value, prefix + (name,))
+        else:
+            yield prefix + (name,)
+
+
+def lookup(tree, keys):
+    for name in keys:
+        if not isinstance(tree, dict) or name not in tree:
+            return False, None
+        tree = tree[name]
+    return True, tree
+
+
+def delete(tree, keys):
+    found, parent = lookup(tree, keys[:-1])
+    if found and isinstance(parent, dict) and keys[-1] in parent:
+        del parent[keys[-1]]
+        return True
+    return False
+
+
+def merge(tree, values):
+    changed = False
+    for name, value in values.items():
+        if isinstance(value, dict) and value:
+            child = tree.get(name)
+            if not isinstance(child, dict):
+                child = tree[name] = {}
+                changed = True
+            changed |= merge(child, value)
+        elif tree.get(name) != value or name not in tree:
+            tree[name] = value
+            changed = True
+    return changed
+
+
+def write_atomic(target, document, mode):
+    with tempfile.NamedTemporaryFile(
+        mode="w", encoding="utf-8", dir=target.parent, delete=False
+    ) as temporary:
+        temp_path = Path(temporary.name)
+        try:
+            json.dump(document, temporary, indent=2, ensure_ascii=False)
+            temporary.write("\n")
+            temporary.close()
+            temp_path.chmod(mode)
+            temp_path.replace(target)
+        finally:
+            temp_path.unlink(missing_ok=True)
+
+
+current = {tuple(keys) for keys in leaves(desired)}
+try:
+    previous = {tuple(keys) for keys in json.loads(manifest_path.read_text())}
+except FileNotFoundError:
+    previous = set()
+removals = sorted((previous | {tuple(k) for k in request["unset"]}) - current)
+
+if not current and not removals and not path.parent.exists():
     sys.exit(0)
 
 path.parent.mkdir(parents=True, exist_ok=True)
@@ -22,42 +91,32 @@ with path.with_name(path.name + ".lock").open("a") as lock:
         mode = S_IMODE(path.stat().st_mode)
         workspace = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        if not has_overrides:
-            sys.exit(0)
         mode = 0o600
         workspace = {}
+    if not isinstance(workspace, dict):
+        raise ValueError("Rune workspace must be a JSON object")
 
-    interface = workspace.get("interface", {})
-    if not isinstance(interface, dict):
-        raise ValueError("Rune workspace interface must be a JSON object")
+    parents = {leaf[:i] for leaf in current for i in range(1, len(leaf))}
+    for keys in parents:
+        found, value = lookup(workspace, keys)
+        if found and not isinstance(value, dict):
+            raise ValueError(f"Rune workspace {'.'.join(keys)} must be a JSON object")
 
     changed = False
-    if enabled and interface.get(key) is not True:
-        workspace.setdefault("interface", interface)[key] = True
-        changed = True
-    elif not enabled and key in interface:
-        del interface[key]
-        changed = True
+    for keys in removals:
+        changed |= delete(workspace, keys)
+    changed |= merge(workspace, desired)
 
-    for name, value in appearance.items():
-        if value is None and name in workspace:
-            del workspace[name]
-            changed = True
-        elif value is not None and workspace.get(name) != value:
-            workspace[name] = value
-            changed = True
-    if not changed:
-        sys.exit(0)
+    if changed and (current or path.exists()):
+        write_atomic(path, workspace, mode)
 
-    with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=path.parent, delete=False
-    ) as temporary:
-        temp_path = Path(temporary.name)
-        try:
-            json.dump(workspace, temporary, indent=2, ensure_ascii=False)
-            temporary.write("\n")
-            temporary.close()
-            temp_path.chmod(mode)
-            temp_path.replace(path)
-        finally:
-            temp_path.unlink(missing_ok=True)
+    manifest = sorted(list(keys) for keys in current)
+    if manifest:
+        manifest_path.parent.mkdir(parents=True, exist_ok=True)
+        if (
+            not manifest_path.exists()
+            or json.loads(manifest_path.read_text()) != manifest
+        ):
+            write_atomic(manifest_path, manifest, 0o600)
+    else:
+        manifest_path.unlink(missing_ok=True)
