@@ -6,13 +6,40 @@
   ...
 }: let
   cfg = config.modules.desktop.terminal.rex-rune;
-  appearance = {
-    font_family = cfg.font;
-    font_fallbacks = cfg.fontFallbacks;
-    terminal_theme =
-      if cfg.theme == null
-      then null
-      else "named:${cfg.theme}";
+  json = pkgs.formats.json {};
+  # Each shorthand option is sugar over `settings`; an unset one is listed in
+  # `unset` so that dropping it removes the key from workspace.json.
+  sugar = [
+    {
+      path = ["interface" "focus_follows_mouse"];
+      value =
+        if cfg.focusFollowsMouse
+        then true
+        else null;
+    }
+    {
+      path = ["font_family"];
+      value = cfg.font;
+    }
+    {
+      path = ["font_fallbacks"];
+      value = cfg.fontFallbacks;
+    }
+    {
+      path = ["terminal_theme"];
+      value =
+        if cfg.theme == null
+        then null
+        else "named:${cfg.theme}";
+    }
+  ];
+  set = lib.foldl' lib.recursiveUpdate {} (
+    (map (entry: lib.setAttrByPath entry.path entry.value) (builtins.filter (entry: entry.value != null) sugar))
+    ++ [cfg.settings]
+  );
+  request = {
+    inherit set;
+    unset = map (entry: entry.path) (builtins.filter (entry: entry.value == null) sugar);
   };
 in {
   options.modules.desktop.terminal.rex-rune = {
@@ -20,11 +47,11 @@ in {
 
     focusFollowsMouse = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = true;
       description = ''
-        Focus the pane under the pointer in Rex Rune. Home Manager merges this
-        into Rune's workspace settings, removing the key when disabled.
-        Restart Rune after activation to load the new value.
+        Focus the pane under the pointer in Rex Rune. Shorthand for
+        `settings.interface.focus_follows_mouse`; Home Manager removes the key
+        when disabled. Restart Rune after activation to load the new value.
       '';
     };
 
@@ -46,6 +73,25 @@ in {
       description = "Ghostty palette filename for the terminal. Null removes the override.";
     };
 
+    settings = lib.mkOption {
+      inherit (json) type;
+      default = {};
+      example = {
+        match_system_appearance = true;
+        terminal.copy_on_selection = true;
+      };
+      description = ''
+        Keys deep-merged into Rune's `workspace.json` on activation. Nested
+        sets merge key by key; other keys, including Rune's runtime state
+        (hosts, sessions, window size), are left alone. Values here win over
+        the shorthand options. Home Manager records the leaf keys it wrote in
+        `$XDG_STATE_HOME/rex-rune/nix-managed.json` and removes the ones you
+        later drop, so Rune falls back to its default for them. Rune reads
+        `workspace.json` at startup only: restart it after activation. Only
+        set keys that differ from Rune's defaults.
+      '';
+    };
+
     package = lib.mkOption {
       type = lib.types.nullOr lib.types.package;
       default = inputs.rex-rune.packages.${pkgs.stdenv.hostPlatform.system}.rex-rune or null;
@@ -55,6 +101,8 @@ in {
   };
 
   config = lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
+    modules.desktop.terminal.rex-rune.settings.terminal.copy_on_selection = lib.mkDefault true;
+
     home.packages = lib.optionals (cfg.package != null) [cfg.package];
 
     xdg.configFile = lib.mkIf (cfg.theme != null) {
@@ -64,7 +112,8 @@ in {
     home.activation.rexRuneWorkspace = lib.hm.dag.entryAfter ["writeBoundary"] ''
       run ${lib.getExe pkgs.python3} ${./merge-workspace.py} \
         ${lib.escapeShellArg "${config.xdg.configHome}/rex-rune/workspace.json"} \
-        ${lib.boolToString cfg.focusFollowsMouse} ${lib.escapeShellArg (builtins.toJSON appearance)}
+        ${lib.escapeShellArg "${config.xdg.stateHome}/rex-rune/nix-managed.json"} \
+        ${lib.escapeShellArg (builtins.toJSON request)}
     '';
   };
 }
