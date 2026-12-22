@@ -14,6 +14,7 @@ from .backend import CompositorBackend
 from .config import Config
 from .daemon import SessionRestoreDaemon
 from .firefox import FirefoxIdentityProvider
+from .hyprland import HyprlandBackend
 from .models import compute_topology_key
 from .niri import NiriBackend
 from .store import SessionStore
@@ -37,6 +38,8 @@ def detect_compositor(requested: str) -> str:
 def build_backend(compositor: str) -> CompositorBackend:
     if compositor == "niri":
         return NiriBackend()
+    if compositor == "hyprland":
+        return HyprlandBackend()
     raise ValueError(f"Unsupported compositor backend: {compositor!r}")
 
 
@@ -64,7 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--compositor",
-        choices=["auto", "niri"],
+        choices=["auto", "niri", "hyprland"],
         default=None,
         help="Compositor backend to use (default: auto).",
     )
