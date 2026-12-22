@@ -30,6 +30,12 @@ Workload inventory, criticality tiers, maintenance windows, storage map,
 monitoring coverage matrix, declared-versus-runtime drift and read-only audit
 commands for the `falcon` host.
 
+### [Falcon Log Delivery Audit](./FALCON_LOG_DELIVERY_AUDIT.md)
+
+Per-stream audit of log delivery from each Falcon source through Alloy into
+VictoriaLogs, with observed sink queries, marker tests, permission, retention,
+duplicate and redaction findings.
+
 ### [KeePassXC Integration Setup Guide](./KEEPASSXC-SETUP-GUIDE.md)
 
 Complete setup guide for integrating KeePassXC with your nix-config system.
