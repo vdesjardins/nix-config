@@ -57,6 +57,10 @@
         "prefix+l"
         "ctrl+l"
       ];
+      swap_pane_left = "ctrl+alt+h";
+      swap_pane_down = "ctrl+alt+j";
+      swap_pane_up = "ctrl+alt+k";
+      swap_pane_right = "ctrl+alt+l";
       cycle_pane_next = "prefix+ctrl+a";
       cycle_pane_previous = "prefix+shift+ctrl+a";
       split_vertical = "prefix+v";

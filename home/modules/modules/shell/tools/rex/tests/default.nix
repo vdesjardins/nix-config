@@ -139,6 +139,10 @@ in {
       grep -q 'rex.bind("alt+shift+j", "pane.resize", { direction = "down", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
       grep -q 'rex.bind("alt+shift+k", "pane.resize", { direction = "up", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
       grep -q 'rex.bind("alt+shift+l", "pane.resize", { direction = "right", amount = 5 })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("ctrl+alt+h", "pane.move.left")' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("ctrl+alt+j", "pane.move.down")' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("ctrl+alt+k", "pane.move.up")' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("ctrl+alt+l", "pane.move.right")' ${cfg.xdg.configFile."rex/init.lua".source}
       touch "$out"
     '';
     rexCloseEmptySessions =
