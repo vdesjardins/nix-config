@@ -83,7 +83,7 @@
     ++ lib.optionals (name == "desktop/terminal/ghostty") ["desktop/editors/nixvim" "@nixvim"]
     ++ lib.optional (name == "shell/tools/granted") "desktop/browsers/firefox"
     ++ lib.optional (builtins.elem name (map (n: "shell/tools/${n}") ["git" "istioctl" "jiratui" "joshuto" "kubectl" "nix" "podman" "terraform" "terragrunt" "timewarrior"] ++ ["ai/agents/opencode" "ai/mcp/mcporter"])) "shell/nushell"
-    ++ lib.optional (builtins.elem name ["desktop/browsers/bitwarden" "desktop/browsers/tridactyl"]) "desktop/browsers/firefox"
+    ++ lib.optional (builtins.elem name ["desktop/browsers/bitwarden" "desktop/browsers/session-restore-identity" "desktop/browsers/tridactyl"]) "desktop/browsers/firefox"
     ++ lib.optional (builtins.elem name ["ai/agents/claude-code" "ai/agents/codex" "ai/agents/opencode" "ai/agents/pi"]) "ai/tools/diagnose-crash"
     ++ lib.optional (name == "desktop/editors/nixvim") "@nixvim"
     ++ lib.optional (name == "shell/tools/try") "@try"
