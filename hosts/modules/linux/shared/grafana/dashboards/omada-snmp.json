@@ -2,7 +2,7 @@
   "annotations": {
     "list": []
   },
-  "description": "ER707-M2 SNMP health, uptime, interface traffic, errors, and scrape continuity for investigating gateway hangs.",
+  "description": "UniFi Cloud Gateway Max SNMP health, uptime, interface traffic, errors, and scrape continuity for investigating gateway hangs.",
   "editable": true,
   "graphTooltip": 1,
   "id": null,
@@ -79,7 +79,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "up{job=\"snmp-omada-gateway\", instance=~\"$instance\"}",
+          "expr": "up{job=\"snmp-gateway\", instance=~\"$instance\"}",
           "instant": true,
           "legendFormat": "{{device}}",
           "range": false,
@@ -136,7 +136,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "sysUpTime{job=\"snmp-omada-gateway\", instance=~\"$instance\"} / 100",
+          "expr": "sysUpTime{job=\"snmp-gateway\", instance=~\"$instance\"} / 100",
           "instant": true,
           "legendFormat": "Uptime",
           "range": false,
@@ -196,7 +196,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "count((ifAdminStatus{job=\"snmp-omada-gateway\", instance=~\"$instance\"} == 1) and (ifOperStatus{job=\"snmp-omada-gateway\", instance=~\"$instance\"} != 1)) or vector(0)",
+          "expr": "count((ifAdminStatus{job=\"snmp-gateway\", instance=~\"$instance\"} == 1) and (ifOperStatus{job=\"snmp-gateway\", instance=~\"$instance\"} != 1)) or vector(0)",
           "instant": true,
           "legendFormat": "Down interfaces",
           "range": false,
@@ -260,7 +260,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "sum(increase(ifInErrors{job=\"snmp-omada-gateway\", instance=~\"$instance\"}[$__range]) + increase(ifOutErrors{job=\"snmp-omada-gateway\", instance=~\"$instance\"}[$__range]) + increase(ifInDiscards{job=\"snmp-omada-gateway\", instance=~\"$instance\"}[$__range]) + increase(ifOutDiscards{job=\"snmp-omada-gateway\", instance=~\"$instance\"}[$__range])) or vector(0)",
+          "expr": "sum(increase(ifInErrors{job=\"snmp-gateway\", instance=~\"$instance\"}[$__range]) + increase(ifOutErrors{job=\"snmp-gateway\", instance=~\"$instance\"}[$__range]) + increase(ifInDiscards{job=\"snmp-gateway\", instance=~\"$instance\"}[$__range]) + increase(ifOutDiscards{job=\"snmp-gateway\", instance=~\"$instance\"}[$__range])) or vector(0)",
           "instant": true,
           "legendFormat": "Errors and discards",
           "range": false,
@@ -275,7 +275,7 @@
         "type": "prometheus",
         "uid": "Prometheus"
       },
-      "description": "Average one-minute processor load across the two ER707-M2 CPU cores.",
+      "description": "Average one-minute processor load across all UniFi Cloud Gateway Max CPU cores.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -325,7 +325,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "avg(hrProcessorLoad{job=\"snmp-omada-gateway\", instance=~\"$instance\"})",
+          "expr": "avg(hrProcessorLoad{job=\"snmp-gateway\", instance=~\"$instance\"})",
           "instant": false,
           "legendFormat": "CPU",
           "range": true,
@@ -390,7 +390,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "100 * hrStorageUsed{job=\"snmp-omada-gateway\", instance=~\"$instance\", hrStorageDescr=\"Physical memory\"} / hrStorageSize{job=\"snmp-omada-gateway\", instance=~\"$instance\", hrStorageDescr=\"Physical memory\"}",
+          "expr": "100 * hrStorageUsed{job=\"snmp-gateway\", instance=~\"$instance\", hrStorageDescr=\"Physical memory\"} / hrStorageSize{job=\"snmp-gateway\", instance=~\"$instance\", hrStorageDescr=\"Physical memory\"}",
           "instant": false,
           "legendFormat": "Memory",
           "range": true,
@@ -478,14 +478,14 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "up{job=\"snmp-omada-gateway\", instance=~\"$instance\"}",
+          "expr": "up{job=\"snmp-gateway\", instance=~\"$instance\"}",
           "legendFormat": "Reachable",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "sysUpTime{job=\"snmp-omada-gateway\", instance=~\"$instance\"} / 100",
+          "expr": "sysUpTime{job=\"snmp-gateway\", instance=~\"$instance\"} / 100",
           "legendFormat": "Uptime",
           "range": true,
           "refId": "B"
@@ -549,7 +549,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "avg(hrProcessorLoad{job=\"snmp-omada-gateway\", instance=~\"$instance\"})",
+          "expr": "avg(hrProcessorLoad{job=\"snmp-gateway\", instance=~\"$instance\"})",
           "instant": false,
           "legendFormat": "CPU",
           "range": true,
@@ -557,7 +557,7 @@
         },
         {
           "editorMode": "code",
-          "expr": "100 * hrStorageUsed{job=\"snmp-omada-gateway\", instance=~\"$instance\", hrStorageDescr=\"Physical memory\"} / hrStorageSize{job=\"snmp-omada-gateway\", instance=~\"$instance\", hrStorageDescr=\"Physical memory\"}",
+          "expr": "100 * hrStorageUsed{job=\"snmp-gateway\", instance=~\"$instance\", hrStorageDescr=\"Physical memory\"} / hrStorageSize{job=\"snmp-gateway\", instance=~\"$instance\", hrStorageDescr=\"Physical memory\"}",
           "instant": false,
           "legendFormat": "Memory",
           "range": true,
@@ -572,7 +572,7 @@
         "type": "prometheus",
         "uid": "Prometheus"
       },
-      "description": "Per-interface traffic rate. Select the physical WAN interface after SNMP data reveals the ER707-M2 interface names.",
+      "description": "Per-interface traffic rate. Select the physical WAN interface after SNMP data reveals the UniFi Cloud Gateway Max interface names.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -620,14 +620,14 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "rate(ifHCInOctets{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval]) * 8",
+          "expr": "rate(ifHCInOctets{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval]) * 8",
           "legendFormat": "{{ifName}} received",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "rate(ifHCOutOctets{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval]) * 8",
+          "expr": "rate(ifHCOutOctets{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval]) * 8",
           "legendFormat": "{{ifName}} transmitted",
           "range": true,
           "refId": "B"
@@ -689,14 +689,14 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "rate(ifInErrors{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval]) + rate(ifOutErrors{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifInErrors{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval]) + rate(ifOutErrors{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{ifName}} errors",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "rate(ifInDiscards{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval]) + rate(ifOutDiscards{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifInDiscards{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval]) + rate(ifOutDiscards{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{ifName}} discards",
           "range": true,
           "refId": "B"
@@ -758,7 +758,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "scrape_duration_seconds{job=\"snmp-omada-gateway\", instance=~\"$instance\"}",
+          "expr": "scrape_duration_seconds{job=\"snmp-gateway\", instance=~\"$instance\"}",
           "legendFormat": "Scrape duration",
           "range": true,
           "refId": "A"
@@ -833,14 +833,14 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "rate(ifInDiscards{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifInDiscards{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{ifName}} ingress",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "rate(ifOutDiscards{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifOutDiscards{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{ifName}} egress",
           "range": true,
           "refId": "B"
@@ -902,14 +902,14 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "rate(ifInErrors{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifInErrors{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{ifName}} ingress",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "rate(ifOutErrors{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifOutErrors{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{ifName}} egress",
           "range": true,
           "refId": "B"
@@ -971,21 +971,21 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "rate(ifHCInUcastPkts{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifHCInUcastPkts{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{ifName}} unicast",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "rate(ifHCInMulticastPkts{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifHCInMulticastPkts{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{ifName}} multicast",
           "range": true,
           "refId": "B"
         },
         {
           "editorMode": "code",
-          "expr": "rate(ifHCInBroadcastPkts{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
+          "expr": "rate(ifHCInBroadcastPkts{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval])",
           "legendFormat": "{{ifName}} broadcast",
           "range": true,
           "refId": "C"
@@ -1049,14 +1049,14 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "100 * 8 * rate(ifHCInOctets{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval]) / (ifHighSpeed{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"} * 1000000)",
+          "expr": "100 * 8 * rate(ifHCInOctets{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval]) / (ifHighSpeed{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"} * 1000000)",
           "legendFormat": "{{ifName}} receive",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "100 * 8 * rate(ifHCOutOctets{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval]) / (ifHighSpeed{job=\"snmp-omada-gateway\", instance=~\"$instance\", ifName=~\"$interface\"} * 1000000)",
+          "expr": "100 * 8 * rate(ifHCOutOctets{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"}[$__rate_interval]) / (ifHighSpeed{job=\"snmp-gateway\", instance=~\"$instance\", ifName=~\"$interface\"} * 1000000)",
           "legendFormat": "{{ifName}} transmit",
           "range": true,
           "refId": "B"
@@ -1120,7 +1120,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "100 * avg_over_time(up{job=\"snmp-omada-gateway\", instance=~\"$instance\"}[5m])",
+          "expr": "100 * avg_over_time(up{job=\"snmp-gateway\", instance=~\"$instance\"}[5m])",
           "legendFormat": "5-minute availability",
           "range": true,
           "refId": "A"
@@ -1183,21 +1183,21 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "omadaCpuUserPercent{job=\"snmp-omada-gateway\", instance=~\"$instance\"}",
+          "expr": "ucdCpuUserPercent{job=\"snmp-gateway\", instance=~\"$instance\"}",
           "legendFormat": "CPU user",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "omadaCpuSystemPercent{job=\"snmp-omada-gateway\", instance=~\"$instance\"}",
+          "expr": "ucdCpuSystemPercent{job=\"snmp-gateway\", instance=~\"$instance\"}",
           "legendFormat": "CPU system",
           "range": true,
           "refId": "B"
         },
         {
           "editorMode": "code",
-          "expr": "omadaLoadAverage{job=\"snmp-omada-gateway\", instance=~\"$instance\"} / 2",
+          "expr": "ucdLoadAverage{job=\"snmp-gateway\", instance=~\"$instance\"} / scalar(count(hrProcessorLoad{job=\"snmp-gateway\", instance=~\"$instance\"}))",
           "legendFormat": "Load {{loadIndex}}",
           "range": true,
           "refId": "C"
@@ -1259,21 +1259,21 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "omadaMemoryAvailableKiB{job=\"snmp-omada-gateway\", instance=~\"$instance\"} * 1024",
+          "expr": "ucdMemoryAvailableKiB{job=\"snmp-gateway\", instance=~\"$instance\"} * 1024",
           "legendFormat": "Available",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "omadaMemoryCachedKiB{job=\"snmp-omada-gateway\", instance=~\"$instance\"} * 1024",
+          "expr": "ucdMemoryCachedKiB{job=\"snmp-gateway\", instance=~\"$instance\"} * 1024",
           "legendFormat": "Cache",
           "range": true,
           "refId": "B"
         },
         {
           "editorMode": "code",
-          "expr": "omadaMemoryBufferKiB{job=\"snmp-omada-gateway\", instance=~\"$instance\"} * 1024",
+          "expr": "ucdMemoryBufferKiB{job=\"snmp-gateway\", instance=~\"$instance\"} * 1024",
           "legendFormat": "Buffers",
           "range": true,
           "refId": "C"
@@ -1335,14 +1335,14 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "omadaInterruptsPerSecond{job=\"snmp-omada-gateway\", instance=~\"$instance\"}",
+          "expr": "ucdInterruptsPerSecond{job=\"snmp-gateway\", instance=~\"$instance\"}",
           "legendFormat": "Interrupts/s",
           "range": true,
           "refId": "A"
         },
         {
           "editorMode": "code",
-          "expr": "omadaContextSwitchesPerSecond{job=\"snmp-omada-gateway\", instance=~\"$instance\"}",
+          "expr": "ucdContextSwitchesPerSecond{job=\"snmp-gateway\", instance=~\"$instance\"}",
           "legendFormat": "Context switches/s",
           "range": true,
           "refId": "B"
@@ -1354,7 +1354,7 @@
   ],
   "refresh": "15s",
   "schemaVersion": 41,
-  "tags": ["omada", "ER707-M2", "snmp", "gateway"],
+  "tags": ["unifi", "cloud-gateway-max", "snmp", "gateway"],
   "templating": {
     "list": [
       {
@@ -1366,13 +1366,13 @@
           "type": "prometheus",
           "uid": "Prometheus"
         },
-        "definition": "label_values(up{job=\"snmp-omada-gateway\"}, instance)",
+        "definition": "label_values(up{job=\"snmp-gateway\"}, instance)",
         "includeAll": false,
         "label": "Gateway",
         "name": "instance",
         "options": [],
         "query": {
-          "query": "label_values(up{job=\"snmp-omada-gateway\"}, instance)",
+          "query": "label_values(up{job=\"snmp-gateway\"}, instance)",
           "refId": "PrometheusVariableQueryEditor-Instance"
         },
         "refresh": 1,
@@ -1389,14 +1389,14 @@
           "type": "prometheus",
           "uid": "Prometheus"
         },
-        "definition": "label_values(ifOperStatus{job=\"snmp-omada-gateway\", instance=~\"$instance\"}, ifName)",
+        "definition": "label_values(ifOperStatus{job=\"snmp-gateway\", instance=~\"$instance\"}, ifName)",
         "includeAll": true,
         "label": "Interface",
         "multi": true,
         "name": "interface",
         "options": [],
         "query": {
-          "query": "label_values(ifOperStatus{job=\"snmp-omada-gateway\", instance=~\"$instance\"}, ifName)",
+          "query": "label_values(ifOperStatus{job=\"snmp-gateway\", instance=~\"$instance\"}, ifName)",
           "refId": "PrometheusVariableQueryEditor-Interface"
         },
         "refresh": 1,
@@ -1413,7 +1413,7 @@
     "refresh_intervals": ["15s", "30s", "1m", "5m"]
   },
   "timezone": "browser",
-  "title": "Omada Gateway SNMP Troubleshooting",
+  "title": "Gateway SNMP Troubleshooting",
   "uid": "omada-snmp",
   "version": 1,
   "weekStart": ""
