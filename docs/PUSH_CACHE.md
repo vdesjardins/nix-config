@@ -22,6 +22,39 @@ user configuration (`make hm/apply`) before the first push from a machine.
 
 `PUSH_CACHE_HOST` and `PUSH_CACHE_GCROOTS` override the destination.
 
+## Unattended pushes: dedicated push key
+
+The default key needs a YubiKey touch, which is not there when the pre-push hook
+copies after a long build. A dedicated key avoids it and is managed as code:
+
+- The private key lives in Passage at `hosts/falcon/push-cache/ssh-key`. The
+  `push-cache-key` Home Manager module (enabled by the `security` role) installs
+  it to `~/.ssh/push-cache_ed25519` on `make hm/apply`, so a reinstalled machine
+  restores it with one YubiKey touch. A missing entry only warns.
+- falcon accepts the public key in `hosts/modules/linux/shared/push-cache.pub`,
+  restricted to `restrict,command="nix-daemon --stdio"`, through
+  `users.users.admin.openssh.authorizedKeys`. Deploy it with `make falcon/apply`.
+
+One-time setup, from any machine that holds your Passage identity:
+
+```sh
+push-cache-key-init --generate
+```
+
+It creates the key, stores it in Passage, installs it, and prints the public
+key. Put that line in `push-cache.pub`, commit, and deploy falcon. Rotating means
+deleting the Passage entry and the installed key, then running it again.
+
+When `~/.ssh/push-cache_ed25519` exists (override with `PUSH_CACHE_KEY`),
+push-cache uses it with `IdentitiesOnly`, no agent, and no shared connection, so
+an existing ControlMaster opened with another key is never reused. Delete the
+file to go back to the default key. Activation reinstalls it from Passage.
+
+The key can run only the nix daemon, so push-cache cannot run the gcroots
+script with it: no `push-cache-*` roots are written or pruned, and falcon's own
+GC policy decides how long pushed paths stay. The key file is unencrypted: protect
+it, and revoke it by emptying `push-cache.pub` and deploying falcon.
+
 ## Pre-push hook
 
 On x86_64-linux, `git push` runs:
