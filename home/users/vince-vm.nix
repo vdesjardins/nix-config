@@ -5,6 +5,8 @@
     stateVersion = "23.11";
   };
 
+  modules.shell.tools.atuin.sync.enable = true;
+
   roles = {
     common.enable = true;
     security.enable = true;
