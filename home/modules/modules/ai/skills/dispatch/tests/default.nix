@@ -47,6 +47,9 @@ in {
   checks.skill-assets = pkgs.runCommand "dispatch-skill-assets" {} ''
     test -f "${skillSource}/SKILL.md"
     test -x "${skillSource}/scripts/dispatch_worktree.py"
+    for t in __init__ base beads github stubs; do
+      test -f "${skillSource}/trackers/$t.py"
+    done
     head -n1 "${skillSource}/scripts/dispatch_worktree.py" | grep -Eq '^#!/nix/store/[^ ]+/bin/python3'
     ! grep -q 'python3 scripts/' "${skillSource}/SKILL.md"
     test ! -e "${skillSource}/default.nix"
@@ -54,6 +57,7 @@ in {
 
     grep -q '^name: dispatch$' "${skillSource}/SKILL.md"
     grep -q 'scripts/dispatch_worktree.py' "${skillSource}/SKILL.md"
+    grep -q -- '--ticket' "${skillSource}/SKILL.md"
 
     # Verify installed symlink layout resolves SKILL.md and helper cleanly
     mkdir -p "$TMPDIR/installed"

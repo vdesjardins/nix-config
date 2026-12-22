@@ -23,6 +23,15 @@ import sys
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from trackers import (  # noqa: E402
+    Tracker,
+    TrackerError,
+    load_config,
+    resolve_tracker,
+)
+
 EXIT_OK = 0
 EXIT_USAGE = 2
 EXIT_APPROVAL_REQUIRED = 3
@@ -292,6 +301,32 @@ def build_launch_command(
     raise DispatchError(f"Unsupported multiplexer: {multiplexer}", EXIT_USAGE)
 
 
+def build_prompt(
+    tracker: Tracker | None,
+    ticket_ref: str,
+    info: dict[str, str],
+    extra_task: str,
+) -> str:
+    """Compose the agent prompt from the ticket, extra instructions and handoff."""
+    if tracker is None:
+        return extra_task
+
+    title = info.get("title", "")
+    header = f"Work on {tracker.name} ticket {ticket_ref}"
+    parts = [f"{header}: {title}" if title else header]
+    if info.get("url"):
+        parts.append(info["url"])
+    if info.get("body"):
+        parts.append(info["body"].strip())
+    if extra_task:
+        parts.append(extra_task)
+    try:
+        parts.append(tracker.handoff(ticket_ref))
+    except TrackerError:
+        pass
+    return "\n\n".join(parts)
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI arguments."""
     parser = argparse.ArgumentParser(
@@ -299,13 +334,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--name",
-        required=True,
-        help="Branch, worktree, and session/space name (e.g., gh-42, eng-123).",
+        help="Branch, worktree, and session/space name (e.g., gh-42, eng-123). "
+        "Defaults to the tracker's name for --ticket.",
     )
     parser.add_argument(
         "--task",
-        required=True,
-        help="Task description or issue URL to pass to the coding agent.",
+        help="Ad-hoc task description for the coding agent. With --ticket, "
+        "extra instructions appended to the ticket prompt.",
+    )
+    parser.add_argument(
+        "--ticket",
+        help="Ticket reference (bead id, issue URL or number, Linear/Jira key). "
+        "The helper claims it and builds the prompt from it.",
+    )
+    parser.add_argument(
+        "--tracker",
+        help="Tracker owning --ticket: beads, github, linear or jira. Required "
+        "when the ref alone is ambiguous.",
     )
     parser.add_argument(
         "--repo",
@@ -374,14 +419,41 @@ def dispatch(
         "needs_envrc_approval": False,
         "command": None,
         "launch_output": None,
+        "tracker": None,
+        "ticket": None,
+        "claimed": False,
+        "claim_reason": None,
         "error": None,
     }
 
-    task = args.task.strip()
-    if not task:
-        raise DispatchError("Task description must not be empty.", EXIT_USAGE, result)
+    extra_task = (args.task or "").strip()
+    ticket_ref = (args.ticket or "").strip()
+    if not ticket_ref and not extra_task:
+        raise DispatchError(
+            "Pass --ticket <ref> or --task <description>.", EXIT_USAGE, result
+        )
 
-    branch = args.name.strip()
+    tracker: Tracker | None = None
+    ticket_info: dict[str, str] = {}
+    default_name = ""
+    if ticket_ref:
+        try:
+            tracker = resolve_tracker(
+                ticket_ref,
+                explicit=args.tracker,
+                project=resolve_repo_root(Path(args.repo), env=env).name,
+                config=load_config(env),
+            )
+            default_name = tracker.slug(ticket_ref)
+        except TrackerError as exc:
+            result["needs_tracker"] = True
+            raise DispatchError(str(exc), EXIT_USAGE, result) from exc
+        result["tracker"] = tracker.name
+        result["ticket"] = ticket_ref
+
+    branch = (args.name or default_name).strip()
+    if not branch:
+        raise DispatchError("--name is required without --ticket.", EXIT_USAGE, result)
     slug = sanitize_slug(branch)
     result["branch"] = branch
     result["slug"] = slug
@@ -408,6 +480,13 @@ def dispatch(
 
     result["worktree_path"] = str(worktree_path)
 
+    if tracker is not None:
+        try:
+            ticket_info = tracker.fetch(ticket_ref, repo_root, env)
+        except TrackerError as exc:
+            result["fetch_warning"] = str(exc)
+    task = build_prompt(tracker, ticket_ref, ticket_info, extra_task)
+
     if args.dry_run:
         envrc_candidate = worktree_path / ".envrc"
         if not envrc_candidate.is_file():
@@ -420,6 +499,8 @@ def dispatch(
         use_direnv = envrc_present and bool(args.allow_envrc)
         result["use_direnv"] = use_direnv
         result["needs_envrc_approval"] = envrc_present and not bool(args.allow_envrc)
+        if tracker is not None:
+            result["claim_reason"] = "dry run; ticket not claimed"
         result["command"] = build_launch_command(
             multiplexer=multiplexer,
             name=branch,
@@ -529,6 +610,15 @@ def dispatch(
         use_direnv = True
 
     result["use_direnv"] = use_direnv
+
+    if tracker is not None:
+        # A failed claim is reported, never fatal: the work still gets dispatched.
+        try:
+            tracker.claim(ticket_ref, repo_root, env)
+            result["claimed"] = True
+        except TrackerError as exc:
+            result["claim_reason"] = str(exc)
+
     cmd = build_launch_command(
         multiplexer=multiplexer,
         name=branch,
