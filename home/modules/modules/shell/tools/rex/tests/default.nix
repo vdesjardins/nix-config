@@ -78,6 +78,15 @@ in {
     disablingRexBeadLabelsRemovesService =
       withoutBeadLabels.systemd.user.services ? rex
       && !(withoutBeadLabels.systemd.user.services ? rex-bead-labels);
+    rexReloadActivationPresent = cfg.home.activation ? rexReloadConfig;
+    rexReloadActivationOrdered = let
+      entry = cfg.home.activation.rexReloadConfig;
+    in
+      lib.all (dep: lib.elem dep entry.after) ["writeBoundary" "rexRuntimeConfig" "reloadSystemd"]
+      && lib.hasInfix "reload-config.sh" (builtins.unsafeDiscardStringContext entry.data)
+      && lib.hasInfix "REX_CONFIG=" (builtins.unsafeDiscardStringContext entry.data);
+    disablingRexRemovesReloadActivation = !(withoutRex.home.activation ? rexReloadConfig);
+    disablingServerKeepsReloadActivation = withoutServer.home.activation ? rexReloadConfig;
     rexConfigManaged = cfg.xdg.configFile ? "rex/init.lua";
     rexUsesLocalSocketOnly = cfg.services.rex.extraListen == [] && !cfg.services.rex.allowAnonymous;
     rexTailscaleConfigured =
@@ -152,6 +161,11 @@ in {
         export HOME="$TMPDIR/home" XDG_RUNTIME_DIR="$TMPDIR/run"
         mkdir -p -m 700 "$HOME" "$XDG_RUNTIME_DIR"
         bash ${./close-empty-sessions.sh} ${lib.escapeShellArg (closerOf cfg).Service.ExecStart}
+        touch "$out"
+      '';
+    rexReloadConfig =
+      pkgs.runCommand "rex-reload-config-check" {nativeBuildInputs = [pkgs.bashInteractive pkgs.coreutils];} ''
+        bash ${./reload-config.sh} ${../reload-config.sh}
         touch "$out"
       '';
     rexBeadLabels =

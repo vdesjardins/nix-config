@@ -96,6 +96,11 @@
         )
         cfg.extraConfig
       ];
+  reloadConfigPath =
+    if useWritableConfig
+    then writableConfigPath
+    else "${config.xdg.configHome}/rex/init.lua";
+  reloadConfigId = toString runtimeConfigSource;
   closeEmptySessions = pkgs.stdenv.hostPlatform.isLinux && cfg.server.enable && cfg.closeEmptySessions.enable;
 
   posixRexBinInit = ''
@@ -238,6 +243,18 @@ in {
         ''
       );
     };
+
+    # Skipped without a server, so a switch never starts or restarts one.
+    home.activation.rexReloadConfig = lib.mkIf (initLua != null) (
+      lib.hm.dag.entryAfter ["writeBoundary" "rexRuntimeConfig" "reloadSystemd"] ''
+        PATH=${lib.makeBinPath [pkgs.coreutils]}:$PATH \
+        REX_BIN=${lib.escapeShellArg (lib.getExe cfg.package)} \
+        REX_CONFIG=${lib.escapeShellArg reloadConfigPath} \
+        CONFIG_ID=${lib.escapeShellArg reloadConfigId} \
+        STATE_FILE=${lib.escapeShellArg "${config.xdg.stateHome}/rex/reloaded-config"} \
+          ${lib.getExe pkgs.bash} ${./reload-config.sh}
+      ''
+    );
 
     systemd.user.services.rex-close-empty-sessions = lib.mkIf closeEmptySessions {
       Unit = {
