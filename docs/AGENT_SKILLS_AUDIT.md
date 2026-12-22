@@ -90,6 +90,10 @@ domain judgment).
     [--focus] [--allow-envrc] [--dry-run]
   ```
 
+  The shipped helper also takes `--ticket <ref>` and `--tracker` (adapters in
+  `trackers/`): it claims the ticket before launch and reports `claimed` and
+  `claim_reason` in its JSON.
+
 - **JSON Output:** `{"ok": bool, "status": "dispatched"|"dry_run"|
   "envrc_approval_required"|"blocked"|"error", "multiplexer": "rex"|"herdr-app",
   "worktree_path": "...", "branch": "...", "envrc_path": "..."|null,

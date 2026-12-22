@@ -59,6 +59,7 @@ Pick a short, lowercase, URL-safe name:
 | Beads | Beads issue ID | `bd-a1b2` |
 | Ad-hoc description | Short kebab-case slug (2–4 words) | `fix-login-timeout` |
 
+With `--ticket`, the helper derives the name from the tracker; omit `--name`.
 Use the same name for the branch, worktree folder, and Rex session / Herdr space
 name. If the branch contains `/`, replace `/` with `-` in the worktree folder
 name (matching Herdr's convention).
@@ -85,12 +86,36 @@ safe quoting, JSON stdout, and fail-closed exit codes:
    ```sh
    scripts/dispatch_worktree.py \
      --repo "$REPO_ROOT" \
-     --name "<name>" \
-     --task "<issue URL or work description>" \
+     --ticket "<ticket ref>" \
      --dry-run
    ```
 
+   **Always pass `--ticket` when the work has a ticket** (bead id, GitHub issue
+   URL or number, Linear or Jira key/URL). The helper then fetches the ticket
+   to build the prompt, claims it before launching the agent, and appends a
+   closing instruction (close the bead, `Closes #N`, ...). Use `--task
+   "<description>"` alone only for ad-hoc work with no ticket; with `--ticket`
+   it adds extra instructions. `--name` is optional with `--ticket`.
+
+   The tracker comes from `--tracker`, then the URL host, then the project's
+   `tracker` field and the `prefixes` map in
+   `${XDG_CONFIG_HOME:-~/.config}/dispatch/projects.json` (override with
+   `DISPATCH_CONFIG`):
+
+   ```json
+   {"prefixes": {"ENG": "linear"}, "projects": {"nix-config-git": {"tracker": "beads"}}}
+   ```
+
+   Beads, Linear and Jira keys look alike. If the helper exits `2` with
+   `"needs_tracker": true`, **ask the user** which tracker owns the ticket and
+   re-run with `--tracker beads|github|linear|jira`; never guess. Beads and
+   GitHub are implemented; Linear and Jira only name the work and report
+   `claimed: false`.
+
    Then run without `--dry-run` to:
+   - Claim the ticket (after the `.envrc` gate, before launching). A failed
+     claim never blocks dispatch: the JSON has `claimed: false` and
+     `claim_reason`
    - Update the target repository (`git pull --ff-only`, unless `--skip-pull`)
    - Resolve `worktrees.directory` from
      `${HERDR_APP_HOME:-$HOME/.config/herdr-app}/settings.json` (defaulting to
@@ -126,6 +151,8 @@ safe quoting, JSON stdout, and fail-closed exit codes:
    - Multiplexer and session/space name + ID
    - Worktree path and branch
    - Agent started and task dispatched
+   - Whether the ticket was claimed; if `claimed` is false, state the
+     `claim_reason` (and any `fetch_warning`) so the user can claim it by hand
 
 ## Example
 
@@ -135,8 +162,7 @@ limiter."*
 ```sh
 scripts/dispatch_worktree.py \
   --repo "$(git rev-parse --show-toplevel)" \
-  --name "gh-42" \
-  --task "Work on https://github.com/acme/api/issues/42 - fix rate limiter."
+  --ticket "https://github.com/acme/api/issues/42"
 ```
 
 If the repository contains `.envrc`, the first run creates the worktree and
@@ -146,8 +172,7 @@ confirming with the user if trust is uncertain), re-run with `--allow-envrc`:
 ```sh
 scripts/dispatch_worktree.py \
   --repo "$(git rev-parse --show-toplevel)" \
-  --name "gh-42" \
-  --task "Work on https://github.com/acme/api/issues/42 - fix rate limiter." \
+  --ticket "https://github.com/acme/api/issues/42" \
   --allow-envrc
 ```
 

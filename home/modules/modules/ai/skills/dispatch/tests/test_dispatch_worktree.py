@@ -23,6 +23,7 @@ SCRIPT_PATH = Path(
 sys.path.insert(0, str(SCRIPT_PATH.parent))
 
 import dispatch_worktree as dw  # noqa: E402
+from trackers import ADAPTERS, TrackerError, resolve_tracker  # noqa: E402
 
 
 def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -321,6 +322,242 @@ print(json.dumps({{"space": "sp-1", "pane": "pn-1", "terminal": "tm-1"}}))
                 ["direnv", "exec", wt_path, "pi", "Fix auth"],
             )
             self.assertNotIn("--task", recorded[2])
+
+
+class TestTrackerResolver(unittest.TestCase):
+    def _resolve(self, ref, explicit=None, project="proj", config=None):
+        return resolve_tracker(
+            ref, explicit=explicit, project=project, config=config or {}
+        ).name
+
+    def test_explicit_wins(self) -> None:
+        cfg = {"prefixes": {"eng": "linear"}}
+        self.assertEqual(self._resolve("ENG-1", explicit="jira", config=cfg), "jira")
+        with self.assertRaises(TrackerError):
+            self._resolve("ENG-1", explicit="nope")
+
+    def test_url_hosts(self) -> None:
+        self.assertEqual(self._resolve("https://github.com/a/b/issues/4"), "github")
+        self.assertEqual(self._resolve("https://linear.app/t/issue/ENG-9/x"), "linear")
+        self.assertEqual(
+            self._resolve("https://acme.atlassian.net/browse/OPS-2"), "jira"
+        )
+        self.assertEqual(self._resolve("https://jira.example.com/browse/OPS-2"), "jira")
+
+    def test_project_tracker_then_prefix_map(self) -> None:
+        cfg = {
+            "prefixes": {"ENG": "linear"},
+            "projects": {"proj": {"tracker": "beads"}},
+        }
+        self.assertEqual(self._resolve("ENG-5", config=cfg), "beads")
+        self.assertEqual(self._resolve("ENG-5", project="other", config=cfg), "linear")
+        self.assertEqual(self._resolve("eng-5", project="other", config=cfg), "linear")
+
+    def test_ambiguous_ref_is_never_guessed(self) -> None:
+        for ref in ("ENG-123", "nix-n2a", "42"):
+            with self.assertRaises(TrackerError) as ctx:
+                self._resolve(ref)
+            self.assertIn("--tracker", str(ctx.exception))
+
+    def test_unknown_tracker_in_config(self) -> None:
+        with self.assertRaises(TrackerError):
+            self._resolve("ENG-1", config={"prefixes": {"ENG": "trello"}})
+
+    def test_slugs(self) -> None:
+        self.assertEqual(ADAPTERS["beads"].slug("nix-n2a"), "nix-n2a")
+        self.assertEqual(
+            ADAPTERS["github"].slug("https://github.com/a/b/issues/42"), "gh-42"
+        )
+        self.assertEqual(ADAPTERS["github"].slug("#42"), "gh-42")
+        self.assertEqual(
+            ADAPTERS["linear"].slug("https://linear.app/t/issue/ENG-9/x"), "eng-9"
+        )
+        self.assertEqual(ADAPTERS["jira"].slug("OPS-2"), "ops-2")
+        with self.assertRaises(TrackerError):
+            ADAPTERS["beads"].slug("bad id; rm")
+
+
+class TestTicketDispatch(unittest.TestCase):
+    def _setup(self, base: Path, bd_exit: int = 0):
+        repo, _ = _make_git_repo_with_remote(base)
+        bin_dir = base / "fake-bin"
+        bin_dir.mkdir()
+        log = base / "calls.jsonl"
+        record = (
+            "import json, sys\n"
+            f"open({str(log)!r}, 'a').write(json.dumps([sys.argv[0].rsplit('/', 1)[-1], *sys.argv[1:]]) + '\\n')\n"
+        )
+        _write_fake_bin(
+            bin_dir,
+            "bd",
+            record
+            + f"""
+if sys.argv[1] == "show":
+    print(json.dumps([{{"title": "Do it", "description": "Body text"}}]))
+elif sys.argv[1] == "update":
+    sys.stderr.write("already claimed by someone\\n")
+    sys.exit({bd_exit})
+""",
+        )
+        _write_fake_bin(
+            bin_dir,
+            "gh",
+            record
+            + """
+if sys.argv[2] == "view":
+    print(json.dumps({"title": "Gh issue", "body": "Gh body", "url": "https://github.com/a/b/issues/7"}))
+""",
+        )
+        _write_fake_bin(
+            bin_dir,
+            "rex",
+            record + "print(json.dumps({'session_id': 's1'}))\n",
+        )
+        env = {
+            "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            "HOME": str(base),
+            "REX_BLOCK": "b1",
+            "DISPATCH_CONFIG": str(base / "projects.json"),
+        }
+        return repo, env, log
+
+    def _run(self, args: list[str], env: dict[str, str]) -> tuple[int, dict]:
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT_PATH), *args],
+            env=env,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        return proc.returncode, json.loads(proc.stdout)
+
+    def _calls(self, log: Path) -> list[list[str]]:
+        if not log.exists():
+            return []
+        return [json.loads(x) for x in log.read_text().splitlines()]
+
+    def test_beads_claim_before_launch(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo, env, log = self._setup(base)
+            code, data = self._run(
+                ["--repo", str(repo), "--ticket", "nix-abc", "--tracker", "beads"], env
+            )
+            self.assertEqual(code, dw.EXIT_OK, data)
+            self.assertTrue(data["claimed"])
+            self.assertEqual(data["tracker"], "beads")
+            self.assertEqual(data["branch"], "nix-abc")
+            calls = self._calls(log)
+            names = [c[0] for c in calls]
+            self.assertLess(names.index("bd"), names.index("rex"))
+            self.assertIn(["bd", "update", "nix-abc", "--claim"], calls)
+            prompt = calls[names.index("rex")][-1]
+            self.assertIn("Do it", prompt)
+            self.assertIn("Body text", prompt)
+            self.assertIn("bd close nix-abc", prompt)
+
+    def test_failed_claim_does_not_block_dispatch(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo, env, log = self._setup(base, bd_exit=1)
+            code, data = self._run(
+                ["--repo", str(repo), "--ticket", "nix-abc", "--tracker", "beads"], env
+            )
+            self.assertEqual(code, dw.EXIT_OK, data)
+            self.assertTrue(data["ok"])
+            self.assertFalse(data["claimed"])
+            self.assertIn("already claimed", data["claim_reason"])
+            self.assertIn("rex", [c[0] for c in self._calls(log)])
+
+    def test_github_url_claims_and_names(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo, env, log = self._setup(base)
+            code, data = self._run(
+                [
+                    "--repo",
+                    str(repo),
+                    "--ticket",
+                    "https://github.com/a/b/issues/7",
+                    "--task",
+                    "Be careful.",
+                ],
+                env,
+            )
+            self.assertEqual(code, dw.EXIT_OK, data)
+            self.assertEqual(data["branch"], "gh-7")
+            self.assertTrue(data["claimed"])
+            calls = self._calls(log)
+            self.assertIn(
+                ["gh", "issue", "edit", "7", "-R", "a/b", "--add-assignee", "@me"],
+                calls,
+            )
+            prompt = [c for c in calls if c[0] == "rex"][0][-1]
+            self.assertIn("Be careful.", prompt)
+            self.assertIn("Closes a/b#7", prompt)
+
+    def test_ambiguous_ticket_asks_and_changes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo, env, log = self._setup(base)
+            code, data = self._run(["--repo", str(repo), "--ticket", "ENG-12"], env)
+            self.assertEqual(code, dw.EXIT_USAGE)
+            self.assertTrue(data["needs_tracker"])
+            self.assertEqual(self._calls(log), [])
+
+    def test_prefix_map_from_config(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo, env, log = self._setup(base)
+            (base / "projects.json").write_text(
+                json.dumps({"prefixes": {"ENG": "linear"}}), encoding="utf-8"
+            )
+            code, data = self._run(
+                ["--repo", str(repo), "--ticket", "ENG-12", "--dry-run"], env
+            )
+            self.assertEqual(code, dw.EXIT_OK, data)
+            self.assertEqual(data["tracker"], "linear")
+            self.assertEqual(data["branch"], "eng-12")
+
+    def test_stub_trackers_report_unclaimed_but_dispatch(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo, env, log = self._setup(base)
+            for tracker, ref in (("linear", "ENG-3"), ("jira", "OPS-4")):
+                code, data = self._run(
+                    ["--repo", str(repo), "--ticket", ref, "--tracker", tracker], env
+                )
+                self.assertEqual(code, dw.EXIT_OK, data)
+                self.assertFalse(data["claimed"])
+                self.assertIn(f"{tracker} adapter", data["claim_reason"])
+                self.assertIn("fetch_warning", data)
+
+    def test_dry_run_does_not_claim(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo, env, log = self._setup(base)
+            code, data = self._run(
+                [
+                    "--repo",
+                    str(repo),
+                    "--ticket",
+                    "nix-abc",
+                    "--tracker",
+                    "beads",
+                    "--dry-run",
+                ],
+                env,
+            )
+            self.assertEqual(code, dw.EXIT_OK, data)
+            self.assertFalse(data["claimed"])
+            self.assertNotIn(["bd", "update", "nix-abc", "--claim"], self._calls(log))
+
+    def test_requires_ticket_or_task(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo, env, _ = self._setup(base)
+            code, _ = self._run(["--repo", str(repo), "--name", "x"], env)
+            self.assertEqual(code, dw.EXIT_USAGE)
 
 
 if __name__ == "__main__":
