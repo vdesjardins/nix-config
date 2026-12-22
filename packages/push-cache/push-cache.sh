@@ -4,6 +4,7 @@
 remote=${PUSH_CACHE_HOST:-admin@falcon.cerberus-pollux.ts.net}
 gcroots=${PUSH_CACHE_GCROOTS:-/home/admin/gcroots}
 keep_days=30
+push_key=${PUSH_CACHE_KEY:-$HOME/.ssh/push-cache_ed25519}
 
 usage="usage: push-cache [--best-effort] <installable>..."
 if [[ $# -eq 0 ]]; then
@@ -13,6 +14,15 @@ fi
 if [[ $1 == -h || $1 == --help ]]; then
 	echo "$usage"
 	exit 0
+fi
+# A dedicated key avoids the touch prompt of the interactive key. Its
+# authorized_keys entry is restricted to "nix-daemon --stdio", so it cannot run
+# the roots script and falcon's own GC policy governs retention. ControlPath is
+# off because a master opened with another identity would be reused.
+use_roots=1
+if [[ -f $push_key ]]; then
+	use_roots=0
+	export NIX_SSHOPTS="${NIX_SSHOPTS:-} -i $push_key -o IdentitiesOnly=yes -o IdentityAgent=none -o ControlMaster=no -o ControlPath=none"
 fi
 # For the git pre-push hook: report problems, but never fail or wait on a prompt.
 if [[ $1 == --best-effort ]]; then
@@ -59,6 +69,11 @@ echo "push-cache: pushing $(wc -l <<<"$local_paths") locally built paths to $rem
 # Locally built paths are unsigned; the remote user must be trusted.
 nix copy --to "ssh-ng://$remote" --substitute-on-destination --no-check-sigs \
 	--stdin <<<"$local_paths"
+
+if [[ $use_roots -eq 0 ]]; then
+	echo "push-cache: done (push key in use; no gcroots written)" >&2
+	exit 0
+fi
 
 today=$(date -u +%Y%m%d)
 cutoff=$(date -u -d "$keep_days days ago" +%Y%m%d)
