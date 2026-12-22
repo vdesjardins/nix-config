@@ -16,6 +16,40 @@ The module registers `modules.ai.tools.crit.openCommand`. From a Rex pane
 (`REX_BLOCK` set), `/crit` opens the review in a Terminal Browser split;
 elsewhere crit uses the default browser.
 
+## Agent skill
+
+Upstream ships one skill (`terminal-browser`; a Codex variant only adds a note
+to run the CLI outside Codex's sandbox) and no MCP server or hooks. It teaches
+agents `terminal-browser open --split`, `ls` and
+`terminal-browser action -- <agent-browser command>`, which drives a tab over
+CDP. The module can register the skill in every enabled agent target:
+
+```nix
+modules.shell.tools.terminal-browser.agentSkill.enable = true;
+```
+
+It is off by default and needs the module itself enabled. Nothing is written to
+agent or editor configuration by the browser (`terminal-browser setup` stays
+unused).
+
+Why only the skill:
+
+- An MCP server would duplicate `agent-browser`'s command set, which
+  `terminal-browser action` already speaks, with no gain for shell-capable agents.
+- Overlap: the Browse MCP and the `agent-browser` skill drive a separate
+  Firefox or Chrome. This skill drives the pane the user is looking at, so it
+  suits showing a page or local HTML beside the conversation and live
+  debugging; keep the others for unattended automation and login hand-offs.
+- Rex splitting is built in (`--split` finds the pane), so no wrapper is needed.
+
+Security: the browser keeps one persistent profile, so an agent driving it
+acts with whatever sessions the user logged into there, and page content is
+untrusted input that can carry prompt injection. Leave the skill off for
+agents you do not trust with those sessions, avoid logging into sensitive sites
+in this profile, and treat pages that publish WebMCP tools marked
+`readOnly: false` or `consequential: true` as requiring confirmation.
+`terminal-browser clear-browsing-data` signs everything out.
+
 ## Shortcuts
 
 `shortcuts` is written to `~/.config/terminal-browser/shortcuts.json`. The

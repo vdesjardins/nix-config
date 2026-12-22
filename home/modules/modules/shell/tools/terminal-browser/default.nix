@@ -30,6 +30,7 @@ in {
       };
       defaultText = lib.literalMD "patched `llm-agents` `terminal-browser`";
     };
+    agentSkill.enable = lib.mkEnableOption "the upstream agent skill, which lets agents open pages in a split and drive the browser (`terminal-browser action`) in the registered agent targets";
     shortcuts = lib.mkOption {
       type = lib.types.attrsOf (lib.types.listOf lib.types.str);
       default = {};
@@ -77,6 +78,9 @@ in {
         "url.edit" = lib.mkDefault ["ctrl+l" "alt+d"];
         palette = lib.mkDefault ["ctrl+k" "alt+k" "alt+p"];
       };
+    };
+    modules.ai.registry.skills.terminal-browser = lib.mkIf cfg.agentSkill.enable {
+      source = "${cfg.package}/lib/terminal-browser/skills/default/terminal-browser";
     };
     xdg.configFile."terminal-browser/shortcuts.json".source =
       format.generate "terminal-browser-shortcuts.json" cfg.shortcuts;
