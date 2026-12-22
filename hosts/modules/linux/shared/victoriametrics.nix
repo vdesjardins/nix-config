@@ -118,22 +118,22 @@ in {
           ];
         }
         {
-          job_name = "snmp-omada-gateway";
+          job_name = "snmp-gateway";
           scrape_interval = "15s";
           scrape_timeout = "10s";
           static_configs = [
             {
               targets = ["10.0.0.1"];
               labels = {
-                device = "ER707-M2";
+                device = "UCG-Max";
                 type = "network-gateway";
               };
             }
           ];
           metrics_path = "/snmp";
           params = {
-            auth = ["omada_eap_v2"];
-            module = ["if_mib,hrDevice,hrStorage,hrSystem,omada_system"];
+            auth = ["ucg_v2"];
+            module = ["if_mib,hrDevice,hrStorage,hrSystem,ucd_system"];
           };
           relabel_configs = [
             {

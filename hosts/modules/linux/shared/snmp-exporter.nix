@@ -2,6 +2,7 @@
   auths = {
     trendnet_switch_v2 = {community = "PUBLIC";};
     omada_eap_v2 = {community = "public-0123456789";};
+    ucg_v2 = {community = "ucg_v2";};
   };
 
   defaultSnmpConfig = pkgs.fetchurl {
@@ -9,7 +10,7 @@
     sha256 = "sha256-4mfQYSmLH/WAw4M30XZt4P6AkWEIYoN8VU6Hz958yUc=";
   };
 
-  omadaSystemModule = {
+  ucdSystemModule = {
     walk = [
       "1.3.6.1.4.1.2021.4.5"
       "1.3.6.1.4.1.2021.4.6"
@@ -24,31 +25,31 @@
     ];
     metrics = [
       {
-        name = "omadaMemoryTotalKiB";
+        name = "ucdMemoryTotalKiB";
         oid = "1.3.6.1.4.1.2021.4.5";
         type = "gauge";
-        help = "Total physical memory in KiB reported by the ER707-M2.";
+        help = "Total physical memory in KiB reported by the gateway.";
       }
       {
-        name = "omadaMemoryAvailableKiB";
+        name = "ucdMemoryAvailableKiB";
         oid = "1.3.6.1.4.1.2021.4.6";
         type = "gauge";
-        help = "Available physical memory in KiB reported by the ER707-M2.";
+        help = "Available physical memory in KiB reported by the gateway.";
       }
       {
-        name = "omadaMemoryBufferKiB";
+        name = "ucdMemoryBufferKiB";
         oid = "1.3.6.1.4.1.2021.4.14";
         type = "gauge";
-        help = "Buffered memory in KiB reported by the ER707-M2.";
+        help = "Buffered memory in KiB reported by the gateway.";
       }
       {
-        name = "omadaMemoryCachedKiB";
+        name = "ucdMemoryCachedKiB";
         oid = "1.3.6.1.4.1.2021.4.15";
         type = "gauge";
-        help = "Cached memory in KiB reported by the ER707-M2.";
+        help = "Cached memory in KiB reported by the gateway.";
       }
       {
-        name = "omadaLoadAverage";
+        name = "ucdLoadAverage";
         oid = "1.3.6.1.4.1.2021.10.1.5";
         type = "gauge";
         help = "Load average multiplied by 100 for the 1, 5, and 15 minute intervals.";
@@ -60,31 +61,31 @@
         ];
       }
       {
-        name = "omadaInterruptsPerSecond";
+        name = "ucdInterruptsPerSecond";
         oid = "1.3.6.1.4.1.2021.11.7";
         type = "gauge";
         help = "Current hardware interrupts per second.";
       }
       {
-        name = "omadaContextSwitchesPerSecond";
+        name = "ucdContextSwitchesPerSecond";
         oid = "1.3.6.1.4.1.2021.11.8";
         type = "gauge";
         help = "Current context switches per second.";
       }
       {
-        name = "omadaCpuUserPercent";
+        name = "ucdCpuUserPercent";
         oid = "1.3.6.1.4.1.2021.11.9";
         type = "gauge";
         help = "CPU time spent in user space as a percentage.";
       }
       {
-        name = "omadaCpuSystemPercent";
+        name = "ucdCpuSystemPercent";
         oid = "1.3.6.1.4.1.2021.11.10";
         type = "gauge";
         help = "CPU time spent in the kernel as a percentage.";
       }
       {
-        name = "omadaCpuIdlePercent";
+        name = "ucdCpuIdlePercent";
         oid = "1.3.6.1.4.1.2021.11.11";
         type = "gauge";
         help = "Idle CPU time as a percentage.";
@@ -94,7 +95,7 @@
 
   generatedConfig = {
     inherit auths;
-    modules.omada_system = omadaSystemModule;
+    modules.ucd_system = ucdSystemModule;
   };
   generatedConfigJson = builtins.toJSON generatedConfig;
 

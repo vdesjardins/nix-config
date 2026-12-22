@@ -175,7 +175,7 @@ confirms no `restic-backups-*` timers.
 | ID | Target | Source | Proposed probe | Evidence |
 | --- | --- | --- | --- | --- |
 | NET-SWITCH | `10.0.0.2` (TrendNet switch) | VM job `snmp` | `up{job="snmp"}` | runtime: up=1 |
-| NET-GATEWAY | `10.0.0.1` (ER707-M2) | VM job `snmp-omada-gateway` | `up{job="snmp-omada-gateway"}` | runtime: **up=0** (scrape error). See drift D-3 |
+| NET-GATEWAY | `10.0.0.1` (UniFi Cloud Gateway Max) | VM job `snmp-gateway` | `up{job="snmp-gateway"}` | runtime: **up=0** (scrape error). See drift D-3 |
 | NET-EAP | `10.0.0.104`, `10.0.0.109` | VM job `snmp-eap` | `up{job="snmp-eap"}` | runtime: up=1 for both |
 | NET-SYSLOG | Alloy listeners UDP/TCP `10514` (rfc5424), `10516` (rfc3164, Omada) | Alloy | Log arrival in VictoriaLogs | runtime: **no `job=syslog*` entries in 7 d**. See drift D-4 |
 | NET-OTLP | Alloy `127.0.0.1:4318` (local only) | Alloy | n/a | runtime: listening |
@@ -186,7 +186,7 @@ reproduced here (see D-10).
 ## Metric and log sources today (summary)
 
 - **Metrics (VictoriaMetrics `:8428`, 35 d):** jobs `dagu`, `victorialogs`,
-  `cadvisor`, `snmp-exporter`, `snmp`, `snmp-omada-gateway`, `snmp-eap`. There is
+  `cadvisor`, `snmp-exporter`, `snmp`, `snmp-gateway`, `snmp-eap`. There is
   no node/host exporter, no systemd exporter, no nginx exporter, no Alloy
   self-scrape, no Grafana self-scrape, no VictoriaMetrics `job` for itself
   beyond built-in self-scrape. Host, filesystem and systemd health metrics belong
@@ -207,7 +207,7 @@ reproduced here (see D-10).
 | --- | --- | --- | --- |
 | D-1 | `/data` is declared nowhere as a mount and is not one at runtime. Frigate media (381 GiB), HA and Omada state live on the root ext4 filesystem. | `findmnt`, `lsblk`: only `/`, `/boot`. `df /data` reports `/`. | A `/data` mount alert would never fire. Disk-full alerts must be on `/`. Frigate growth can fill the root filesystem. |
 | D-2 | Running closure differs from the closure evaluated at `4709c838`. | `readlink /run/current-system` vs `nix eval …toplevel.outPath`. | Repository has undeployed changes. Declared rows may not yet be live. |
-| D-3 | VM scrape job `snmp-omada-gateway` is declared but `up=0`. | `up{job="snmp-omada-gateway"}` is 0. Last error is a request failure for target `10.0.0.1`. The exact cause is unverified. | The gateway SNMP dashboards and any alert on them are blind. |
+| D-3 | VM scrape job `snmp-gateway` is declared but `up=0`. | Diagnosed 2026-12-22: `10.0.0.1` refuses SNMP from Falcon (`recvfrom: connection refused` on UDP 161). The decommissioned ER707-M2 was replaced by a UniFi Cloud Gateway Max at the same address, and SNMP is not enabled on it yet. The exporter config is valid and the switch and EAP jobs scrape fine. | The gateway SNMP dashboards and any alert on them are blind. Fix is device-side: enable SNMP (v2c) in the UniFi Network settings with the `ucg_v2` community, then expect `up=1`. |
 | D-4 | Omada syslog listeners (`10516`) are declared and bound, but VictoriaLogs holds no `job=syslog*` entries in 7 days. | LogsQL `job:syslog*` returned nothing. | Either the devices do not send syslog to Falcon, or ingestion fails. Unverified (A-13). |
 | D-5 | `/var/lib/acme` holds directories for `kestra.kube-stack.org` and `windmill.kube-stack.org`, which no declared vhost uses. | `ls /var/lib/acme`. | Stale state, no alerting impact. Exclude from certificate alerts. |
 | D-6 | `/var/lib/dagu/dags/wiki/` exists (empty) but is not declared. `activationScript` removes only `*.yaml`. | `ls`. | Harmless. Drift in the Dagu DAG directory. |
@@ -273,7 +273,7 @@ ssh $FALCON 'lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS'
 ssh $FALCON 'sudo -n du -sh /var/lib/private/victoria* /var/lib/grafana \
   /var/lib/dagu /var/lib/dolt-beads /var/lib/frigate /data/* \
   /var/lib/containers /var/backups/*'
-# A-6 scrape health (inspect lastError for snmp-omada-gateway)
+# A-6 scrape health (inspect lastError for snmp-gateway)
 ssh $FALCON "curl -s '$VM/api/v1/query?query=up'"
 ssh $FALCON "curl -s $VM/api/v1/targets"
 # A-7 VictoriaLogs ingestion by job over 7 days
@@ -316,7 +316,7 @@ ssh $FALCON 'readlink /run/current-system'
 | Last-success time of each backup and restore-validation DAG | Only run counts since the last Dagu start were readable | A-12 |
 | Frigate camera and ffmpeg health | Needs an authenticated API | A-11 |
 | MQTT broker functional check | Needs credentials | EX-8 |
-| Cause of `snmp-omada-gateway` failure | Error text truncated. Not diagnosed | A-6 |
+| Whether SNMP is enabled on the UniFi Cloud Gateway Max | Device-side setting. Diagnosed as refused (D-3) | A-6 |
 | Whether Omada devices send syslog to Falcon | Device-side setting | A-13 |
 | Healthchecks.io and Discord webhook configuration | Secret-backed, deliberately not read | none |
 | Declared-vs-running change set | Needs a closure diff | A-15 |
