@@ -42,6 +42,8 @@ in {
 
   modules.atuinServer.enable = true;
 
+  services.matterjs-server.extraArgs = ["--primary-interface=enp1s0"];
+
   modules.smartd = {
     enable = true;
     desktopNotify = false;
