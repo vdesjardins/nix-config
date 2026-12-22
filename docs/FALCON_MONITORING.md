@@ -320,3 +320,51 @@ ssh $FALCON 'readlink /run/current-system'
 | Whether Omada devices send syslog to Falcon | Device-side setting | A-13 |
 | Healthchecks.io and Discord webhook configuration | Secret-backed, deliberately not read | none |
 | Declared-vs-running change set | Needs a closure diff | A-15 |
+
+## Alerting architecture and monitoring interfaces (nix-mm6.2)
+
+Constants (data source UIDs, label names, severities, folders, target labels,
+rule-data helper) live in
+`hosts/modules/linux/shared/grafana/lib/interfaces.nix`. This section records
+only what the code cannot show.
+
+**Decision.** Grafana-managed alerting works on the pinned Grafana 13.4.0,
+`victoriametrics-logs-datasource` 0.34.0 (`backend` and `alerting` enabled) and
+VictoriaLogs 1.56.0. No `vmalert` or Alertmanager is added. Proof is the flake
+check `module-hosts-modules-linux-shared-grafana-check-alert-query-probe`
+(loopback fixtures: multi-service count, empty result, query failure,
+provisioned `discord` contact point; no message is sent).
+
+**Findings that constrain rules.**
+
+- Alert queries need `queryType: stats`. `statsQuery` silently returns raw lines.
+- An empty LogsQL result yields rule health `ok` and no instance. It cannot
+  detect "no logs at all", so ingestion-loss alerts (nix-mm6.12) must use
+  VictoriaMetrics series.
+- A LogsQL parse error gives rule health `error`. Set `execErrState` per rule.
+- `metric_relabel_configs` does not touch the scrape-generated `up`
+  (verified on VictoriaMetrics 1.158.0). Labels, including `instance`, are set
+  in `static_configs.labels` through `targetLabels`. The `dagu`, `victorialogs`
+  and `cadvisor` jobs now do this, so their `up` has `instance="falcon"`.
+
+**Conventions.** `service` is the lowercase `SVC-*` id without prefix. Alert
+names are `<service>: <condition>`. Probe targets (nix-mm6.7) are
+`{ service; kind = "http"|"tcp"|"tls"; url|address; expectStatus; tier; labels }`.
+Collectors write the normalized log `severity` field.
+
+**File ownership.** Each track adds its own file under
+`grafana/fragments/` (auto-imported, merges into list options):
+
+| Track | File |
+| --- | --- |
+| nix-mm6.6 host metrics | `host-metrics.nix` |
+| nix-mm6.7 probes | `probes.nix` |
+| nix-mm6.8 notifications | `notifications.nix` |
+| nix-mm6.10 log alerts | `log-alerts.nix` |
+| nix-mm6.11 jobs | `jobs.nix` |
+| nix-mm6.12 pipeline | `pipeline.nix` |
+
+nix-mm6.4/.5 own `shared/alloy/config/`. nix-mm6.13 is a separate module.
+
+**Not verified.** Nothing was applied. Explicit data source UIDs against live
+Falcon state are untested. The Discord webhook secret belongs to nix-mm6.8.
