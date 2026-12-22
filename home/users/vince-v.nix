@@ -12,6 +12,7 @@
       claude-code.enable = true;
     };
     shell.tools = {
+      atuin.sync.enable = true;
       leaf.enable = true;
       terminal-browser = {
         enable = true;
