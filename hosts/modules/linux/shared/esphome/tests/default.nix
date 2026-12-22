@@ -69,8 +69,8 @@ in {
     enabled-defines-container = enabledCfg.virtualisation.oci-containers.containers ? esphome;
     enabled-pins-image-tag = lib.hasPrefix "ghcr.io/esphome/esphome:20" container.image;
     enabled-dashboard-listens-on-loopback-only =
-      lib.take 5 container.cmd
-      == ["dashboard" "--address" "127.0.0.1" "--port" "6052"]
+      lib.take 7 container.cmd
+      == ["dashboard" "--host" "127.0.0.1" "--port" "6052" "--remote-build-host" "127.0.0.1"]
       && lib.last container.cmd == "/config";
     enabled-uses-host-network = container.extraOptions == ["--network=host"];
     enabled-mounts-config-and-cache =

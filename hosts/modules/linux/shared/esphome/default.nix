@@ -52,7 +52,7 @@ in {
     port = lib.mkOption {
       type = lib.types.port;
       default = 6052;
-      description = "Dashboard port. It listens on loopback only because the dashboard has no login.";
+      description = "Device Builder port. It listens on loopback only because it has no login.";
     };
 
     secretsPassagePrefix = lib.mkOption {
@@ -83,18 +83,18 @@ in {
     virtualisation.oci-containers.containers.esphome = {
       inherit (cfg) image;
 
-      environment = {
-        TZ = config.time.timeZone;
-        # mDNS does not cross the container boundary reliably; use ping to show device status.
-        ESPHOME_DASHBOARD_USE_PING = "true";
-      };
+      environment.TZ = config.time.timeZone;
 
+      # ESPHome 2026.12 runs ESPHome Device Builder for `dashboard`. Its remote-build
+      # peer-link listens on all interfaces unless told otherwise, and falcon has no firewall.
       cmd = [
         "dashboard"
-        "--address"
+        "--host"
         "127.0.0.1"
         "--port"
         (toString cfg.port)
+        "--remote-build-host"
+        "127.0.0.1"
         "/config"
       ];
 

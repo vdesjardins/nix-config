@@ -1,8 +1,13 @@
 # ESPHome
 
 Builds and updates ESPHome devices. Device configs live in `devices/`; the
-module runs the ESPHome dashboard container on the host that enables it
-(`modules.esphome.enable`, falcon today). Secrets are not in the repo.
+module runs the ESPHome container, which serves ESPHome Device Builder (the
+dashboard that replaced the built-in one in 2026.12), on the host that enables
+it (`modules.esphome.enable`, falcon today). Secrets are not in the repo.
+
+Device Builder has no login, so it listens on loopback only (port 6052). Open
+it through a tunnel: `ssh -L 6052:127.0.0.1:6052 admin@<host>`, then
+<http://127.0.0.1:6052>.
 
 ## E-paper panel (`devices/epaper-panel.yaml`)
 
