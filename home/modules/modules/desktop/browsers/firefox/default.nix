@@ -25,10 +25,10 @@
     {
       package = buildFirefoxXpiAddon {
         pname = "add-url-to-window-title";
-        version = "2.2.1";
+        version = "2.2.2resigned1";
         addonId = "autt@ericgoldman.name";
-        url = "https://addons.mozilla.org/firefox/downloads/file/1685708/add_url_to_window_title-2.2.1.xpi";
-        sha256 = "sha256-teUYOE26S6ikPNQ/F+QTqZlzw+2/5e2nxve9Q8pR4l0=";
+        url = "https://addons.mozilla.org/firefox/downloads/file/4270678/add_url_to_window_title-2.2.2resigned1.xpi";
+        sha256 = "sha256-qFCYQ3kn0jNuOt13GpwzHZkSsxDXvaZnsTH0oAWtaW4=";
         meta = with lib; {platforms = platforms.all;};
       };
     }
