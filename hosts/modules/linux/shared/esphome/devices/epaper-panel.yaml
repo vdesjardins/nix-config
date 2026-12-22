@@ -12,6 +12,9 @@ esphome:
   friendly_name: E-paper panel
   includes:
     - rtc_state.h
+    - wind_text.h
+    - feels_like.h
+    - weather_icon.h
 
 esp32:
   variant: esp32c3
@@ -60,6 +63,7 @@ script:
                                 id(ac1_mode).has_state() && id(ac2_mode).has_state() && id(ac3_mode).has_state() && id(ac4_mode).has_state() && id(ac5_mode).has_state();
           std::string sig;
           char buf[40];
+          auto wind_kmh = [&]() { return id(outside_wind_unit).state == "km/h" ? id(outside_wind).state : NAN; };
           auto whole = [](float v) { return std::isnan(v) ? -999 : (int) lroundf(v); };
           auto append = [&](const char *fmt, auto v) {
             snprintf(buf, sizeof buf, fmt, v);
@@ -68,8 +72,10 @@ script:
           };
           append("%d", whole(id(outside_temp).state));
           append("%s", id(outside_cond).state.c_str());
-          append("%d", whole(id(outside_feels).state));
+          append("%d", whole(feels_like(id(outside_temp).state, wind_kmh(), id(outside_dew).state)));
           append("%d", whole(id(outside_humidity).state));
+          append("%s", wind_text(id(outside_wind).state, id(outside_wind_bearing).state, id(outside_wind_unit).state).c_str());
+          append("%s", weather_icon(id(outside_cond).state, id(outside_cloud).state, id(sun_state).state == "below_horizon"));
           append("%s", id(ac1_mode).state.c_str());
           append("%d", whole(id(ac1_now).state * 10));
           append("%d", whole(id(ac1_target).state));
@@ -142,14 +148,24 @@ sensor:
     attribute: temperature
     internal: true
   - platform: homeassistant
-    id: outside_feels
+    id: outside_dew
     entity_id: !secret epaper_panel_outside_entity
-    attribute: apparent_temperature
+    attribute: dew_point
     internal: true
   - platform: homeassistant
     id: outside_humidity
     entity_id: !secret epaper_panel_outside_entity
     attribute: humidity
+    internal: true
+  - platform: homeassistant
+    id: outside_wind
+    entity_id: !secret epaper_panel_outside_entity
+    attribute: wind_speed
+    internal: true
+  - platform: homeassistant
+    id: outside_cloud
+    entity_id: !secret epaper_panel_outside_entity
+    attribute: cloud_coverage
     internal: true
   - platform: homeassistant
     id: ac1_now
@@ -207,6 +223,20 @@ text_sensor:
     id: outside_cond
     entity_id: !secret epaper_panel_outside_entity
     internal: true
+  - platform: homeassistant
+    id: outside_wind_bearing
+    entity_id: !secret epaper_panel_outside_entity
+    attribute: wind_bearing
+    internal: true
+  - platform: homeassistant
+    id: outside_wind_unit
+    entity_id: !secret epaper_panel_outside_entity
+    attribute: wind_speed_unit
+    internal: true
+  - platform: homeassistant
+    id: sun_state
+    entity_id: sun.sun
+    internal: true
   - platform: wifi_info
     ip_address:
       id: ip_addr
@@ -242,7 +272,7 @@ font:
       family: Roboto
       weight: 700
     id: f_outside
-    size: 120
+    size: 96
     glyphs: "-0123456789."
   - file:
       type: gfonts
@@ -284,7 +314,7 @@ font:
       family: Roboto
       weight: 400
     id: f_unit
-    size: 40
+    size: 36
     glyphs: "°C"
   - file:
       type: gfonts
@@ -300,6 +330,32 @@ font:
     id: f_feels
     size: 22
     glyphs: " abcdefghijklmnopqrstuvwxyz0123456789%°-/?"
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 400
+    id: f_wind
+    size: 26
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/.-?"
+  - file: "gfonts://Material+Symbols+Outlined"
+    id: f_icons
+    size: 30
+    glyphs: [
+        "\uefd8",
+        "\uf157",
+        "\uf159",
+        "\uf172",
+        "\uf174",
+        "\ue2bd",
+        "\uf176",
+        "\ue2cd",
+        "\uebdb",
+        "\ue818",
+      ] # air, clear day/night, partly day/night, cloud, rain, snow, storm, fog
+  - file: "gfonts://Material+Symbols+Outlined"
+    id: f_icons_small
+    size: 26
+    glyphs: ["\ue1ff", "\ue798"] # thermostat, water drop
   - file:
       type: gfonts
       family: Roboto
@@ -331,11 +387,28 @@ display:
       it.filled_rectangle(0, 0, 260, 480, black);
       it.print(130, 70, id(f_label), white, TextAlign::CENTER, "OUTSIDE");
       if (!std::isnan(id(outside_temp).state)) {
-        it.printf(130, 190, id(f_outside), white, TextAlign::CENTER, "%.0f", id(outside_temp).state);
+        char num[12];
+        snprintf(num, sizeof num, "%.0f", id(outside_temp).state);
+        int x1, y1, nw, nh, uw, uh;
+        it.get_text_bounds(0, 0, num, id(f_outside), TextAlign::TOP_LEFT, &x1, &y1, &nw, &nh);
+        it.get_text_bounds(0, 0, "°C", id(f_unit), TextAlign::TOP_LEFT, &x1, &y1, &uw, &uh);
+        const int gap = 6;
+        const int x0 = 130 - (nw + gap + uw) / 2;
+        it.print(x0, 190, id(f_outside), white, TextAlign::CENTER_LEFT, num);
+        it.print(x0 + nw + gap, 190 - nh / 2, id(f_unit), white, TextAlign::TOP_LEFT, "°C");
       } else {
         it.print(130, 190, id(f_target), white, TextAlign::CENTER, "?");
       }
-      it.print(130, 275, id(f_unit), white, TextAlign::CENTER, "°C");
+      const std::string wind = wind_text(id(outside_wind).state, id(outside_wind_bearing).state, id(outside_wind_unit).state);
+      if (!wind.empty()) {
+        int x1, y1, iw, ih, tw, th;
+        it.get_text_bounds(0, 0, "\uefd8", id(f_icons), TextAlign::TOP_LEFT, &x1, &y1, &iw, &ih);
+        it.get_text_bounds(0, 0, wind.c_str(), id(f_wind), TextAlign::TOP_LEFT, &x1, &y1, &tw, &th);
+        const int gap = 8;
+        const int x0 = 130 - (iw + gap + tw) / 2;
+        it.print(x0, 275, id(f_icons), white, TextAlign::CENTER_LEFT, "\uefd8");
+        it.print(x0 + iw + gap, 275, id(f_wind), white, TextAlign::CENTER_LEFT, wind.c_str());
+      }
       if (id(outside_cond).has_state()) {
         std::string c = id(outside_cond).state;
         if (c == "partlycloudy") c = "Partly cloudy";
@@ -346,20 +419,43 @@ display:
         else if (c == "windy-variant") c = "Windy";
         else if (c == "exceptional") c = "Alert";
         else if (!c.empty()) c[0] = toupper(c[0]);
-        it.print(130, 335, id(f_cond), white, TextAlign::CENTER, c.c_str());
+        const char *icon = weather_icon(id(outside_cond).state, id(outside_cloud).state, id(sun_state).state == "below_horizon");
+        int x1, y1, iw, ih, tw, th;
+        it.get_text_bounds(0, 0, icon, id(f_icons), TextAlign::TOP_LEFT, &x1, &y1, &iw, &ih);
+        it.get_text_bounds(0, 0, c.c_str(), id(f_cond), TextAlign::TOP_LEFT, &x1, &y1, &tw, &th);
+        const int gap = 8;
+        const int x0 = 130 - (iw + gap + tw) / 2;
+        it.print(x0, 335, id(f_icons), white, TextAlign::CENTER_LEFT, icon);
+        it.print(x0 + iw + gap, 335, id(f_cond), white, TextAlign::CENTER_LEFT, c.c_str());
       }
-      std::string extra;
-      char buf[24];
-      if (!std::isnan(id(outside_feels).state)) {
-        snprintf(buf, sizeof buf, "feels %.0f°", id(outside_feels).state);
-        extra += buf;
+      const float feels = feels_like(id(outside_temp).state, id(outside_wind_unit).state == "km/h" ? id(outside_wind).state : NAN, id(outside_dew).state);
+      struct Item { const char *icon; char text[12]; int iw, tw; };
+      Item items[2];
+      int n = 0;
+      if (!std::isnan(feels)) {
+        items[n].icon = "\ue1ff";
+        snprintf(items[n].text, sizeof items[n].text, "%.0f°", feels);
+        n++;
       }
       if (!std::isnan(id(outside_humidity).state)) {
-        snprintf(buf, sizeof buf, "%s%.0f%%", extra.empty() ? "" : "  ", id(outside_humidity).state);
-        extra += buf;
+        items[n].icon = "\ue798";
+        snprintf(items[n].text, sizeof items[n].text, "%.0f%%", id(outside_humidity).state);
+        n++;
       }
-      if (!extra.empty()) {
-        it.print(130, 385, id(f_feels), white, TextAlign::CENTER, extra.c_str());
+      const int icon_gap = 6, item_gap = 22;
+      int total = n > 1 ? item_gap : 0;
+      for (int i = 0; i < n; i++) {
+        int x1, y1, h;
+        it.get_text_bounds(0, 0, items[i].icon, id(f_icons_small), TextAlign::TOP_LEFT, &x1, &y1, &items[i].iw, &h);
+        it.get_text_bounds(0, 0, items[i].text, id(f_feels), TextAlign::TOP_LEFT, &x1, &y1, &items[i].tw, &h);
+        total += items[i].iw + icon_gap + items[i].tw;
+      }
+      int x = 130 - total / 2;
+      for (int i = 0; i < n; i++) {
+        it.print(x, 385, id(f_icons_small), white, TextAlign::CENTER_LEFT, items[i].icon);
+        x += items[i].iw + icon_gap;
+        it.print(x, 385, id(f_feels), white, TextAlign::CENTER_LEFT, items[i].text);
+        x += items[i].tw + item_gap;
       }
       auto t = id(ha_time).now();
       if (t.is_valid()) {

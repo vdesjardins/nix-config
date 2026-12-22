@@ -56,6 +56,16 @@ Edit `devices/epaper-panel.yaml`. Drawing code is the `lambda` under
 glyph, and every character a font draws must be in its `glyphs:` list or the
 display shows a placeholder bar.
 
+Icons come from the Material Symbols font (`f_icons`, `f_icons_small`). Add
+the codepoint to that font's `glyphs:` and print it as a `"\uXXXX"` string.
+The outside column reads the weather entity's `temperature`, `humidity`,
+`wind_speed`, `wind_bearing`, `wind_speed_unit`, `dew_point` and
+`cloud_coverage` attributes. The feels-like value is computed on the panel
+(`feels_like.h`: wind chill when cold, humidex when warm) because met.no
+publishes no apparent temperature. The cloud icon follows `cloud_coverage`
+(`weather_icon.h`) and switches to its moon variant when `sun.sun` is below
+the horizon.
+
 Check that it builds (compiles only, does not touch the panel):
 
 ```sh
