@@ -39,26 +39,58 @@
 in {
   config = lib.mkMerge [
     {
-      services.nginx = {
-        enable = true;
+      services = {
+        matterjs-server.enable = true;
 
-        virtualHosts."home-assistant.kube-stack.org" = {
-          forceSSL = true;
-          enableACME = true;
-          acmeRoot = null;
+        nginx = {
+          enable = true;
 
-          locations."/" = {
-            extraConfig = ''
-              proxy_pass http://127.0.0.1:8123;
-              proxy_set_header   X-Real-IP $remote_addr;
-              proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
-              proxy_set_header   Host $host;
-              proxy_http_version 1.1;
-              proxy_set_header   Upgrade $http_upgrade;
-              proxy_set_header   Connection "upgrade";
-              proxy_buffering off;
-            '';
+          virtualHosts."home-assistant.kube-stack.org" = {
+            forceSSL = true;
+            enableACME = true;
+            acmeRoot = null;
+
+            locations."/" = {
+              extraConfig = ''
+                proxy_pass http://127.0.0.1:8123;
+                proxy_set_header   X-Real-IP $remote_addr;
+                proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header   Host $host;
+                proxy_http_version 1.1;
+                proxy_set_header   Upgrade $http_upgrade;
+                proxy_set_header   Connection "upgrade";
+                proxy_buffering off;
+              '';
+            };
           };
+        };
+
+        restic.backups.home-assistant = lib.mkIf (!daguEnabled) {
+          initialize = true;
+
+          repository = "s3:s3.ca-east-006.backblazeb2.com/kube-backups-home-server/backups/home-assistant";
+
+          user = "root";
+
+          paths = [
+            "/data/home-assistant/config/backups"
+          ];
+
+          timerConfig = {
+            OnCalendar = "01:00";
+            RandomizedDelaySec = "1h";
+          };
+
+          # HACK: abuse options to use passage instead of supplying a password file
+          passwordFile = "";
+
+          environmentFile = "/var/backups/home-assistant/env";
+
+          pruneOpts = [
+            "--keep-daily 3"
+            "--keep-weekly 3"
+            "--keep-monthly 3"
+          ];
         };
       };
 
@@ -102,34 +134,6 @@ in {
           Type = "oneshot";
           ExecStart = "${pkgs.systemd}/bin/systemctl try-restart podman-home-assistant.service";
         };
-      };
-
-      services.restic.backups.home-assistant = lib.mkIf (!daguEnabled) {
-        initialize = true;
-
-        repository = "s3:s3.ca-east-006.backblazeb2.com/kube-backups-home-server/backups/home-assistant";
-
-        user = "root";
-
-        paths = [
-          "/data/home-assistant/config/backups"
-        ];
-
-        timerConfig = {
-          OnCalendar = "01:00";
-          RandomizedDelaySec = "1h";
-        };
-
-        # HACK: abuse options to use passage instead of supplying a password file
-        passwordFile = "";
-
-        environmentFile = "/var/backups/home-assistant/env";
-
-        pruneOpts = [
-          "--keep-daily 3"
-          "--keep-weekly 3"
-          "--keep-monthly 3"
-        ];
       };
 
       system.activationScripts.backups-home-server-home-assistant.text =
