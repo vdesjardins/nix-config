@@ -1,0 +1,61 @@
+// Dagu step stdout/stderr and DAG logs. These are files, not journal output,
+// so this does not duplicate the dagu.service journal source.
+local.file_match "dagu_logs" {
+  path_targets = [
+    {
+      __path__         = "/var/lib/dagu/logs/**/*",
+      __path_exclude__ = "/var/lib/dagu/logs/**/*.output",
+      job              = "dagu-steps",
+    },
+    {
+      __path__ = "/var/lib/dagu/*.log",
+      job      = "dagu-adhoc",
+    },
+  ]
+  sync_period        = "30s"
+  ignore_older_than  = "72h"
+}
+
+loki.source.file "dagu_logs" {
+  targets    = local.file_match.dagu_logs.targets
+  forward_to = [loki.process.dagu_logs.receiver]
+}
+
+loki.process "dagu_logs" {
+  forward_to = [loki.write.victoriametrics.receiver]
+
+  // Run id and file name stay metadata; only the (bounded) DAG name is a label.
+  stage.regex {
+    source     = "filename"
+    expression = "/logs/(?:admin/)?(?P<dag>[^/]+)/dag-run_[^/]*?_(?P<run_id>[^/_]+)/(?P<log_file>[^/]+)$"
+  }
+
+  stage.labels {
+    values = {
+      dag = "",
+    }
+  }
+
+  stage.structured_metadata {
+    values = {
+      run_id   = "",
+      log_file = "",
+    }
+  }
+
+  // Steps may echo their environment or webhook URLs.
+  stage.replace {
+    expression = "(https://(?:[a-z]+\\.)?discord(?:app)?\\.com/api/webhooks/\\S+)"
+    replace    = "<redacted-webhook>"
+  }
+
+  stage.replace {
+    expression = "(?i)(?:DISCORD_WEBHOOK|GH_TOKEN|GITHUB_TOKEN|[A-Z_]*(?:TOKEN|SECRET|PASSWORD|PASSPHRASE)[A-Z_]*)\\s*[=:]\\s*(\\S+)"
+    replace    = "<redacted>"
+  }
+
+  stage.replace {
+    expression = "((?:ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"
+    replace    = "<redacted-token>"
+  }
+}
