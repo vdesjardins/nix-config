@@ -57,6 +57,25 @@ for failure in SSH_DOWN SSH_HANG; do
 	touch "$STATE/build-args"
 done
 
+# A dedicated push key is selected without agent or shared connections, and
+# since its authorized_keys entry only allows the nix daemon, no roots are made.
+export PUSH_CACHE_KEY=$PWD/push key
+touch "$PUSH_CACHE_KEY"
+rm -f "$STATE/ssh-hosts" "$STATE/ssh-opts"
+before=$(roots)
+rm "$PUSH_CACHE_GCROOTS/push-cache-$today-ddd-local-top"
+push-cache .#thing 2>log
+grep -q -- "-i $PUSH_CACHE_KEY -o IdentitiesOnly=yes -o IdentityAgent=none -o ControlMaster=no -o ControlPath=none" "$STATE/copy-sshopts"
+[[ ! -e $STATE/ssh-hosts ]]
+[[ ! -e $PUSH_CACHE_GCROOTS/push-cache-$today-ddd-local-top ]]
+[[ $before != "$(roots)" ]]
+rm "$STATE/copy-sshopts"
+push-cache --best-effort .#thing 2>log
+grep -q -- "-i $PUSH_CACHE_KEY -o IdentitiesOnly=yes" "$STATE/copy-sshopts"
+grep -q -- '^-i ' "$STATE/ssh-opts"
+grep -q -- 'BatchMode=yes' "$STATE/copy-sshopts"
+unset PUSH_CACHE_KEY
+
 status=0
 push-cache || status=$?
 [[ $status -eq 2 ]]

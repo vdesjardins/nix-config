@@ -11,6 +11,7 @@ path-info)
 	;;
 copy)
 	echo "$*" >>"$STATE/copy-args"
+	echo "${NIX_SSHOPTS:-}" >"$STATE/copy-sshopts"
 	cat >"$STATE/copied"
 	[[ -z ${FAIL_COPY:-} ]]
 	;;
