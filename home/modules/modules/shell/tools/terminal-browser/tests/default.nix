@@ -30,7 +30,31 @@
     (home.extendModules {
       modules = [{modules.shell.tools.terminal-browser.enable = lib.mkForce false;}];
     }).config;
+  rendered =
+    (home.extendModules {
+      modules = [
+        {
+          modules.shell.tools.terminal-browser.render = {
+            transport = "inline";
+            fps = "30";
+            imageRate = 4;
+          };
+        }
+      ];
+    }).config;
+  nullRender =
+    (home.extendModules {
+      modules = [
+        {
+          modules.shell.tools.terminal-browser.render = {
+            transport = null;
+            fps = null;
+          };
+        }
+      ];
+    }).config;
   shortcutsFile = "terminal-browser/shortcuts.json";
+  settingsFile = "terminal-browser/settings.json";
   openCommand = cfg.modules.ai.tools.crit.openCommand;
   rexInit = cfg.modules.shell.tools.rex.config + cfg.modules.shell.tools.rex.extraConfig;
 in {
@@ -40,6 +64,21 @@ in {
     installedOnV = lib.elem package cfg.home.packages;
     disableRemovesPackage = !(lib.elem package disabled.home.packages);
     disableRemovesShortcuts = !(disabled.xdg.configFile ? ${shortcutsFile});
+    defaultRenderIsInline =
+      builtins.fromJSON (builtins.readFile cfg.xdg.configFile.${settingsFile}.source)
+      == {
+        "render.transport" = "inline";
+        "render.fps" = "30";
+      };
+    nullRenderWritesNoSettingsFile = !(nullRender.xdg.configFile ? ${settingsFile}) || !(nullRender.xdg.configFile.${settingsFile}.enable or true);
+    disableRemovesSettings = !(disabled.xdg.configFile ? ${settingsFile});
+    renderWritesOnlySetKeys =
+      builtins.fromJSON (builtins.readFile rendered.xdg.configFile.${settingsFile}.source)
+      == {
+        "render.transport" = "inline";
+        "render.fps" = "30";
+        "render.imageRate" = 4;
+      };
     registersCritOpenerOnV = lib.hasSuffix "/bin/terminal-browser-open-url" openCommand;
     disableUnregistersCritOpener = disabled.modules.ai.tools.crit.openCommand == null;
     addedChordsUnboundInRexOnV = lib.all (chord: !(lib.hasInfix ''"${chord}"'' rexInit)) ["alt+d" "alt+p"];
@@ -63,6 +102,13 @@ in {
       ln -s ${cfg.xdg.configFile.${shortcutsFile}.source} "$HOME/.config/${shortcutsFile}"
       test "$(terminal-browser config get shortcuts.url.edit)" = ctrl+l,alt+d
       test "$(terminal-browser config get shortcuts.palette)" = ctrl+k,alt+k,alt+p
+
+      ln -s ${rendered.xdg.configFile.${settingsFile}.source} "$HOME/.config/${settingsFile}"
+      test "$(terminal-browser config get render.transport)" = inline
+      test "$(terminal-browser config get render.fps)" = 30
+      test "$(terminal-browser config get render.imageRate)" = 4
+      test "$(terminal-browser config get render.tiles)" = auto
+      rm "$HOME/.config/${settingsFile}"
 
       ! terminal-browser upgrade 2> upgrade.log
       grep -F 'managed by Nix' upgrade.log
