@@ -108,6 +108,12 @@ in {
       description = "Install the built-in Herdr skill generated from `herdr --skill` for enabled coding agents";
     };
 
+    commands = mkOption {
+      type = lib.types.listOf (attrsOf lib.types.str);
+      default = [];
+      description = "Additional custom command keybindings.";
+    };
+
     settings = mkOption {
       type = attrsOf anything;
       default = defaultSettings;
@@ -122,6 +128,8 @@ in {
       herdr.source = herdrSkill;
     };
 
-    xdg.configFile."herdr/config.toml".source = tomlFormat.generate "herdr-config.toml" cfg.settings;
+    xdg.configFile."herdr/config.toml".source = tomlFormat.generate "herdr-config.toml" (lib.recursiveUpdate cfg.settings (lib.optionalAttrs (cfg.commands != []) {
+      keys.command = (cfg.settings.keys.command or []) ++ cfg.commands;
+    }));
   };
 }
