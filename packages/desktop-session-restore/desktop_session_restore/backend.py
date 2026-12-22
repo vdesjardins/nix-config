@@ -81,6 +81,16 @@ class CompositorBackend(ABC):
     def close(self) -> None:  # noqa: B027
         """Interrupt any active event stream so the daemon can shut down promptly."""
 
+    def prepare_launch(  # noqa: B027
+        self,
+        targets: list[tuple[WindowState, str, str]],
+        timeout_seconds: float,
+    ) -> None:
+        """Hint where soon-to-be-launched (window, output, workspace) should map."""
+
+    def finish_launch(self) -> None:  # noqa: B027
+        """Withdraw any prepare_launch hints once the launched windows have mapped."""
+
     @abstractmethod
     def ensure_workspaces(
         self,

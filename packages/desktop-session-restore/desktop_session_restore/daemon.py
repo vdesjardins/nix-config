@@ -342,6 +342,15 @@ class SessionRestoreDaemon:
         pid_map_by_app: dict[str, dict[int, int]] = {}
         expected_counts: dict[str, int] = {}
 
+        def prepare(windows: list[WindowState]) -> None:
+            self.backend.prepare_launch(
+                [
+                    (w, output_map.get(w.output, w.output), w.workspace_ref)
+                    for w in windows
+                ],
+                self.config.launch_timeout_seconds,
+            )
+
         if launch_missing:
             for app_key, app_saved in saved_by_app.items():
                 initial_app_live = live_by_app_initial.get(app_key, [])
@@ -355,6 +364,7 @@ class SessionRestoreDaemon:
                 )
                 if is_single:
                     if already_count == 0:
+                        prepare(app_saved)
                         pid = self._launch_fn(app_saved[0])
                         if pid is not None:
                             pid_map_by_app.setdefault(app_key, {})[pid] = 0
@@ -382,6 +392,7 @@ class SessionRestoreDaemon:
                     for idx in range(len(app_saved))
                     if idx not in already_matched_indices
                 ]
+                prepare([app_saved[i] for i in unmatched_indices[:deficit]])
                 for s_idx in unmatched_indices[:deficit]:
                     pid = self._launch_fn(app_saved[s_idx])
                     if pid is not None:
@@ -389,6 +400,7 @@ class SessionRestoreDaemon:
 
             if pid_map_by_app:
                 self._wait_for_windows(expected_counts)
+            self.backend.finish_launch()
 
         # Re-read live windows after launches settle.
         live_now = self._filter_windows(self.backend.get_windows())
