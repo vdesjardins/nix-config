@@ -195,6 +195,27 @@ class TestDaemon(unittest.TestCase):
             # Pre-exit snapshot is cleared after handling
             self.assertIsNone(store.get_app_exit_snapshot("foot"))
 
+    def test_windows_closed_by_shutdown_keep_the_checkpoint(self) -> None:
+        backend = FakeBackend(windows=[_win(1, "firefox", "A"), _win(2, "foot", "B")])
+        stopping = False
+        with tempfile.TemporaryDirectory() as tmp:
+            store = SessionStore(Path(tmp), "niri")
+            daemon = SessionRestoreDaemon(
+                backend,
+                store,
+                Config(state_dir=Path(tmp)),
+                inspect_launch_fn=lambda _: LaunchSpec(),
+                shutting_down_fn=lambda: stopping,
+            )
+            saved = daemon.capture_and_save_checkpoint()
+            stopping = True
+            backend.windows.clear()
+            daemon.handle_event(CompositorEvent(kind="window_closed", window_id=1))
+
+            checkpoint = store.get_checkpoint(saved.topology_key)
+            self.assertEqual(len(checkpoint.windows), 2)
+            self.assertIsNone(store.get_app_exit_snapshot("firefox"))
+
     def test_debounced_layout_checkpoint(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             backend = FakeBackend(windows=[_win(1, "foot", "term-1", width=500.0)])

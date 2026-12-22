@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import signal
+import subprocess
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -32,6 +33,20 @@ from .store import SessionStore
 logger = logging.getLogger(__name__)
 
 
+def system_is_stopping() -> bool:
+    """Return True while systemd is shutting the machine down."""
+    try:
+        proc = subprocess.run(
+            ["systemctl", "is-system-running"],
+            capture_output=True,
+            text=True,
+            timeout=2,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return proc.stdout.strip() == "stopping"
+
+
 class SessionRestoreDaemon:
     """Orchestrates continuous checkpointing, login auto-restore, and in-session app re-placement."""
 
@@ -48,6 +63,7 @@ class SessionRestoreDaemon:
         notify_fn: Callable[[RestoreReport], bool] | None = None,
         sleep_fn: Callable[[float], None] = time.sleep,
         clock_fn: Callable[[], float] = time.time,
+        shutting_down_fn: Callable[[], bool] = system_is_stopping,
     ) -> None:
         self.backend = backend
         self.store = store
@@ -63,6 +79,7 @@ class SessionRestoreDaemon:
         )
         self._sleep = sleep_fn
         self._clock = clock_fn
+        self._shutting_down = shutting_down_fn
 
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
@@ -132,6 +149,11 @@ class SessionRestoreDaemon:
             if self._restoring and not force:
                 return None
             raw = self.backend.capture_snapshot()
+            # Shutdown closes windows one by one; saving those states would
+            # erase the layout that login restore needs. Checked after the
+            # capture so a shutdown starting during it is still seen.
+            if not force and self._shutting_down():
+                return None
             snap = self._enrich_snapshot(raw)
 
             if detect_app_exit and self._known_windows_by_app:
