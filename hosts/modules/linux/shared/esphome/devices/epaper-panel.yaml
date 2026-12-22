@@ -1,0 +1,382 @@
+# Seeed XIAO 7.5" ePaper Panel (XIAO ESP32-C3, UC8179 800x480 mono)
+# Layout A: outside temperature on the left, one row per air conditioner.
+substitutions:
+  ac1_label: !secret epaper_panel_ac1_label
+  ac2_label: !secret epaper_panel_ac2_label
+  ac3_label: !secret epaper_panel_ac3_label
+  ac4_label: !secret epaper_panel_ac4_label
+  ac5_label: !secret epaper_panel_ac5_label
+
+esphome:
+  name: epaper-panel
+  friendly_name: E-paper panel
+  includes:
+    - rtc_state.h
+
+esp32:
+  variant: esp32c3
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+logger:
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  fast_connect: true
+  manual_ip:
+    static_ip: !secret epaper_panel_ip
+    gateway: !secret lan_gateway
+    subnet: !secret lan_subnet
+
+deep_sleep:
+  id: deep_sleep_1
+  # Backstop: sleep even if Wi-Fi or Home Assistant never answer.
+  run_duration: 3min
+  sleep_duration: 15min
+
+globals:
+  - id: need_redraw
+    type: bool
+    restore_value: no
+    initial_value: "false"
+
+script:
+  - id: refresh_then_sleep
+    mode: single
+    then:
+      - wait_until:
+          condition:
+            lambda: |-
+              return !std::isnan(id(outside_temp).state) && id(outside_cond).has_state() &&
+                     id(ac1_mode).has_state() && id(ac2_mode).has_state() && id(ac3_mode).has_state() && id(ac4_mode).has_state() && id(ac5_mode).has_state();
+          timeout: 15s
+      # Let the remaining attributes of the same entities arrive.
+      - delay: 2s
+      - lambda: |-
+          const bool timer_wake = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+          const bool complete = !std::isnan(id(outside_temp).state) && id(outside_cond).has_state() &&
+                                id(ac1_mode).has_state() && id(ac2_mode).has_state() && id(ac3_mode).has_state() && id(ac4_mode).has_state() && id(ac5_mode).has_state();
+          std::string sig;
+          char buf[40];
+          auto whole = [](float v) { return std::isnan(v) ? -999 : (int) lroundf(v); };
+          auto append = [&](const char *fmt, auto v) {
+            snprintf(buf, sizeof buf, fmt, v);
+            sig += buf;
+            sig += '|';
+          };
+          append("%d", whole(id(outside_temp).state));
+          append("%s", id(outside_cond).state.c_str());
+          append("%d", whole(id(outside_feels).state));
+          append("%d", whole(id(outside_humidity).state));
+          append("%s", id(ac1_mode).state.c_str());
+          append("%d", whole(id(ac1_now).state * 10));
+          append("%d", whole(id(ac1_target).state));
+          append("%s", id(ac2_mode).state.c_str());
+          append("%d", whole(id(ac2_now).state * 10));
+          append("%d", whole(id(ac2_target).state));
+          append("%s", id(ac3_mode).state.c_str());
+          append("%d", whole(id(ac3_now).state * 10));
+          append("%d", whole(id(ac3_target).state));
+          append("%s", id(ac4_mode).state.c_str());
+          append("%d", whole(id(ac4_now).state * 10));
+          append("%d", whole(id(ac4_target).state));
+          append("%s", id(ac5_mode).state.c_str());
+          append("%d", whole(id(ac5_now).state * 10));
+          append("%d", whole(id(ac5_target).state));
+          uint32_t h = 2166136261u;
+          for (char c : sig) h = (h ^ (uint8_t) c) * 16777619u;
+          const bool changed = h != g_last_signature;
+          const bool stale = g_skipped_redraws >= 24;
+          // Never draw half the data; keep the last good picture instead.
+          id(need_redraw) = complete && (changed || stale || !timer_wake);
+          if (id(need_redraw)) {
+            g_last_signature = h;
+            g_skipped_redraws = 0;
+          } else {
+            g_skipped_redraws++;
+          }
+          ESP_LOGI("refresh", "complete=%d changed=%d skipped=%u redraw=%d", complete, changed,
+                   (unsigned) g_skipped_redraws, id(need_redraw));
+      - if:
+          condition:
+            lambda: return id(need_redraw);
+          then:
+            - component.update: panel
+            - delay: 1s
+            - wait_until:
+                condition:
+                  lambda: return !id(panel).is_updating();
+                timeout: 40s
+      # Timer wakes sleep at once. After a reset or power-on the panel stays
+      # awake until run_duration ends, leaving a window for over-the-air updates.
+      - if:
+          condition:
+            lambda: return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER;
+          then:
+            - deep_sleep.enter: deep_sleep_1
+
+api:
+  encryption:
+    key: !secret epaper_panel_api_encryption_key
+  on_client_connected:
+    - script.execute: refresh_then_sleep
+
+ota:
+  - platform: esphome
+    encryption: {}
+
+time:
+  - platform: homeassistant
+    id: ha_time
+
+sensor:
+  - platform: wifi_signal
+    id: wifi_rssi
+    name: WiFi signal
+    update_interval: 60s
+  - platform: homeassistant
+    id: outside_temp
+    entity_id: !secret epaper_panel_outside_entity
+    attribute: temperature
+    internal: true
+  - platform: homeassistant
+    id: outside_feels
+    entity_id: !secret epaper_panel_outside_entity
+    attribute: apparent_temperature
+    internal: true
+  - platform: homeassistant
+    id: outside_humidity
+    entity_id: !secret epaper_panel_outside_entity
+    attribute: humidity
+    internal: true
+  - platform: homeassistant
+    id: ac1_now
+    entity_id: !secret epaper_panel_ac1_entity
+    attribute: current_temperature
+    internal: true
+  - platform: homeassistant
+    id: ac1_target
+    entity_id: !secret epaper_panel_ac1_entity
+    attribute: temperature
+    internal: true
+  - platform: homeassistant
+    id: ac2_now
+    entity_id: !secret epaper_panel_ac2_entity
+    attribute: current_temperature
+    internal: true
+  - platform: homeassistant
+    id: ac2_target
+    entity_id: !secret epaper_panel_ac2_entity
+    attribute: temperature
+    internal: true
+  - platform: homeassistant
+    id: ac3_now
+    entity_id: !secret epaper_panel_ac3_entity
+    attribute: current_temperature
+    internal: true
+  - platform: homeassistant
+    id: ac3_target
+    entity_id: !secret epaper_panel_ac3_entity
+    attribute: temperature
+    internal: true
+  - platform: homeassistant
+    id: ac4_now
+    entity_id: !secret epaper_panel_ac4_entity
+    attribute: current_temperature
+    internal: true
+  - platform: homeassistant
+    id: ac4_target
+    entity_id: !secret epaper_panel_ac4_entity
+    attribute: temperature
+    internal: true
+  - platform: homeassistant
+    id: ac5_now
+    entity_id: !secret epaper_panel_ac5_entity
+    attribute: current_temperature
+    internal: true
+  - platform: homeassistant
+    id: ac5_target
+    entity_id: !secret epaper_panel_ac5_entity
+    attribute: temperature
+    internal: true
+
+text_sensor:
+  - platform: homeassistant
+    id: outside_cond
+    entity_id: !secret epaper_panel_outside_entity
+    internal: true
+  - platform: wifi_info
+    ip_address:
+      id: ip_addr
+      name: IP address
+  - platform: homeassistant
+    id: ac1_mode
+    entity_id: !secret epaper_panel_ac1_entity
+    internal: true
+  - platform: homeassistant
+    id: ac2_mode
+    entity_id: !secret epaper_panel_ac2_entity
+    internal: true
+  - platform: homeassistant
+    id: ac3_mode
+    entity_id: !secret epaper_panel_ac3_entity
+    internal: true
+  - platform: homeassistant
+    id: ac4_mode
+    entity_id: !secret epaper_panel_ac4_entity
+    internal: true
+  - platform: homeassistant
+    id: ac5_mode
+    entity_id: !secret epaper_panel_ac5_entity
+    internal: true
+
+spi:
+  clk_pin: GPIO8
+  mosi_pin: GPIO10
+
+font:
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 700
+    id: f_outside
+    size: 120
+    glyphs: "-0123456789."
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 700
+    id: f_temp
+    size: 46
+    glyphs: "-0123456789.°"
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 700
+    id: f_name
+    size: 30
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'-"
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 400
+    id: f_target
+    size: 26
+    glyphs: "set0123456789° -?"
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 400
+    id: f_label
+    size: 24
+    glyphs: " OUTSIDE"
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 400
+    id: f_mode
+    size: 20
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZ-?"
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 400
+    id: f_unit
+    size: 40
+    glyphs: "°C"
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 400
+    id: f_cond
+    size: 28
+    glyphs: " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz?-"
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 400
+    id: f_feels
+    size: 22
+    glyphs: " abcdefghijklmnopqrstuvwxyz0123456789%°-/?"
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: 400
+    id: f_small
+    size: 18
+    glyphs: " upadte:0123456789"
+
+display:
+  - platform: epaper_spi
+    id: panel
+    model: goodisplay-gdew075t7-7.5
+    cs_pin: GPIO3
+    dc_pin: GPIO5
+    reset_pin: GPIO2
+    busy_pin:
+      number: GPIO4
+      inverted: true
+    update_interval: never
+    lambda: |-
+      const Color black = Color::BLACK;
+      const Color white = Color::WHITE;
+      const char *labels[] = {"${ac1_label}", "${ac2_label}", "${ac3_label}", "${ac4_label}", "${ac5_label}"};
+      text_sensor::TextSensor *modes[] = {id(ac1_mode), id(ac2_mode), id(ac3_mode), id(ac4_mode), id(ac5_mode)};
+      sensor::Sensor *now[] = {id(ac1_now), id(ac2_now), id(ac3_now), id(ac4_now), id(ac5_now)};
+      sensor::Sensor *target[] = {id(ac1_target), id(ac2_target), id(ac3_target), id(ac4_target), id(ac5_target)};
+      it.fill(white);
+
+      it.filled_rectangle(0, 0, 260, 480, black);
+      it.print(130, 70, id(f_label), white, TextAlign::CENTER, "OUTSIDE");
+      if (!std::isnan(id(outside_temp).state)) {
+        it.printf(130, 190, id(f_outside), white, TextAlign::CENTER, "%.0f", id(outside_temp).state);
+      } else {
+        it.print(130, 190, id(f_target), white, TextAlign::CENTER, "?");
+      }
+      it.print(130, 275, id(f_unit), white, TextAlign::CENTER, "°C");
+      if (id(outside_cond).has_state()) {
+        std::string c = id(outside_cond).state;
+        if (c == "partlycloudy") c = "Partly cloudy";
+        else if (c == "clear-night") c = "Clear";
+        else if (c == "lightning-rainy" || c == "lightning") c = "Storm";
+        else if (c == "pouring") c = "Heavy rain";
+        else if (c == "snowy-rainy") c = "Sleet";
+        else if (c == "windy-variant") c = "Windy";
+        else if (c == "exceptional") c = "Alert";
+        else if (!c.empty()) c[0] = toupper(c[0]);
+        it.print(130, 335, id(f_cond), white, TextAlign::CENTER, c.c_str());
+      }
+      std::string extra;
+      char buf[24];
+      if (!std::isnan(id(outside_feels).state)) {
+        snprintf(buf, sizeof buf, "feels %.0f°", id(outside_feels).state);
+        extra += buf;
+      }
+      if (!std::isnan(id(outside_humidity).state)) {
+        snprintf(buf, sizeof buf, "%s%.0f%%", extra.empty() ? "" : "  ", id(outside_humidity).state);
+        extra += buf;
+      }
+      if (!extra.empty()) {
+        it.print(130, 385, id(f_feels), white, TextAlign::CENTER, extra.c_str());
+      }
+      auto t = id(ha_time).now();
+      if (t.is_valid()) {
+        it.strftime(130, 440, id(f_small), white, TextAlign::CENTER, "updated %H:%M", t);
+      }
+
+      for (int i = 0; i < 5; i++) {
+        const int y = 20 + i * 90;
+        it.print(290, y + 10, id(f_name), black, TextAlign::TOP_LEFT, labels[i]);
+        std::string mode = modes[i]->has_state() ? modes[i]->state : "?";
+        for (auto &c : mode) c = (c == '_') ? ' ' : toupper(c);
+        it.print(290, y + 50, id(f_mode), black, TextAlign::TOP_LEFT, mode.c_str());
+        if (!std::isnan(now[i]->state)) {
+          it.printf(640, y + 40, id(f_temp), black, TextAlign::CENTER_RIGHT, "%.1f°", now[i]->state);
+        }
+        if (mode != "OFF" && !std::isnan(target[i]->state)) {
+          it.printf(770, y + 44, id(f_target), black, TextAlign::CENTER_RIGHT, "set %.0f°", target[i]->state);
+        }
+        if (i < 4) it.line(290, y + 86, 780, y + 86);
+      }
