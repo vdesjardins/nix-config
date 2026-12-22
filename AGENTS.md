@@ -8,7 +8,8 @@ File inspection and version-control commands do not require the development shel
 - Build user configuration: `make hm/generate`
 - Build system configuration: `make host/generate`
 - Apply user configuration: `make hm/apply`
-- Apply system configuration: `make host/apply`
+- Apply system configuration: `make host/apply` (this machine only; deploy falcon
+  with `make falcon/apply`)
 - Build a package: `nix build '.#<package>'`
 - Lint and format: `prek run -a`
 - Update packages when requested: `./infra.nu nix-update`
