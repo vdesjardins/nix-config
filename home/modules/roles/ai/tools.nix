@@ -367,6 +367,38 @@ in {
         default = true;
         description = "Enable Kubernetes MCP server";
       };
+      knowledge-base = {
+        enable = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Enable read-only, folder-scoped knowledge base MCP server and skill";
+        };
+        vaultPath = mkOption {
+          type = types.str;
+          default = "${config.home.homeDirectory}/Documents/Obsidian/main";
+          description = "Path to the local Markdown knowledge base vault";
+        };
+        allowedFolders = mkOption {
+          type = types.listOf types.str;
+          default = ["notes"];
+          description = "Approved read-only vault-relative folders exposed to agents";
+        };
+        privateFolders = mkOption {
+          type = types.listOf types.str;
+          default = ["journal"];
+          description = "Private vault-relative folders excluded from agent access and indexes";
+        };
+        allowDirectWrites = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Allow coding agents to directly write Markdown notes under allowedFolders";
+        };
+        skills.enable = mkOption {
+          type = types.bool;
+          default = true;
+          description = "Install the knowledge-base agent skill";
+        };
+      };
       nixos.enable = mkOption {
         type = types.bool;
         default = false;
@@ -660,6 +692,10 @@ in {
             inherit (cfg.mcp.home-assistant) enable url;
           };
           kubernetes.enable = cfg.mcp.kubernetes.enable;
+          knowledge-base = {
+            inherit (cfg.mcp.knowledge-base) enable vaultPath allowedFolders privateFolders allowDirectWrites;
+            skills.enable = cfg.mcp.knowledge-base.skills.enable;
+          };
           nixos.enable = cfg.mcp.nixos.enable;
           playwright.enable = cfg.mcp.playwright.enable;
           sequential-thinking.enable = cfg.mcp.sequential-thinking.enable;
