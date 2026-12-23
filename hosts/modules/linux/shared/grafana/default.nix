@@ -208,6 +208,13 @@ in {
       enable = true;
 
       datasources.settings = {
+        # Existing databases hold these data sources under auto-generated uids;
+        # recreate them with the pinned uids. Remove after the first start that
+        # succeeds, otherwise they are recreated on every restart.
+        deleteDatasources = map (name: {
+          inherit name;
+          orgId = 1;
+        }) ["Prometheus" "VictoriaLogs" "VictoriaMetrics" "VictoriaTraces"];
         datasources = [
           {
             name = "Prometheus";
