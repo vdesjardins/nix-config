@@ -14,28 +14,6 @@
     if daguEnabled
     then "admin:users"
     else "root:root";
-  frigateComponent = pkgs.fetchFromGitHub {
-    owner = "blakeblackshear";
-    repo = "frigate-hass-integration";
-    tag = "v5.9.4";
-    hash = "sha256-LzrIvHJMB6mFAEfKoMIs0wL+xbEjoBIx48pSEcCHmg4=";
-  };
-  advancedCameraCardComponent = pkgs.stdenvNoCC.mkDerivation (finalAttrs: {
-    pname = "advanced-camera-card";
-    version = "7.3.6";
-
-    src = pkgs.fetchzip {
-      url = "https://github.com/dermotduffy/advanced-camera-card/releases/download/v7.19.0/advanced-camera-card.zip";
-      hash = "sha256-+sDIs1r3668FrpnJ3qcQlrfDvtapODj5LVOb6yStSA8=";
-    };
-
-    dontBuild = true;
-
-    installPhase = ''
-      mkdir -p $out/advanced-camera-card
-      mv * $out/advanced-camera-card
-    '';
-  });
 in {
   config = lib.mkMerge [
     {
@@ -114,8 +92,8 @@ in {
               "/run/dbus:/run/dbus:ro"
               "/data/home-assistant/config:/config"
               # "${configFile}:/config/configuration.yaml:ro"
-              "${frigateComponent}/custom_components/frigate:/config/custom_components/frigate"
-              "${advancedCameraCardComponent}/advanced-camera-card/:/hassfiles/advanced-camera-card"
+              "${pkgs.home-assistant-custom-components.frigate}/custom_components/frigate:/config/custom_components/frigate"
+              "${pkgs.home-assistant-custom-lovelace-modules.advanced-camera-card}:/hassfiles/advanced-camera-card"
             ];
           };
         };
