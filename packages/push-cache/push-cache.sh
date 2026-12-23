@@ -31,10 +31,10 @@ if [[ $1 == --best-effort ]]; then
 	unset GIT_DIR GIT_WORK_TREE
 	# ssh keeps the first value of an option, so the caller's still win.
 	export NIX_SSHOPTS="${NIX_SSHOPTS:-} -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15"
-	read -ra ssh_opts <<<"$NIX_SSHOPTS"
-	# Probe before building. The outer timeout covers a server that accepts the
-	# connection and then stops responding.
-	if ! timeout --foreground 10 ssh -n "${ssh_opts[@]}" "$remote" true; then
+	# Probe before building. The push key may only run the nix daemon, so a plain
+	# "ssh host true" fails with it; ask the daemon instead. The outer timeout
+	# covers a server that accepts the connection and then stops responding.
+	if ! timeout --foreground 10 nix store info --store "ssh-ng://$remote" >/dev/null; then
 		echo "push-cache: warning: server $remote not reachable/responding; nothing pushed" >&2
 	# A new process, because errexit is ignored in a function called by "if".
 	elif ! "$0" "$@"; then

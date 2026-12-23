@@ -15,5 +15,10 @@ copy)
 	cat >"$STATE/copied"
 	[[ -z ${FAIL_COPY:-} ]]
 	;;
+store)
+	# "nix store info --store ssh-ng://host": nix opens the connection with ssh.
+	read -ra ssh_opts <<<"${NIX_SSHOPTS:-}"
+	ssh "${ssh_opts[@]}" "${3#ssh-ng://}" true
+	;;
 *) exit 64 ;;
 esac
