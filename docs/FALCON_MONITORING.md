@@ -368,3 +368,49 @@ nix-mm6.4/.5 own `shared/alloy/config/`. nix-mm6.13 is a separate module.
 
 **Not verified.** Nothing was applied. Explicit data source UIDs against live
 Falcon state are untested. The Discord webhook secret belongs to nix-mm6.8.
+
+## Host, filesystem, systemd and container metrics (nix-mm6.6)
+
+Module `hosts/modules/linux/shared/host-metrics` (`modules.hostMetrics`) runs
+the nixpkgs node exporter (1.13.1) on `127.0.0.1:9100` and registers VM job
+`node` (labels `host`/`instance`=`falcon`, `service=host`, `type=host`). Falcon
+sets the critical unit list in `falcon.nix`; the module itself carries no
+inventory. Disabling it removes the exporter and the scrape job.
+
+Series for the alert rules in nix-mm6.9:
+
+| Concern | Series |
+| --- | --- |
+| Free space / inodes / read-only | `node_filesystem_avail_bytes`, `node_filesystem_files_free`, `node_filesystem_readonly` for `mountpoint` `/` and `/boot` |
+| Missing mount | `absent(node_filesystem_size_bytes{mountpoint="/boot"})` (a missing mount has no series) |
+| Memory pressure / OOM | `node_memory_MemAvailable_bytes`, `node_pressure_memory_waiting_seconds_total`, `increase(node_vmstat_oom_kill[..])` |
+| CPU / load | `node_load1/5/15`, `node_pressure_cpu_waiting_seconds_total`, `node_cpu_seconds_total` |
+| Reboot | `node_boot_time_seconds` changes |
+| Unit failure / restart | `node_systemd_unit_state{name,state}`, `node_systemd_service_restart_total`, `node_systemd_unit_start_time_seconds`, `node_systemd_system_running` for the listed units only |
+| Containers | cAdvisor `container_*` with `name="<container>"` |
+
+Constraints:
+
+- `/data` is not a mount (D-1), so no `/data` series exists. Use `/`.
+- Only listed critical long-running units are exported. Oneshots, timers and
+  optional services are deliberately absent, so "unit missing" must not alert
+  unless the unit is in the list. Use `node_systemd_system_running` for a
+  generic degraded signal.
+- Node exporter include patterns are unanchored. The module anchors them.
+- **cAdvisor finding (runtime, read-only):** cAdvisor 0.61.1 resolves Podman
+  container names (`name="frigate"`, `image=...`) without extra flags, but the
+  old `labelmap` relabel overwrote `name` with the cgroup path, and every
+  container was duplicated under `<cgroup>/`. The job now keeps the container
+  name, falls back to the cgroup path for plain services, drops the duplicates,
+  and stops exporting ~20 empty `container_label_*` labels
+  (`--store_container_labels=false`). Dashboards or queries that matched
+  `name=~"/machine.slice/libpod-.*"` must use container names after deploy.
+- **Drift D-11 (runtime):** an `esphome` container
+  (`ghcr.io/esphome/esphome`) runs on Falcon but is absent from the matrix and
+  from the repository inventory above. Tracked in the issue for nix-mm6.21/22.
+
+Tests (`host-metrics/tests`): enable/disable and neighbour independence,
+loopback binding, anchored collector filters, a build-time run of the exporter
+with the generated flags, and a vmagent-free VictoriaMetrics scrape of a fixture
+that checks the cAdvisor relabelling. Not testable offline: the systemd
+collector (needs the system bus) and live Falcon series; both need a deploy.
