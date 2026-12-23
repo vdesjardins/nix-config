@@ -31,6 +31,7 @@ in {
     ../shared/alloy
     ../shared/snmp-exporter.nix
     ../shared/cadvisor.nix
+    ../shared/host-metrics
     ../users/admin.nix
     (../users + "/${username}.nix")
   ];
@@ -44,6 +45,31 @@ in {
   modules = {
     atuinServer.enable = true;
     esphome.enable = true;
+
+    hostMetrics = {
+      enable = true;
+      systemdUnits = [
+        "alloy.service"
+        "cadvisor.service"
+        "dagu.service"
+        "dolt-beads.service"
+        "grafana.service"
+        "harmonia.service"
+        "nginx.service"
+        "podman-frigate.service"
+        "podman-home-assistant.service"
+        "podman-mosquitto.service"
+        "podman-omada.service"
+        "prometheus-snmp-exporter.service"
+        "sshd.service"
+        "systemd-networkd.service"
+        "systemd-resolved.service"
+        "tailscaled.service"
+        "victorialogs.service"
+        "victoriametrics.service"
+        "victoriatraces.service"
+      ];
+    };
 
     smartd = {
       enable = true;
