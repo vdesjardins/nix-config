@@ -614,3 +614,51 @@ info muting, mention neutralisation, redaction, missing/placeholder webhook) and
 Neither contacts Discord. The first live send, after `passage insert
 hosts/falcon/grafana/discord-webhook` and `make falcon/apply`, is a manual
 step needing approval.
+
+## External dead-man switch (nix-mm6.13)
+
+Module: `hosts/modules/linux/shared/external-heartbeat/`
+(`modules.externalHeartbeat`, enabled on falcon). Falcon pings Healthchecks.io
+every minute from a systemd timer. Healthchecks.io owns alert delivery, so a
+Discord notification does not depend on Falcon's Grafana, DNS, or storage.
+The same service already backs the backup DAG pings, so no new vendor is
+introduced.
+
+| Check | Ping condition | Detects |
+| --- | --- | --- |
+| `falcon-host` | Every run | Power loss, host crash, internet loss, timer or systemd failure |
+| `falcon-grafana` | `grafana_alerting_rule_evaluations_total` advanced since the last run | Grafana down or hung, rule scheduler stopped |
+
+**Not detected.** Tailnet-only loss and LAN or ingress reachability: the ping
+is outbound over the public internet, and Healthchecks.io cannot reach private
+endpoints. Add an inbound probe from a host outside the LAN only after an
+approved public endpoint exists.
+
+**Watchdog rule.** `grafana/fragments/external.nix` provisions an always-true
+rule, `grafana: watchdog` (severity `info`, muted by the notification policy),
+so the evaluation counter advances without any other rules. The counter resets
+when Grafana restarts, so any change counts as progress, and a missing metric
+counts as unhealthy. `modules.grafanaExternalWatchdog.enable` removes the rule.
+
+**External setup (manual, owner: repo owner).**
+
+1. In Healthchecks.io, create `falcon-host` (period 2 min, grace 3 min) and
+   `falcon-grafana` (period 5 min, grace 5 min). Free tier covers both.
+2. Add the Discord integration to both checks (Healthchecks.io's own
+   integration, so delivery works while Falcon is down).
+3. Store each ping URL with `passage insert` at
+   `hosts/falcon/external-heartbeat/host-url` and `.../grafana-url`.
+4. `make falcon/apply` (the activation script writes
+   `/var/lib/external-heartbeat/env`, mode 0600).
+
+Rotation: regenerate the check's ping URL in Healthchecks.io, update the
+passage entry, re-apply. An unset entry only disables that check and logs a
+warning.
+
+**Verification status.** Flake checks
+`module-hosts-modules-linux-shared-external-heartbeat-*` and the Grafana suite
+pass. On falcon (2026-12-23): the counter advanced and the Grafana ping was
+sent. With Grafana stopped for about 3 minutes, the Grafana ping was withheld
+while the host ping continued. After restart the ping resumed. Not tested:
+Healthchecks.io dashboard state and Discord delivery, host power loss, internet
+loss.
