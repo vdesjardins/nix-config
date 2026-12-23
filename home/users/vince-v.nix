@@ -92,6 +92,10 @@
         };
         mcp = {
           grafana.grafanaUrl = "https://grafana.kube-stack.org";
+          home-assistant = {
+            enable = true;
+            url = "https://home-assistant.kube-stack.org";
+          };
           memory-service.enable = true;
           nixos.enable = false; # Disabled due to fastmcp/mcp version mismatch
         };

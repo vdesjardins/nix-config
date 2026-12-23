@@ -350,6 +350,18 @@ in {
           description = "Grafana URL for MCP server";
         };
       };
+      home-assistant = {
+        enable = mkOption {
+          type = types.bool;
+          default = false;
+          description = "Enable read-only Home Assistant MCP server";
+        };
+        url = mkOption {
+          type = types.str;
+          default = "";
+          description = "Home Assistant URL for MCP server";
+        };
+      };
       kubernetes.enable = mkOption {
         type = types.bool;
         default = true;
@@ -643,6 +655,9 @@ in {
           github.enable = cfg.mcp.github.enable;
           grafana = {
             inherit (cfg.mcp.grafana) enable grafanaUrl;
+          };
+          home-assistant = {
+            inherit (cfg.mcp.home-assistant) enable url;
           };
           kubernetes.enable = cfg.mcp.kubernetes.enable;
           nixos.enable = cfg.mcp.nixos.enable;
