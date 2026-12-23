@@ -405,9 +405,8 @@ Constraints:
   and stops exporting ~20 empty `container_label_*` labels
   (`--store_container_labels=false`). Dashboards or queries that matched
   `name=~"/machine.slice/libpod-.*"` must use container names after deploy.
-- **Drift D-11 (runtime):** an `esphome` container
-  (`ghcr.io/esphome/esphome`) runs on Falcon but is absent from the matrix and
-  from the repository inventory above. Tracked in the issue for nix-mm6.21/22.
+- **Drift D-11 (runtime):** an `esphome` container (`modules.esphome`) runs on
+  Falcon but has no row in the matrix above. nix-mm6.21/22 must classify it.
 
 Tests (`host-metrics/tests`): enable/disable and neighbour independence,
 loopback binding, anchored collector filters, a build-time run of the exporter
