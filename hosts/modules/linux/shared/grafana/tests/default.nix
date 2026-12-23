@@ -82,7 +82,13 @@
   probeAlerting = probeHost.services.grafana.provision.alerting;
   asJson = name: settings: pkgs.writeText "${name}.yaml" (builtins.toJSON settings);
 
-  disabled = evalHost [{modules.grafanaDiscordNotifications.enable = false;}];
+  disabled = evalHost [
+    {
+      modules.grafanaDiscordNotifications.enable = false;
+      modules.grafanaExternalWatchdog.enable = false;
+    }
+  ];
+  noWatchdog = evalHost [{modules.grafanaExternalWatchdog.enable = false;}];
   alerting = base.services.grafana.provision.alerting;
   policy = builtins.head alerting.policies.settings.policies;
   routeFor = sev: builtins.head (builtins.filter (r: (builtins.head r.object_matchers) == ["severity" "=" sev]) policy.routes);
@@ -112,8 +118,13 @@ in {
       && disabled.services.grafana.provision.alerting.contactPoints.settings == null;
 
     fragments-compose-independently =
-      (builtins.length both.services.grafana.provision.alerting.rules.settings.groups == 1)
+      (builtins.length both.services.grafana.provision.alerting.rules.settings.groups == 2)
       && (builtins.length both.services.grafana.provision.alerting.contactPoints.settings.contactPoints == 2);
+
+    watchdog-rule-is-info-and-droppable =
+      (builtins.head (builtins.head base.services.grafana.provision.alerting.rules.settings.groups).rules).labels.severity
+      == "info"
+      && noWatchdog.services.grafana.provision.alerting.rules.settings == null;
 
     target-labels-pin-instance-and-host =
       labels.instance == "falcon" && labels.host == "falcon" && labels.service == "x";
