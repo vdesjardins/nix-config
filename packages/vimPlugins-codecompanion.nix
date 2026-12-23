@@ -4,13 +4,13 @@
 }:
 vimUtils.buildVimPlugin rec {
   pname = "codecompanion.nvim";
-  version = "20.6.0";
+  version = "20.7.0";
 
   src = fetchFromGitHub {
     owner = "olimorris";
     repo = "codecompanion.nvim";
     rev = "v${version}";
-    hash = "sha256-hB86aPFbKRnE6zyjB7De2lKWlJqzuOR1pM8Re0M+Iq0=";
+    hash = "sha256-LYUhKHZzNk8Spoulwp3dX0IWpdm4ZlY4qoOtrMYaYT8=";
   };
 
   doCheck = false;

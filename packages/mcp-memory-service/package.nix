@@ -5,13 +5,13 @@
 }:
 python314Packages.buildPythonApplication {
   pname = "mcp-memory-service";
-  version = "13.6.0";
+  version = "14.0.0";
 
   src = fetchFromGitHub {
     owner = "doobidoo";
     repo = "mcp-memory-service";
-    rev = "v13.6.0";
-    hash = "sha256-uZY8BBl48yguOt+kJ8v9EMyl0yn16AEKwOLpfJYDO0Y=";
+    rev = "v14.0.0";
+    hash = "sha256-nfMoj2x6X70Q9Y+3dDM3YEwLiPKKyD+LfY9fW3pcjUM=";
   };
 
   postPatch = ''

@@ -5,13 +5,13 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "officecli-skills";
-  version = "1.0.165-unstable-2026-12-14";
+  version = "1.0.166-unstable-2026-12-22";
 
   src = fetchFromGitHub {
     owner = "iOfficeAI";
     repo = "OfficeCLI";
-    rev = "b7f745c47e596795ca699e083dc23a43eed23c88";
-    hash = "sha256-uxf0lpKxbEJcWQyBofeIK5CkvdAQsWX/hfNAzyJvS1U=";
+    rev = "4bfa1314e5afd92befc2e3f7e6f8a14ffbb51c22";
+    hash = "sha256-8lDY75jaogtjV4cwiczCaGuRWPUHjCw3E3H9G4HJQy0=";
   };
 
   dontBuild = true;

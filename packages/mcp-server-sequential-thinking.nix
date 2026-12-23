@@ -3,14 +3,14 @@
   fetchFromGitHub,
   typescript,
 }:
-buildNpmPackage rec {
+buildNpmPackage {
   pname = "mcp-server-sequential-thinking";
-  version = "27190e142ff46b7795382ebdb54bff916d751726";
+  version = "2.9.0-unstable-2026-12-18";
 
   src = fetchFromGitHub {
     owner = "modelcontextprotocol";
     repo = "servers";
-    rev = version;
+    rev = "27190e142ff46b7795382ebdb54bff916d751726";
     hash = "sha256-3P4WN6PTG/rRmLlijoP5uvgKIy6mJ2NYBnIuRxGJkp8=";
   };
 
