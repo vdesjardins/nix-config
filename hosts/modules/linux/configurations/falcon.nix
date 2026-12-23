@@ -11,6 +11,7 @@ in {
     ../shared/boot.nix
     ../shared/networking.nix
     ../shared/smartd
+    ../shared/external-heartbeat
     ../shared/amd.nix
     ../shared/acme.nix
     ../shared/podman.nix
@@ -72,6 +73,12 @@ in {
         "victoriametrics.service"
         "victoriatraces.service"
       ];
+    };
+
+    externalHeartbeat = {
+      enable = true;
+      hostPassageEntry = "hosts/${hostname}/external-heartbeat/host-url";
+      grafana.passageEntry = "hosts/${hostname}/external-heartbeat/grafana-url";
     };
 
     smartd = {
