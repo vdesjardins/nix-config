@@ -7,13 +7,13 @@
 # Upstream requires Go 1.27.4; unstable still provides 1.27.3.
 master.buildGo127Module rec {
   pname = "github-mcp-server";
-  version = "2.4.1";
+  version = "2.4.2";
 
   src = fetchFromGitHub {
     owner = "github";
     repo = "github-mcp-server";
     rev = "v${version}";
-    hash = "sha256-AxHCJ5JfZaD2qWCcBj5IkBCYEhLP8DijbRDEH4zZsWc=";
+    hash = "sha256-deyBxvMzIa0Mu1Tb2a8LSWngz1TM8FIn39I2zQYfAuU=";
   };
 
   vendorHash = "sha256-a7sTFoezv3gCfZJAj6AFYHbiPxPsfdaE81HHZhs8tzI=";

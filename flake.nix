@@ -81,7 +81,7 @@
     };
 
     pi = {
-      url = "github:earendil-works/pi/v1.10.0";
+      url = "github:earendil-works/pi/v1.11.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

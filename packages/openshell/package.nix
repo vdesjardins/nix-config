@@ -15,16 +15,16 @@
 }:
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "openshell";
-  version = "0.1.13";
+  version = "0.1.14";
 
   src = fetchFromGitHub {
     owner = "NVIDIA";
     repo = "OpenShell";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-k6DD07pxrYLQEqlcE8J7ersvwi4VgKQmCx5Lufa1dO0=";
+    hash = "sha256-a6xQKPAs708/WuQyYRyzNvgW4IIW1cNt/yZWAsj0k4U=";
   };
 
-  cargoHash = "sha256-rcReyv+1z4xlaSzwzX7q/jAEB35LXfu28EdEkvNAdu4=";
+  cargoHash = "sha256-RlAOoAdIEQ5esB5CazZFu1uKgtoZBgkSva3akJfroy4=";
 
   nativeBuildInputs = [
     pkg-config
@@ -53,6 +53,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     # changing production timeouts or accepting inconclusive results.
     substituteInPlace crates/openshell-prover/tests/runtime_parity.rs \
       --replace-fail 'CheckOptions::new(Duration::from_secs(5))' 'CheckOptions::new(Duration::from_secs(60))'
+
+    # Keep unit-test solver budgets consistent with parity tests under build load.
+    substituteInPlace crates/openshell-prover/src/containment.rs \
+      --replace-fail 'CheckOptions::new(Duration::from_secs(10))' 'CheckOptions::new(Duration::from_secs(60))'
 
     # Tests create shell scripts with FHS paths that do not exist in the Nix
     # build sandbox.

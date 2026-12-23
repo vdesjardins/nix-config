@@ -40,7 +40,7 @@ def "main nix-update" [
 		"vimPlugins-kcl", "vimPlugins-codecompanion-history",
 		"vimPlugins-blink-emoji", "vimPlugins-blink-copilot",
 		"vimPlugins-blink-cmp-dictionary", "vimPlugins-noice-nvim",
-		"vimPlugins-blink-cmp-yanky"]
+		"vimPlugins-blink-cmp-yanky", "vimPlugins-smart-splits-backend-tmux"]
 
     let flake_path = pwd
 	let pkgs_to_update = if ($packages | length) > 0 {
@@ -56,7 +56,7 @@ def "main nix-update" [
 	}
 
 	# Local-source packages do not have upstream releases.
-	let skipped = ["kubectl-helpers", "vmBuilderImage", "skill-flux", "skill-land-it", "skill-timewarrior-efficient-entry"]
+	let skipped = ["kubectl-helpers", "vmBuilderImage", "skill-flux", "skill-land-it", "skill-timewarrior-efficient-entry", "desktop-session-restore", "desktop-session-restore-firefox-extension", "mcp-home-assistant", "push-cache"]
 	let results = $pkgs_to_update | where { |package| $package not-in $skipped } | each { |package|
 		print $"Updating package: ($package)"
         try {
