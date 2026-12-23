@@ -32,6 +32,8 @@ in {
     ../shared/snmp-exporter.nix
     ../shared/cadvisor.nix
     ../shared/host-metrics
+    ../shared/availability-probes
+    ../shared/availability-probes/falcon-targets.nix
     ../users/admin.nix
     (../users + "/${username}.nix")
   ];
@@ -45,6 +47,7 @@ in {
   modules = {
     atuinServer.enable = true;
     esphome.enable = true;
+    availabilityProbes.enable = true;
 
     hostMetrics = {
       enable = true;

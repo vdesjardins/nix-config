@@ -349,7 +349,9 @@ provisioned `discord` contact point; no message is sent).
 
 **Conventions.** `service` is the lowercase `SVC-*` id without prefix. Alert
 names are `<service>: <condition>`. Probe targets (nix-mm6.7) are
-`{ service; kind = "http"|"tcp"|"tls"; url|address; expectStatus; tier; labels }`.
+`{ service; kind = "http"|"tcp"|"dns"|"mysql"|"mqtt"|"frigate"; layer;
+url|address; expectStatus; bodyRegex; tier; labels }`
+(see "Availability probes" below).
 Collectors write the normalized log `severity` field.
 
 **File ownership.** Each track adds its own file under
@@ -413,3 +415,127 @@ loopback binding, anchored collector filters, a build-time run of the exporter
 with the generated flags, and a vmagent-free VictoriaMetrics scrape of a fixture
 that checks the cAdvisor relabelling. Not testable offline: the systemd
 collector (needs the system bus) and live Falcon series; both need a deploy.
+
+## Availability probes (nix-mm6.7)
+
+Module `hosts/modules/linux/shared/availability-probes` (option
+`modules.availabilityProbes`), registrations in `availability-probes/falcon-targets.nix`.
+Enabled for Falcon in `falcon.nix`. Nothing was applied, so every row below is
+**declared and built, not observed live**.
+
+**Components.** Blackbox Exporter 0.30.0 (nixpkgs module, `127.0.0.1:9115`)
+for HTTP, TCP banner and DNS; a small protocol exporter
+(`protocol_exporter.py`, `127.0.0.1:9118`, `DynamicUser`, no capabilities) for
+MySQL, MQTT and Frigate. VictoriaMetrics scrapes both through jobs
+`probe-http`, `probe-tcp`, `probe-dns`, `probe-protocol` (30 s, 12 s scrape
+timeout; every target has its own timeout, default 5 s). The jobs are added from
+the probe module's own `scrape_configs` entries, so `victoriametrics.nix` is not
+edited. Labels follow the shared contract (`host`, `service`, `instance=falcon`,
+`type=probe`) plus `probe` (target key), `layer`, `kind`, `tier`. Scrape requests
+name a configured target key and never an address, so the protocol exporter cannot
+be steered at other hosts. No new listener leaves loopback.
+
+**Failure semantics (what an alert in nix-mm6.9 should read).**
+
+| Signal | Meaning |
+| --- | --- |
+| `up{job=~"probe-.*"} == 0` | The prober itself is down or unreachable. Says nothing about the service. |
+| `probe_success == 0` (`probe-http/tcp/dns`) | The check failed. `probe_http_status_code`, `probe_failed_due_to_regex`, `probe_ssl_earliest_cert_expiry`, `probe_dns_lookup_time_seconds`, `probe_duration_seconds` say why. |
+| `falcon_probe_success == 0` (`probe-protocol`) | Check failed. `falcon_probe_failed_stage{stage}` is one of `resolve` (dependency, e.g. `tailscale0` has no IPv4), `connect`, `handshake` (not the expected protocol), `auth`, `query`, `streams`. |
+| `layer="proxy"` fails, `layer="backend"` passes for a `service` | nginx, DNS, TLS or certificate path. Not the backend. |
+| `layer="backend"` fails | The application. Proxy failure follows as a consequence. |
+| `falcon_probe_authenticated == 0` while success is 1 | Weaker check (see MQTT). |
+
+Redirects are not followed and only listed status codes pass: Grafana's `/`
+login 302 and any 401 are failures. Application proof comes from a body regex
+(Grafana `"database": "ok"`, Home Assistant, Dagu, Harmonia `StoreDir`, VM/VL
+`OK`, ...) or a protocol exchange. HTTPS probes verify certificates and
+`fail_if_not_ssl`; expiry is `probe_ssl_earliest_cert_expiry` on every `proxy`
+target (alert on days remaining, not on `acme-order-renew-*` failures alone).
+The one exception is `omada-backend` (`loopbackSelfSigned`): the Omada
+controller serves a self-signed certificate on loopback, and a module assertion
+rejects the flag on non-loopback URLs. Its `omada-proxy` twin verifies TLS.
+
+| Target key(s) | Layer | Check | Tier |
+| --- | --- | --- | --- |
+| `grafana-proxy/backend` | both | `/api/health` 200, body `"database": "ok"` | C2 |
+| `ha-*` | both | `/` 200, body `Home Assistant` | C1 |
+| `frigate-proxy` | proxy | `/` 200, body `Frigate` (login page) | C1 |
+| `frigate-backend` | backend | go2rtc `:1984/api` 200 (already published, unauthenticated) | C1 |
+| `frigate-streams` | backend | go2rtc `/api/streams`: each of `doorbell`, `doorbell-sub`, `backyard`, `backyard-sub` has a producer and a consumer | C1 |
+| `vm-*`, `vl-*` | both | `/health` 200, body `OK` | C1 |
+| `vt-backend` | backend | `:10428/health` | C2 |
+| `dagu-*` | both | proxy `/` body `Dagu`; backend `:8091/api/v1/metrics` body `dagu_` | C1 |
+| `harmonia-*` | both | `/nix-cache-info` body `StoreDir: /nix/store` | C2 |
+| `omada-*` | both | `/` 200 | C2 |
+| `ittools-*` | both | `/` 200, body `IT Tools` | C3 |
+| `alloy-backend` | backend | `:12346/-/ready` | C1 |
+| `ssh-backend` | backend | TCP 22, banner `SSH-2.0-` | C1 |
+| `dns-resolver` | dns | `cache.kube-stack.org` A via `127.0.0.53` (resolved stub), NOERROR with an answer | C1 |
+| `dolt-backend` | backend | MySQL greeting, login `root` with empty password (as the Dolt DAGs do), `SELECT 1`. Address taken from `tailscale0` at probe time | C1 |
+| `mqtt-backend` | backend | MQTT 3.1.1 CONNECT/CONNACK on `127.0.0.1:1883` | C1 |
+
+**MQTT justification.** Anonymous access is disabled and no monitoring user
+exists. Without `credentialFile`, a CONNACK refusal is accepted as success and
+`falcon_probe_authenticated` is 0: the broker itself answered MQTT and enforced
+auth, which a proxy or a bare listener cannot fake. With `credentialFile`
+(`user:password`, loaded via systemd `LoadCredential`, never in the Nix store or
+config JSON) any non-zero CONNACK fails.
+
+**Frigate.** `frigate-streams` also emits
+`falcon_frigate_go2rtc_stream_{producers,consumers}{stream}` and the informational
+`falcon_frigate_recording_newest_age_seconds{camera}` /
+`falcon_frigate_recording_found{camera}`. Recording age is not a success
+criterion: the pinned config retains recordings by motion, so a quiet camera has
+no fresh segment. A camera whose stream lost its RTSP producer, or that Frigate
+stopped consuming, fails the probe.
+
+**Limitations and remaining steps.**
+
+- Frigate's own stats (per-camera FPS, detector, recording write errors) need the
+  authenticated API on 8971 (port 5000 is deliberately unpublished). Not done;
+  needs a Frigate user and a runtime secret file.
+- MQTT publish/subscribe needs a dedicated monitoring user (mosquitto password
+  file is committed in `mosquitto.nix`; creating it is a deployment step, then set
+  `credentialFile` on `mqtt-backend`).
+- Dolt login with an empty password follows the repo's DAG convention; if Dolt
+  rejects it the probe reports `stage="auth"`.
+- Home Assistant API health beyond the login page needs a long-lived token.
+  Not done.
+- Body regexes (`Dagu`, `Frigate`, `IT Tools`, `Home Assistant`) and the go2rtc
+  stream layout were written from upstream behaviour, not observed on Falcon. First
+  deploy may need regex adjustments; the audit commands below show the live bodies.
+- The exporter's `DynamicUser` may not read `/data/frigate/data/recordings`;
+  that only affects the informational recording metrics.
+- Targets are registered centrally in `falcon-targets.nix`, not by each service
+  module. A service module that is disabled still has its target registered unless
+  that target's `enable` is cleared (the module proves target removal, not
+  automatic coupling to the service).
+- Maintenance windows (MW-WEEKLY) make `frigate`, `ha`, `omada`, `ittools`
+  probes fail briefly after 02:30/03:00. Suppression belongs to nix-mm6.9.
+
+**Tests** (`availability-probes/tests`, run by `nix flake check` / `nix build
+.#checks.x86_64-linux.module-hosts-modules-linux-shared-availability-probes-*`):
+module assertions (disable removes jobs, units and exporters; one target
+disabled leaves the rest; contract labels; loopback-only listeners; assertion
+failures for non-loopback self-signed, undeclared proxy vhost, store-path
+credentials, timeouts, duplicate endpoints; Falcon coverage), a protocol
+exporter suite against fake MySQL/MQTT/go2rtc servers (healthy, login refused,
+wrong protocol, closed port, silent server bounded by timeout, missing
+interface, missing credential) and a Blackbox suite against loopback fixtures
+(match, redirect, wrong body, 401, 404, closed port, banner). These prove
+semantics on fixtures only.
+
+**Live verification after deploy** (read-only):
+
+```bash
+B=http://127.0.0.1:9115/probe
+ssh $FALCON "curl -s '$B?module=ha-backend&target=http://127.0.0.1:8123/' \
+  | grep -E '^probe_(success|http_status_code)'"
+ssh $FALCON 'curl -s "http://127.0.0.1:9118/probe?target=dolt-backend"'
+ssh $FALCON 'curl -s "http://127.0.0.1:9118/probe?target=frigate-streams"'
+Q='probe_success or falcon_probe_success'
+ssh $FALCON "curl -s '$VM/api/v1/query' --data-urlencode 'query=$Q'"
+Q='(probe_ssl_earliest_cert_expiry - time()) / 86400'
+ssh $FALCON "curl -s '$VM/api/v1/query' --data-urlencode 'query=$Q'"
+```
