@@ -177,7 +177,7 @@ confirms no `restic-backups-*` timers.
 | NET-SWITCH | `10.0.0.2` (TrendNet switch) | VM job `snmp` | `up{job="snmp"}` | runtime: up=1 |
 | NET-GATEWAY | `10.0.0.1` (UniFi Cloud Gateway Max) | VM job `snmp-gateway` | `up{job="snmp-gateway"}` | runtime: **up=0** (scrape error). See drift D-3 |
 | NET-EAP | `10.0.0.104`, `10.0.0.109` | VM job `snmp-eap` | `up{job="snmp-eap"}` | runtime: up=1 for both |
-| NET-SYSLOG | Alloy listeners UDP/TCP `10514` (rfc5424), `10516` (rfc3164, Omada) | Alloy | Log arrival in VictoriaLogs | runtime: **no `job=syslog*` entries in 7 d**. See drift D-4 |
+| NET-SYSLOG | Alloy listeners UDP/TCP `10514` (rfc5424), `10516` (raw, Omada) | Alloy | Log arrival in VictoriaLogs | runtime: **no `job=syslog*` entries in 7 d**. See drift D-4 |
 | NET-OTLP | Alloy `127.0.0.1:4318` (local only) | Alloy | n/a | runtime: listening |
 
 SNMP community strings are present in `snmp-exporter.nix`. They are not

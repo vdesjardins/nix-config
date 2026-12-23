@@ -27,14 +27,16 @@ loki.source.syslog "receiver" {
   forward_to = [loki.process.syslog.receiver]
 }
 
-// Omada Controller uses legacy/BSD-style syslog framing without the RFC 5424
-// VERSION field. A dedicated port gives these logs a stable job label without
-// relying on firmware-dependent hostname/app-name values.
+// Omada Controller sends "<PRI>1 YYYY-MM-DD HH:MM:SS site - - - message": an
+// RFC 5424 shape with a non-RFC3339 timestamp, which neither the rfc3164 nor
+// the rfc5424 parser accepts. The raw format (experimental, enabled by
+// --stability.level) skips parsing; the omada_parsing stage below extracts
+// the fields. A dedicated port gives these logs a stable job label.
 loki.source.syslog "receiver_omada" {
   listener {
     address = "0.0.0.0:10516"
     protocol = "udp"
-    syslog_format = "rfc3164"
+    syslog_format = "raw"
     labels = {
       component = "loki.source.syslog",
       job = "syslog-omada",
@@ -45,7 +47,7 @@ loki.source.syslog "receiver_omada" {
   listener {
     address = "0.0.0.0:10516"
     protocol = "tcp"
-    syslog_format = "rfc3164"
+    syslog_format = "raw"
     labels = {
       component = "loki.source.syslog",
       job = "syslog-omada",
@@ -99,6 +101,15 @@ loki.process "syslog" {
     selector = "{job=\"syslog-omada\"}"
     pipeline_name = "omada_parsing"
 
+    // The raw format strips "<PRI>" but keeps the VERSION digit.
+    stage.regex {
+      expression = "^\\d* ?(?P<omada_time>\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}) (?P<omada_site>\\S+) - - - (?P<omada_message>.*)$"
+    }
+
+    stage.output {
+      source = "omada_message"
+    }
+
     // Omada event text commonly identifies the subject as [gateway:MAC],
     // [ap:MAC], [switch:MAC], or [client:MAC]. Keep identifiers as metadata,
     // not labels, to avoid unbounded VictoriaLogs stream cardinality.
@@ -114,6 +125,7 @@ loki.process "syslog" {
 
     stage.structured_metadata {
       values = {
+        omada_site        = "",
         omada_entity_type = "",
         omada_entity_id   = "",
         omada_interface   = "",

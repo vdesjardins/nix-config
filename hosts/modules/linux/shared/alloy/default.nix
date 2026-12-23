@@ -23,6 +23,8 @@ in {
       extraFlags = [
         "--server.http.listen-addr=127.0.0.1:12346"
         "--disable-reporting"
+        # Required by syslog_format = "raw" (Omada syslog).
+        "--stability.level=experimental"
       ];
     };
 
