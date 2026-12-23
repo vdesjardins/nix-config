@@ -5,9 +5,9 @@
   pkgs,
   ...
 }: let
-  inherit (lib) mkIf;
-  inherit (lib.options) mkEnableOption mkOption;
-  inherit (lib.types) attrs;
+  inherit (lib) mkIf mkOption unique;
+  inherit (lib.options) mkEnableOption;
+  inherit (lib.types) attrs listOf str;
 
   cfg = config.modules.ai.tools.sandbox-runtime;
 
@@ -26,9 +26,9 @@
       ];
     };
     filesystem = {
-      denyRead = [];
-      allowWrite = ["."];
-      denyWrite = [];
+      denyRead = unique cfg.filesystem.denyRead;
+      allowWrite = unique (["."] ++ cfg.filesystem.allowWrite);
+      denyWrite = unique cfg.filesystem.denyWrite;
     };
   };
 
@@ -36,6 +36,26 @@
 in {
   options.modules.ai.tools.sandbox-runtime = {
     enable = mkEnableOption "sandbox-runtime for AI agent execution environments";
+
+    filesystem = {
+      allowWrite = mkOption {
+        type = listOf str;
+        default = [];
+        description = "Additional paths writable inside the sandbox alongside `.`. Composable across modules.";
+      };
+
+      denyRead = mkOption {
+        type = listOf str;
+        default = [];
+        description = "Paths blocked from reading inside the sandbox. Composable across modules.";
+      };
+
+      denyWrite = mkOption {
+        type = listOf str;
+        default = [];
+        description = "Paths blocked from writing inside the sandbox. Composable across modules.";
+      };
+    };
 
     settings = mkOption {
       type = attrs;
