@@ -66,11 +66,21 @@ in {
               };
             }
           ];
+          # cAdvisor already sets `name` to the Podman container name. Fall back
+          # to the cgroup path only where it is empty (plain systemd services),
+          # and drop the duplicate series cAdvisor emits for each `<cgroup>/`.
           metric_relabel_configs = [
             {
-              action = "labelmap";
-              regex = "^id$";
-              replacement = "name";
+              source_labels = ["id"];
+              regex = ".+/";
+              action = "drop";
+            }
+            {
+              source_labels = ["name" "id"];
+              regex = ";(.+)";
+              target_label = "name";
+              replacement = "$1";
+              action = "replace";
             }
           ];
         }
