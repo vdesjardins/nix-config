@@ -539,3 +539,78 @@ ssh $FALCON "curl -s '$VM/api/v1/query' --data-urlencode 'query=$Q'"
 Q='(probe_ssl_earliest_cert_expiry - time()) / 86400'
 ssh $FALCON "curl -s '$VM/api/v1/query' --data-urlencode 'query=$Q'"
 ```
+
+## Discord notifications (nix-mm6.8)
+
+Owned by `grafana/fragments/notifications.nix` (options under
+`modules.grafanaDiscordNotifications`, enabled by default) and
+`grafana/templates/discord.tmpl`. Rules stay in their own fragments.
+
+**Rule contract.** Alerts carry labels `host`, `service`, `severity`
+(`critical|warning|info`) and annotations `summary` (required), `runbook_url`,
+`logs_query` (a LogsQL filter; the message links Grafana Explore on
+VictoriaLogs from 30 min before the alert started to now, or to 5 min after it
+resolved) and optionally `__dashboardUid__`/`__panelId__` for dashboard and
+panel links. Message text comes only from labels, annotations and the rule
+value; raw log lines are never relayed.
+
+**Routing.** One policy tree (only this fragment may provision policies),
+grouped by `host, service, alertname`. Timers:
+
+| Route | group_wait | group_interval | repeat |
+| --- | --- | --- | --- |
+| default | 30s | 5m | 12h |
+| `severity=critical` | 10s | 2m | 4h |
+| `severity=warning` | 1m | 10m | 12h |
+| `severity=info` | muted always (visible in Grafana, never sent) | | |
+
+Resolved notifications are sent (`disableResolveMessage = false`). Warning and
+info follow `maintenanceWindows` (Grafana time intervals, default none);
+critical is never muted by them. Ad-hoc maintenance uses a Grafana silence on
+`host`/`service`; silences survive restarts in the Grafana database.
+
+**Secret.** `passage` entry `hosts/falcon/grafana/discord-webhook` is copied by
+a NixOS activation script to `/var/lib/grafana/secrets/discord-webhook`
+(grafana:grafana, 0400, rewritten only when it changes). The contact point holds
+only `$__file{...}`, so the URL is in neither the Nix store nor the generated
+YAML; Grafana stores it encrypted and the API and logs show `<redacted>`.
+
+**Missing secret.** Grafana refuses to start when a `$__file{}` target is
+missing (verified: provisioning fails and the whole service stops), so
+activation writes `https://webhook-not-provisioned.invalid/` and warns on
+stderr. Grafana then starts, and each notification attempt logs
+`Notify for alerts failed ... no such host` and the failure shows in
+Alerting > Contact points. Nothing is sent.
+
+**Rotation.** `passage edit hosts/falcon/grafana/discord-webhook`, then
+`make falcon/apply`. Activation rewrites the file; the
+`grafana-discord-webhook.path` unit then runs `systemctl try-restart grafana`
+(Grafana reads the file only while provisioning). Revoke the old webhook in
+Discord.
+
+**Failure, retry and rate limits.** Grafana's Alertmanager retries only
+retryable HTTP errors and drops the notification after its retry window; the
+next group flush (`group_interval`) tries again while the alert still fires, and
+`repeat_interval` re-sends. Discord answers 429 with `Retry-After` per webhook
+(about 5 messages / 2 s); grouping keeps volume low and Grafana truncates
+messages to Discord's 2000 characters. A permanently failing webhook
+therefore shows as repeated warn logs and a `lastNotifyAttemptError` in
+Alerting > Contact points, not as a lost alert in Grafana.
+
+**Mentions.** The Grafana Discord integration cannot set `allowed_mentions`.
+Every label, annotation and value is passed through `reReplaceAll "@" "@\u200b"`
+in the template, which breaks `@everyone`, `@here` and `<@id>` pings from
+untrusted fields. Links and fixed text are not user-controlled. Keep
+`$` out of the template: Grafana expands it in provisioning files.
+
+**Limits.** Grafana's own `grafana_alertstate` alerts (no data / error) have no
+`severity` label and use the default route. Link hosts come from `externalUrl`
+(also sets `root_url`).
+
+**Verification.** Flake checks `module-hosts-modules-linux-shared-grafana-check-notification-probe`
+(real Grafana plus a mock Discord receiver: grouping, resolved, repeat, silence,
+info muting, mention neutralisation, redaction, missing/placeholder webhook) and
+`...-check-activation-probe` (provisioning, no rewrite, rotation, missing entry).
+Neither contacts Discord. The first live send, after `passage insert
+hosts/falcon/grafana/discord-webhook` and `make falcon/apply`, is a manual
+step needing approval.

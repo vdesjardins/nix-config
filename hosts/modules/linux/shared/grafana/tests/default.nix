@@ -61,6 +61,36 @@
     threshold = 2;
   };
 
+  probeHost = evalHost [
+    {
+      modules.grafanaDiscordNotifications = {
+        webhookFile = "/tmp/falcon-probe/discord-webhook";
+        maintenanceWindows = [
+          {
+            weekdays = ["monday"];
+            times = [
+              {
+                start_time = "02:00";
+                end_time = "03:00";
+              }
+            ];
+          }
+        ];
+      };
+    }
+  ];
+  probeAlerting = probeHost.services.grafana.provision.alerting;
+  asJson = name: settings: pkgs.writeText "${name}.yaml" (builtins.toJSON settings);
+
+  disabled = evalHost [{modules.grafanaDiscordNotifications.enable = false;}];
+  alerting = base.services.grafana.provision.alerting;
+  policy = builtins.head alerting.policies.settings.policies;
+  routeFor = sev: builtins.head (builtins.filter (r: (builtins.head r.object_matchers) == ["severity" "=" sev]) policy.routes);
+  receiver = builtins.head (builtins.head alerting.contactPoints.settings.contactPoints).receivers;
+  generated = builtins.toJSON {inherit (alerting) contactPoints policies templates muteTimings;};
+  probeRoutes = builtins.head probeAlerting.policies.settings.policies;
+  probeRoute = sev: builtins.head (builtins.filter (r: (builtins.head r.object_matchers) == ["severity" "=" sev]) probeRoutes.routes);
+
   vmTargets = flake.nixosConfigurations.falcon.config.services.victoriametrics.prometheusConfig.scrape_configs;
   localJobs = lib.filter (j: lib.elem j.job_name ["dagu" "victorialogs" "cadvisor"]) vmTargets;
 in {
@@ -77,13 +107,13 @@ in {
       };
 
     no-fragments-leaves-alerting-unprovisioned =
-      base.services.grafana.provision.alerting.rules.settings
+      disabled.services.grafana.provision.alerting.rules.settings
       == null
-      && base.services.grafana.provision.alerting.contactPoints.settings == null;
+      && disabled.services.grafana.provision.alerting.contactPoints.settings == null;
 
     fragments-compose-independently =
       (builtins.length both.services.grafana.provision.alerting.rules.settings.groups == 1)
-      && (builtins.length both.services.grafana.provision.alerting.contactPoints.settings.contactPoints == 1);
+      && (builtins.length both.services.grafana.provision.alerting.contactPoints.settings.contactPoints == 2);
 
     target-labels-pin-instance-and-host =
       labels.instance == "falcon" && labels.host == "falcon" && labels.service == "x";
@@ -96,23 +126,108 @@ in {
     logs-rule-uses-stats-query-type =
       (builtins.elemAt ruleData 0).model.queryType == "stats" && (builtins.elemAt ruleData 0).datasourceUid == "victorialogs";
 
+    discord-disabled-removes-contributions =
+      disabled.services.grafana.provision.alerting.contactPoints.settings
+      == null
+      && disabled.services.grafana.provision.alerting.policies.settings == null
+      && disabled.services.grafana.provision.alerting.templates.settings == null
+      && !(disabled.systemd.paths ? grafana-discord-webhook)
+      && !(disabled.system.activationScripts ? grafana-discord-webhook);
+
+    discord-webhook-read-from-file-not-store =
+      receiver.type
+      == "discord"
+      && lib.hasPrefix "$__file{/var/lib/grafana/secrets/" receiver.settings.url
+      && !(lib.hasInfix "discord.com" generated)
+      && !(lib.hasInfix "webhooks" generated);
+
+    discord-resolved-messages-enabled = receiver.disableResolveMessage == false;
+
+    policy-groups-by-host-service-alertname = policy.group_by == ["host" "service" "alertname"];
+
+    policy-bounds-timers =
+      policy.group_wait
+      == "30s"
+      && policy.group_interval == "5m"
+      && policy.repeat_interval == "12h"
+      && (routeFor "critical").repeat_interval == "4h"
+      && (routeFor "warning").repeat_interval == "12h";
+
+    info-alerts-always-muted = (routeFor "info").mute_time_intervals == ["falcon-mute-all"];
+
+    critical-is-never-in-maintenance =
+      (routeFor "critical" ? mute_time_intervals)
+      == false
+      && (probeRoute "warning").mute_time_intervals == ["falcon-maintenance"]
+      && (routeFor "warning").mute_time_intervals == [];
+
+    # Grafana expands `$VAR` in provisioning files; the template must not use any.
+    template-has-no-provisioning-expansion =
+      !(lib.hasInfix "$" (builtins.head alerting.templates.settings.templates).template);
+
+    template-neutralises-mentions =
+      lib.hasInfix ''reReplaceAll "@"'' (builtins.head alerting.templates.settings.templates).template;
+
+    external-url-feeds-root-url =
+      base.services.grafana.settings.server.root_url == "https://grafana.kube-stack.org/";
+
+    activation-script-never-prints-url = let
+      text = base.system.activationScripts.grafana-discord-webhook.text;
+    in
+      !(lib.hasInfix "echo \"$url" text) && !(lib.hasInfix "echo $url" text);
+
     syslog-severity-maps-into-normalized-set =
       lib.all (v: lib.elem v ifaces.logSeverities) (lib.attrValues ifaces.syslogSeverity);
   };
 
-  checks.alert-query-probe = let
-    inherit (pkgs) grafana;
-    plugin = pkgs.grafanaPlugins.victoriametrics-logs-datasource;
-  in
-    pkgs.runCommand "grafana-victorialogs-alert-query-probe"
-    {
-      nativeBuildInputs = [grafana pkgs.victorialogs pkgs.curl pkgs.jq pkgs.bash];
-      GRAFANA_HOME = "${grafana}/share/grafana";
-      VL_PLUGIN_DIR = "${plugin}";
-    }
-    ''
-      bash ${./alert-query-probe.sh} | tee log
-      ! grep -q '^FAIL' log
-      touch $out
-    '';
+  checks = {
+    notification-probe = let
+      inherit (pkgs) grafana;
+    in
+      pkgs.runCommand "grafana-discord-notification-probe"
+      {
+        nativeBuildInputs = [grafana pkgs.python3 pkgs.curl pkgs.jq pkgs.bash pkgs.coreutils pkgs.gnugrep];
+        GRAFANA_HOME = "${grafana}/share/grafana";
+        PROV_CONTACT = asJson "contact" probeAlerting.contactPoints.settings;
+        PROV_POLICY = asJson "policy" probeAlerting.policies.settings;
+        PROV_TEMPLATES = asJson "templates" probeAlerting.templates.settings;
+        PROV_MUTE = asJson "mute" probeAlerting.muteTimings.settings;
+        WEBHOOK_FILE = "/tmp/falcon-probe/discord-webhook";
+        MOCK = ./discord-mock.py;
+      }
+      ''
+        bash ${./notification-probe.sh} | tee log
+        ! grep -q '^FAIL' log
+        touch $out
+      '';
+
+    activation-probe =
+      pkgs.runCommand "grafana-discord-activation-probe"
+      {
+        nativeBuildInputs = [pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.diffutils];
+        SCRIPT = pkgs.writeText "activate" base.system.activationScripts.grafana-discord-webhook.text;
+        PASSAGE = "${pkgs.passage}";
+      }
+      ''
+        bash ${./activation-probe.sh} | tee log
+        ! grep -q '^FAIL' log
+        touch $out
+      '';
+
+    alert-query-probe = let
+      inherit (pkgs) grafana;
+      plugin = pkgs.grafanaPlugins.victoriametrics-logs-datasource;
+    in
+      pkgs.runCommand "grafana-victorialogs-alert-query-probe"
+      {
+        nativeBuildInputs = [grafana pkgs.victorialogs pkgs.curl pkgs.jq pkgs.bash];
+        GRAFANA_HOME = "${grafana}/share/grafana";
+        VL_PLUGIN_DIR = "${plugin}";
+      }
+      ''
+        bash ${./alert-query-probe.sh} | tee log
+        ! grep -q '^FAIL' log
+        touch $out
+      '';
+  };
 }

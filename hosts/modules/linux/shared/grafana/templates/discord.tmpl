@@ -1,0 +1,32 @@
+{{ define "falcon.discord.safe" }}{{ reReplaceAll "@" "@\u200b" . }}{{ end }}
+
+{{ define "falcon.discord.title" -}}
+[{{ .Status | toUpper }}{{ if eq .Status "firing" }}: {{ .Alerts.Firing | len }}{{ end }}] {{ template "falcon.discord.safe" .CommonLabels.alertname }}{{ with .CommonLabels.host }} @ {{ template "falcon.discord.safe" . }}{{ end }}
+{{- end }}
+
+{{ define "falcon.discord.logs_link" -}}
+{{- if eq .Status "firing" -}}
+@GRAFANA_URL@/explore?schemaVersion=1&orgId=1&panes={{ urlquery (printf "{\"a\":{\"datasource\":\"victorialogs\",\"queries\":[{\"refId\":\"A\",\"expr\":%q,\"datasource\":{\"type\":\"victoriametrics-logs-datasource\",\"uid\":\"victorialogs\"}}],\"range\":{\"from\":\"%d\",\"to\":\"now\"}}}" .Annotations.logs_query (.StartsAt.Add -1800000000000).UnixMilli) }}
+{{- else -}}
+@GRAFANA_URL@/explore?schemaVersion=1&orgId=1&panes={{ urlquery (printf "{\"a\":{\"datasource\":\"victorialogs\",\"queries\":[{\"refId\":\"A\",\"expr\":%q,\"datasource\":{\"type\":\"victoriametrics-logs-datasource\",\"uid\":\"victorialogs\"}}],\"range\":{\"from\":\"%d\",\"to\":\"%d\"}}}" .Annotations.logs_query (.StartsAt.Add -1800000000000).UnixMilli (.EndsAt.Add 300000000000).UnixMilli) }}
+{{- end -}}
+{{- end }}
+
+{{ define "falcon.discord.alert" -}}
+**{{ .Status | toUpper }}** {{ template "falcon.discord.safe" .Labels.alertname }}
+service: {{ template "falcon.discord.safe" .Labels.service }} | host: {{ template "falcon.discord.safe" .Labels.host }} | severity: {{ template "falcon.discord.safe" .Labels.severity }}
+{{ with .Annotations.summary }}{{ template "falcon.discord.safe" . }}
+{{ end -}}
+{{ with .ValueString }}evidence: {{ template "falcon.discord.safe" . }}
+{{ end -}}
+{{ if .DashboardURL }}[Dashboard]({{ .DashboardURL }}) {{ end -}}
+{{ if .PanelURL }}[Panel]({{ .PanelURL }}) {{ end -}}
+{{ with .Annotations.runbook_url }}[Runbook]({{ . }}) {{ end -}}
+{{ if .Annotations.logs_query }}[Logs]({{ template "falcon.discord.logs_link" . }}) {{ end -}}
+{{ if and .SilenceURL (eq .Status "firing") }}[Silence]({{ .SilenceURL }}){{ end }}
+{{ end }}
+
+{{ define "falcon.discord.message" -}}
+{{ range .Alerts.Firing }}{{ template "falcon.discord.alert" . }}{{ end -}}
+{{ range .Alerts.Resolved }}{{ template "falcon.discord.alert" . }}{{ end -}}
+{{- end }}
