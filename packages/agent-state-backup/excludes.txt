@@ -1,0 +1,47 @@
+# Caches, logs and anything Nix or the tool regenerates, as globs relative to
+# $HOME. Symlinks into the Nix store are always skipped.
+.claude/cache
+.claude/debug
+.claude/paste-cache
+.claude/plugins/marketplaces
+.claude/plugins/plugin-directory-cache-v2.json
+.claude/settings.json
+.claude/shell-snapshots
+.claude/skills
+.claude/statsig
+.claude/telemetry
+.codex/app-server-*
+.codex/cache
+.codex/log
+.codex/logs_*.sqlite
+.codex/packages
+.codex/plugins
+.codex/tmp
+.pi/agent/fff
+.pi/agent/git
+.pi/agent/npm
+.pi/agent/skills
+.pi/agent/tmp
+.gemini/antigravity-cli/bin
+.gemini/antigravity-cli/builtin
+.gemini/antigravity-cli/log
+.config/Antigravity/Cache
+.config/Antigravity/CachedData
+.config/Antigravity/Code Cache
+.config/Antigravity/Crashpad
+.config/Antigravity/GPUCache
+.config/Antigravity/logs
+.config/herdr-app/telemetry
+.openclaw/cache
+.openclaw/logs
+.openclaw/tmp
+.local/share/opencode/bin
+.local/share/opencode/log
+.local/share/opencode/*.bak.*
+.mozilla/firefox/Crash Reports
+.mozilla/firefox/Pending Pings
+# Firefox profile locks
+.mozilla/firefox/*/lock
+.mozilla/firefox/*/.parentlock
+.librewolf/*/lock
+.librewolf/*/.parentlock
