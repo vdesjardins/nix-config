@@ -28,6 +28,10 @@
   enabled = evaluate [fixture ../default.nix override {modules.auditd.enable = true;}];
   inherit (enabled.security.audit) rules;
   host = flake.nixosConfigurations.v.config;
+  falcon = flake.nixosConfigurations.falcon.config;
+  shipping = {modules.auditd.shipTo = "http://127.0.0.1:19428/insert/loki/api/v1/push";};
+  collectorOff = evaluate [fixture ../default.nix shipping {modules.auditd.enable = true;}];
+  auditOff = evaluate [fixture ../default.nix shipping {services.alloy.enable = true;}];
 in {
   systems = ["x86_64-linux"];
 
@@ -40,6 +44,19 @@ in {
       && !(disabled.systemd.services ? auditd-rotate)
       && !(disabled.systemd.timers ? auditd-rotate);
     enabledStartsAudit = enabled.security.audit.enable && enabled.security.auditd.enable;
+    collectorOffIsLocal =
+      !collectorOff.services.alloy.enable
+      && !(collectorOff.security.auditd.settings ? log_group)
+      && !(collectorOff.users.groups ? alloy-audit);
+    auditOffDoesNotConfigureCollector =
+      !(auditOff.services.alloy.extraConfigFiles ? audit)
+      && !(auditOff.users.groups ? alloy-audit)
+      && !(builtins.elem "alloy-audit" auditOff.systemd.services.alloy.serviceConfig.SupplementaryGroups);
+    productionShipping = lib.all (cfg:
+      cfg.services.alloy.enable
+      && cfg.services.alloy.extraConfigFiles ? audit
+      && cfg.security.auditd.settings.log_group == "alloy-audit"
+      && builtins.elem "alloy-audit" cfg.systemd.services.alloy.serviceConfig.SupplementaryGroups) [host falcon];
     backlogOverride = enabled.security.audit.backlogLimit == 4096;
     rotationOverrides =
       enabled.security.auditd.settings.max_log_file
@@ -70,6 +87,78 @@ in {
   };
 
   # auditctl -R changes kernel state; use the guest's NixOS rule loader.
+  checks.ship-audit = pkgs.testers.runNixOSTest {
+    name = "auditd-alloy-victorialogs";
+    nodes.machine = {config, ...}: {
+      imports = [fixture ../default.nix shipping];
+      modules.auditd.enable = true;
+      services = {
+        alloy = {
+          enable = true;
+          configPath = config.services.alloy.extraConfigFiles.audit;
+          extraFlags = ["--disable-reporting"];
+        };
+        victorialogs = {
+          enable = true;
+          listenAddress = "127.0.0.1:9428";
+        };
+        nginx = {
+          enable = true;
+          virtualHosts = {
+            inherit (falcon.services.nginx.virtualHosts) audit-ingest;
+            public = {
+              listen = [
+                {
+                  addr = "127.0.0.1";
+                  port = 18080;
+                }
+              ];
+              inherit (falcon.services.nginx.virtualHosts."logs.kube-stack.org") locations;
+            };
+          };
+        };
+      };
+      environment.systemPackages = [pkgs.curl pkgs.jq];
+    };
+    testScript = ''
+      machine.wait_for_unit("audit-rules-nixos.service")
+      machine.wait_for_unit("auditd.service")
+      machine.wait_for_unit("alloy.service")
+      machine.wait_for_unit("victorialogs.service")
+      machine.wait_for_unit("nginx.service")
+      machine.wait_until_succeeds("curl -fsS http://127.0.0.1:12345/-/ready")
+      machine.succeed("test $(stat -c '%a:%G' /var/log/audit) = 750:alloy-audit")
+
+      def check_shipped(command, key):
+          machine.wait_until_succeeds(
+              f"{command}; curl -fsSG -H 'AccountID: 1' http://127.0.0.1:9428/select/logsql/query "
+              f"--data-urlencode 'query=_time:5m {{host=\"machine\",source=\"audit\",audit_key=\"{key}\"}}' "
+              "| jq -es 'length > 0'"
+          )
+
+      check_shipped("touch /etc/cron.d/before-rotation", "persistence")
+      machine.succeed("systemctl start auditd-rotate.service")
+      machine.wait_until_succeeds("test -s /var/log/audit/audit.log.1")
+      machine.succeed("test $(stat -c '%a:%G' /var/log/audit/audit.log) = 640:alloy-audit")
+      check_shipped("runuser -u auditee -- touch /home/auditee/.ssh/after-rotation", "ssh")
+      machine.succeed(
+          "set -o pipefail; curl -fsSG -H 'AccountID: 1' http://127.0.0.1:18080/select/logsql/query "
+          "--data-urlencode 'query=_time:5m source:audit' | jq -es 'length == 0'"
+      )
+      machine.fail("curl -fsSG http://127.0.0.1:19428/select/logsql/query --data-urlencode 'query=source:audit'")
+      machine.succeed(
+          "set -o pipefail; jq -cn --arg ts \"$(date +%s%N)\" "
+          "'{streams:[{stream:{source:\"public-test\"},values:[[$ts,\"public ingestion\"]]}]}' "
+          "| curl -fsS -H 'Content-Type: application/json' -H 'X-Scope-OrgID: 1:0' "
+          "--data-binary @- http://127.0.0.1:18080/insert/loki/api/v1/push"
+      )
+      machine.wait_until_succeeds(
+          "curl -fsSG http://127.0.0.1:18080/select/logsql/query "
+          "--data-urlencode 'query=_time:5m source:public-test' | jq -es 'length == 1'"
+      )
+    '';
+  };
+
   checks.load-rules = pkgs.testers.runNixOSTest {
     name = "auditd-baseline";
     nodes.machine = {

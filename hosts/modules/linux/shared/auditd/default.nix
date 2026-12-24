@@ -5,6 +5,8 @@
   ...
 }: let
   cfg = config.modules.auditd;
+  shipping = cfg.shipTo != null;
+  auditGroup = "alloy-audit";
   inherit (lib) mkEnableOption mkIf mkOption types;
 
   arches = ["b64"] ++ lib.optional pkgs.stdenv.hostPlatform.isx86_64 "b32";
@@ -34,8 +36,16 @@
     ]
   );
 in {
+  imports = [../alloy/options.nix];
+
   options.modules.auditd = {
     enable = mkEnableOption "the baseline Linux audit policy";
+
+    shipTo = mkOption {
+      type = types.nullOr types.nonEmptyStr;
+      default = null;
+      description = "Private VictoriaLogs Loki push URL, or null to keep audit records local.";
+    };
 
     extraRules = mkOption {
       type = types.listOf (types.strMatching "[^\n\r]+");
@@ -71,6 +81,21 @@ in {
   };
 
   config = mkIf cfg.enable {
+    services.alloy.extraConfigFiles.audit = mkIf shipping (pkgs.writeText "audit.alloy" (
+      builtins.replaceStrings
+      ["AUDIT_HOST" "AUDIT_PUSH_URL"]
+      (map builtins.toJSON [config.networking.hostName cfg.shipTo])
+      (builtins.readFile ./audit.alloy)
+    ));
+
+    users.groups.${auditGroup} = mkIf (shipping && config.services.alloy.enable) {};
+
+    systemd.services.alloy = mkIf (shipping && config.services.alloy.enable) {
+      wants = ["auditd.service"];
+      after = ["auditd.service"];
+      serviceConfig.SupplementaryGroups = [auditGroup];
+    };
+
     security.audit = {
       enable = true;
       inherit (cfg) backlogLimit;
@@ -81,6 +106,7 @@ in {
       enable = true;
       settings = {
         log_file = "/var/log/audit/audit.log";
+        log_group = mkIf (shipping && config.services.alloy.enable) auditGroup;
         max_log_file = cfg.rotation.maxFileSizeMiB;
         max_log_file_action = "rotate";
         num_logs = cfg.rotation.files;

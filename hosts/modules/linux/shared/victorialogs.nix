@@ -2,13 +2,24 @@
   services.nginx = {
     enable = true;
 
-    virtualHosts."logs.kube-stack.org" = {
-      forceSSL = true;
-      enableACME = true;
-      acmeRoot = null;
+    virtualHosts = {
+      "logs.kube-stack.org" = {
+        forceSSL = true;
+        enableACME = true;
+        acmeRoot = null;
 
-      locations."/" = {
-        proxyPass = "http://${config.services.victorialogs.listenAddress}";
+        locations = {
+          "/internal/".return = "404";
+          "/delete/".return = "404";
+          "/" = {
+            proxyPass = "http://${config.services.victorialogs.listenAddress}";
+            extraConfig = ''
+              proxy_set_header AccountID 0;
+              proxy_set_header ProjectID 0;
+              proxy_set_header X-Scope-OrgID "";
+            '';
+          };
+        };
       };
     };
   };
