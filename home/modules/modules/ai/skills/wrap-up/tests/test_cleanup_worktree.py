@@ -220,6 +220,160 @@ class CleanupWorktreeTests(unittest.TestCase):
         )
         self.assertFalse(exists)
 
+    def _bead_runner(
+        self, head_oid: str, *, state: str = "MERGED", close_rc: int = 0, sticks=True
+    ):
+        """Fake `gh` and `bd`, real `git`; return (runner, call log)."""
+        calls: list[tuple[list[str], str]] = []
+        bead = {"status": "in_progress"}
+        gh = MOD.CommandResult(
+            0, json.dumps(make_pr_json(state=state, head_oid=head_oid)), ""
+        )
+        inner = make_hybrid_runner(gh)
+
+        def runner(args, cwd=None):
+            calls.append((list(args), str(cwd)))
+            if args[0] != "bd":
+                return inner(args, cwd=cwd)
+            if args[1] == "show":
+                return MOD.CommandResult(0, json.dumps([bead]), "")
+            if close_rc == 0 and sticks:
+                bead["status"] = "closed"
+            return MOD.CommandResult(close_rc, "", "server unreachable")
+
+        return runner, calls
+
+    def test_bead_is_closed_from_worktree_before_cleanup(self) -> None:
+        repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree()
+        runner, calls = self._bead_runner(head_oid)
+        outcome = MOD.run_cleanup(
+            pr_ref="42",
+            cwd=repo_dir,
+            process_cwd=repo_dir,
+            close_bead=["nix-abc"],
+            runner=runner,
+        )
+        self.assertEqual(outcome.status, "cleaned", outcome.message)
+        self.assertEqual(outcome.closed_beads, ["nix-abc"])
+        argvs = [argv for argv, _ in calls]
+        close = [
+            "bd",
+            "close",
+            "nix-abc",
+            "--reason",
+            "Merged in https://github.com/org/repo/pull/42",
+        ]
+        remove = ["git", "worktree", "remove", str(wt_dir)]
+        self.assertLess(argvs.index(close), argvs.index(remove))
+        self.assertEqual(calls[argvs.index(close)][1], str(wt_dir))
+
+    def test_failed_or_unverified_bead_close_prevents_cleanup(self) -> None:
+        repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree()
+        for kwargs in ({"close_rc": 1}, {"sticks": False}):
+            runner, _ = self._bead_runner(head_oid, **kwargs)
+            outcome = MOD.run_cleanup(
+                pr_ref="42",
+                cwd=repo_dir,
+                process_cwd=repo_dir,
+                close_bead=["nix-abc"],
+                runner=runner,
+            )
+            self.assertEqual(outcome.reason, "bead_close_failed", kwargs)
+            self.assertEqual(outcome.exit_code, 2)
+            self.assertTrue(wt_dir.exists())
+            _, exists, _ = MOD.resolve_local_branch_oid(
+                MOD.default_runner, repo_dir, "feat/test"
+            )
+            self.assertTrue(exists)
+
+    def test_bead_is_left_alone_unless_cleanup_is_verified(self) -> None:
+        repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree()
+        for state, dry_run in (("OPEN", False), ("MERGED", True)):
+            runner, calls = self._bead_runner(head_oid, state=state)
+            MOD.run_cleanup(
+                pr_ref="42",
+                cwd=repo_dir,
+                process_cwd=repo_dir,
+                close_bead=["nix-abc"],
+                dry_run=dry_run,
+                runner=runner,
+            )
+            self.assertFalse([a for a, _ in calls if a[0] == "bd"])
+        self.assertTrue(wt_dir.exists())
+
+    def test_bead_close_without_pr_is_blocked(self) -> None:
+        repo_dir, wt_dir, _ = self._setup_repo_with_worktree()
+        runner = make_hybrid_runner(
+            MOD.CommandResult(1, "", "no pull requests found for branch")
+        )
+        outcome = MOD.run_cleanup(
+            cwd=wt_dir, process_cwd=wt_dir, close_bead=["nix-abc"], runner=runner
+        )
+        self.assertEqual(outcome.reason, "bead_close_requires_merged_pr")
+        self.assertTrue(wt_dir.exists())
+
+    def _no_pr_bead_runner(self):
+        calls: list[list[str]] = []
+        bead = {"status": "in_progress"}
+        inner = make_hybrid_runner(
+            MOD.CommandResult(1, "", "no pull requests found for branch")
+        )
+
+        def runner(args, cwd=None):
+            calls.append(list(args))
+            if args[0] != "bd":
+                return inner(args, cwd=cwd)
+            if args[1] == "close":
+                bead["status"] = "closed"
+            return MOD.CommandResult(0, json.dumps([bead]), "")
+
+        return runner, calls
+
+    def test_bead_without_pr_closes_with_explicit_reason(self) -> None:
+        _, wt_dir, _ = self._setup_repo_with_worktree()
+        runner, calls = self._no_pr_bead_runner()
+        outcome = MOD.run_cleanup(
+            cwd=wt_dir,
+            process_cwd=wt_dir,
+            close_bead=["nix-abc"],
+            close_reason="Research complete",
+            runner=runner,
+        )
+        self.assertEqual(outcome.status, "cleaned", outcome.message)
+        self.assertEqual(outcome.closed_beads, ["nix-abc"])
+        close = ["bd", "close", "nix-abc", "--reason", "Research complete"]
+        remove = ["git", "worktree", "remove", str(wt_dir)]
+        self.assertLess(calls.index(close), calls.index(remove))
+
+    def test_bead_without_pr_stays_open_when_work_would_be_lost(self) -> None:
+        _, wt_dir, _ = self._setup_repo_with_worktree(merge_into_main=False)
+        runner, calls = self._no_pr_bead_runner()
+        outcome = MOD.run_cleanup(
+            cwd=wt_dir,
+            process_cwd=wt_dir,
+            close_bead=["nix-abc"],
+            close_reason="Research complete",
+            runner=runner,
+        )
+        self.assertEqual(outcome.reason, "unmerged_commits")
+        self.assertFalse([a for a in calls if a[0] == "bd"])
+        self.assertTrue(wt_dir.exists())
+
+    def test_close_reason_is_rejected_for_merged_pr(self) -> None:
+        repo_dir, wt_dir, head_oid = self._setup_repo_with_worktree()
+        runner, calls = self._bead_runner(head_oid)
+        outcome = MOD.run_cleanup(
+            pr_ref="42",
+            cwd=repo_dir,
+            process_cwd=repo_dir,
+            close_bead=["nix-abc"],
+            close_reason="Research complete",
+            runner=runner,
+        )
+        self.assertEqual(outcome.reason, "close_reason_with_merged_pr")
+        self.assertFalse([a for a, _ in calls if a[0] == "bd"])
+        self.assertTrue(wt_dir.exists())
+
     def test_newer_local_commit_after_merge_is_refused(self) -> None:
         repo_dir, wt_dir, merged_oid = self._setup_repo_with_worktree(
             merge_into_main=True

@@ -58,10 +58,11 @@ load and follow the `wrap-up` skill in full, targeting the PR from Phase 1:
    and merge prerequisites are verified on the exact pushed head commit.
 2. Merge using the repository's allowed strategy with `--match-head-commit`
    (never `--admin`) and confirm `state` is `MERGED`.
-3. Only after `MERGED` is confirmed, remove the linked git worktree (if in one)
-   and delete the local branch.
-4. Update any linked ticket or issue tracker with what was done and the merged
-   PR URL.
+3. Only after `MERGED` is confirmed, close completed beads (through `wrap-up`'s
+   cleanup helper, before it removes anything), then remove the linked git
+   worktree (if in one) and delete the local branch.
+4. Update any other linked ticket or issue tracker with what was done and the
+   merged PR URL.
 
 ### Phase 2 Gate
 
