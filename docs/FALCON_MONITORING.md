@@ -371,6 +371,41 @@ nix-mm6.4/.5 own `shared/alloy/config/`. nix-mm6.13 is a separate module.
 **Not verified.** Nothing was applied. Explicit data source UIDs against live
 Falcon state are untested. The Discord webhook secret belongs to nix-mm6.8.
 
+## Frigate retention and root capacity (nix-mm6.17)
+
+Keep Frigate on the root filesystem for now: Falcon exposes one physical disk,
+and repartitioning it would reserve capacity without isolating disk failure.
+Reduce motion recording retention from seven to four days, keeping 30 days for
+alert and detection recordings. Deploy only after the owner approves losing
+older motion-only footage. Frigate should expire recordings itself; do not
+manually delete recording segments. Restoring the seven-day setting cannot
+recover expired footage.
+
+On 2026-12-23 (Falcon local time), read-only `findmnt -T /data`, `lsblk`, and
+`df -h / /data` confirmed both paths still share root ext4: 916 GiB total,
+649 GiB used, 220 GiB available (75% used in `df`). `du` measured 378 GiB of
+recordings, 2.4 GiB of clips, and 74 MiB of exports. Recording file modification
+times and allocated blocks put about 155 GiB in the four-to-seven-day bucket,
+versus 27 GiB in the seven-to-thirty-day bucket. The 155 GiB is an upper bound
+on immediate savings, not a forecast: some of those segments remain eligible
+under the longer alert/detection policy, and recording volume varies. Total
+Frigate media was still about 381 GiB, so do not attribute the increase in root
+usage since D-1 to Frigate alone.
+
+After approved deployment, verify both cameras still record and that retained
+alert/detection footage remains playable. Recheck `df -h / /data` and
+`sudo du -sh /data/frigate/data/*` after Frigate's cleanup has run, then again
+a week later. If root space keeps falling despite cleanup, identify other
+root consumers and revisit moving Frigate media to a dedicated disk.
+
+For nix-mm6.9, scope Falcon's capacity alert to `mountpoint="/"`, not `/data`.
+Use `node_filesystem_avail_bytes / node_filesystem_size_bytes` to measure space
+available without using ext4's reserved blocks. Start with a warning below 25%
+and critical below 15%, sustained for 15 minutes; tune after observing the
+post-change baseline. Cover missing root metrics separately rather than treating
+missing data as healthy. The host metrics story (nix-mm6.6) supplies these
+series; the alert rule and notification verification belong to nix-mm6.9.
+
 ## Host, filesystem, systemd and container metrics (nix-mm6.6)
 
 Module `hosts/modules/linux/shared/host-metrics` (`modules.hostMetrics`) runs
