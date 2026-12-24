@@ -99,6 +99,11 @@ in {
       ]) ["b64" "b32"];
     };
 
+    grafanaAuditAlerts = {
+      enable = true;
+      expectedHosts = [hostname "v"];
+    };
+
     hostMetrics = {
       enable = true;
       systemdUnits = [
