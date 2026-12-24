@@ -409,6 +409,11 @@ in {
         default = true;
         description = "Enable Playwright MCP server";
       };
+      rea.enable = mkOption {
+        type = types.bool;
+        default = true;
+        description = "Enable REA reverse-engineering CLI and MCP server, with Ghidra";
+      };
       sequential-thinking.enable = mkOption {
         type = types.bool;
         default = true;
@@ -698,6 +703,7 @@ in {
           };
           nixos.enable = cfg.mcp.nixos.enable;
           playwright.enable = cfg.mcp.playwright.enable;
+          rea.enable = cfg.mcp.rea.enable;
           sequential-thinking.enable = cfg.mcp.sequential-thinking.enable;
           memory-service.enable = cfg.mcp.memory-service.enable;
           mcporter.enable = cfg.mcp.mcporter.enable;
