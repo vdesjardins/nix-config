@@ -1,0 +1,37 @@
+---
+name: desktop
+description: Use when changing window managers, keybindings, terminals, multiplexers, desktop widgets or browser tooling.
+---
+
+# Desktop and terminal
+
+Why: ADRs in [docs/adr](../../../docs/adr/) with `area: desktop`.
+
+## Pane keybindings
+
+Keep one scheme across every tool with panes: `h` left, `j` down, `k` up, `l`
+right.
+
+| Action | Keys | tmux | Rex | Herdr TUI | herdr-app | Ghostty |
+| --- | --- | --- | --- | --- | --- | --- |
+| Focus pane | `Ctrl+hjkl` | yes | yes | yes | yes | yes |
+| Resize (fine / coarse) | `Alt+hjkl` / `Alt+Shift+hjkl` | prefix `Z` mode | yes | prefix `Z` mode | yes | yes |
+| Move (swap) | `Ctrl+Alt+hjkl` | yes | yes | yes | yes | no action exists |
+
+- Keep `Ctrl+Alt+h/j` excluded from fcitx5 hint triggers.
+- Moving a pane to another tab or window has no direction key.
+
+## Niri
+
+- `niri msg` reads a numeric workspace name as an index. From scripts, look up
+  the index on the right output, or send the workspace id over `NIRI_SOCKET`.
+
+## Read before changing
+
+| Area | Rule | Details |
+| --- | --- | --- |
+| Waybar media widget | Use native MPRIS; no polling script | [README](../../../home/modules/modules/desktop/extensions/waybar/README.md) |
+| Atuin `Ctrl+R` picker | Only agents with a plugin API can bind it; work Mac never syncs | [README](../../../home/modules/modules/shell/tools/atuin/README.md) |
+| Leaf | Rex config is a writable state copy; no automatic plan hooks | [README](../../../home/modules/modules/shell/tools/leaf/README.md) |
+| Terminal Browser | Its JSON config is read-only: change settings in Nix; agent skill off by default | [README](../../../home/modules/modules/shell/tools/terminal-browser/README.md) |
+| Firefox window identity | Bump the manifest version for every change; AMO signs a version once | [README](../../../packages/desktop-session-restore-firefox-extension/README.md) |

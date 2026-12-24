@@ -1,0 +1,46 @@
+---
+name: testing
+description: Use when writing or running tests, flake checks, pre-commit hooks, or validating a change in this repository.
+---
+
+# Testing
+
+Why: ADRs in [docs/adr](../../../docs/adr/) with `area: testing`.
+Suite contract and current suites: [checks/README.md](../../../checks/README.md).
+
+## Rules
+
+- Give every new module and custom script a suite in
+  `<module>/tests/default.nix`, covering enable and disable independence and
+  runtime or unit behavior.
+- A suite returns only `systems`, `assertions` (booleans) and `checks`
+  (derivations). Accept unused arguments with `...`.
+- Under Home Manager modules, put `tests/` only beside a `default.nix`.
+- Keep checks deterministic: no network, live services, user credentials or
+  host mutation.
+- Register static checks as pre-commit hooks; CI already runs `prek run -a`.
+- Test independence with `checks/module-independence-eval.nix`, and test enabled
+  behavior separately: a module that contributes nothing also passes.
+- Test skill assets in the installed layout (Nix store file and directory
+  symlinks), following `checks/skillspector/tests`.
+- Set `PYTHONDONTWRITEBYTECODE=1` when running a skill's Python tests.
+
+## Commands
+
+```sh
+nix develop -c prek run -a
+nix develop -c make hm/generate
+nix develop -c nix build .#checks.x86_64-linux.module-tests --no-link
+nix develop -c nix build --no-link .#checks.x86_64-linux.isolated-shell-tools-ls
+```
+
+- Build affected packages and configurations only; `make host/generate` or
+  `make falcon/generate` for host changes.
+- Do not run apply targets unless asked.
+- A build proves neither commands, permissions, listeners nor MCP handshakes.
+  Smoke-test where safe, and report what stays untested.
+
+## Flake release updater
+
+Run its offline tests as
+[its test README](../../../scripts/flake-release-updater/tests/README.md) says.
