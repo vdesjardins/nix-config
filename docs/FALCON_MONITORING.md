@@ -540,6 +540,47 @@ Q='(probe_ssl_earliest_cert_expiry - time()) / 86400'
 ssh $FALCON "curl -s '$VM/api/v1/query' --data-urlencode 'query=$Q'"
 ```
 
+## Listener restrictions (nix-mm6.18)
+
+- VictoriaMetrics (`8428`), VictoriaLogs (`9428`) and SNMP exporter (`9116`)
+  bind to `127.0.0.1`. The metrics and logs HTTPS vhosts still proxy to their
+  backends; Grafana datasource URLs are unchanged.
+- Device syslog (`10514` and `10516`, TCP and UDP) permits local traffic and
+  IPv4 traffic from `10.0.0.0/24` arriving on `enp1s0` for `10.0.0.50`. The
+  interface, address and subnet were confirmed on Falcon. Devices keep their
+  existing destination and format; if the LAN addressing changes, update the
+  filter alongside the device destinations. Syslog is not authenticated;
+  hosts on the permitted LAN can still submit entries.
+- VictoriaTraces (`10428`) keeps its wildcard bind so local Grafana and remote
+  OTLP relays can use loopback and Tailscale without a fixed tailnet address.
+  Ingress is limited to `lo` and `tailscale0`, in addition to the existing
+  systemd address allowlist.
+
+The `inet falcon_ingestion` nftables table drops only the listed ingestion
+traffic. It does not enable the general NixOS firewall or flush unrelated
+rules. The D-8 snapshot above predates these changes; Dagu is outside this
+listener change.
+
+**Read-only verification after an approved Falcon deploy:**
+
+1. On Falcon, inspect `ss -ltnup`, `sudo nft list table inet falcon_ingestion`
+   and `systemctl is-active nftables alloy victoriatraces`. Expect loopback
+   binds for `8428`, `9428` and `9116`; the filtered sockets may still appear
+   wildcard-bound. Check `/health` on the three local Victoria backends and
+   `/metrics` on the local SNMP exporter.
+2. From a LAN client, attempt direct TCP connections to Falcon's LAN address
+   on `8428`, `9428`, `9116` and `10428`; none should connect. From an authorized
+   tailnet client, verify `http://falcon:10428/health` succeeds but the three
+   loopback-only ports and both syslog TCP ports are unreachable.
+3. Verify `/health` on `https://metrics.kube-stack.org` and
+   `https://logs.kube-stack.org`, then query the three Victoria datasources in
+   Grafana and check `up{job=~"victorialogs|snmp-exporter"}` in VictoriaMetrics.
+4. Confirm normal device traffic still produces fresh `job:syslog*` records in
+   VictoriaLogs. Compare timestamps against the rollout so historical entries
+   are not mistaken for successful delivery. Check the nftables drop counters
+   for blocked traffic; a UDP send returning success is not evidence of
+   delivery.
+
 ## Discord notifications (nix-mm6.8)
 
 Owned by `grafana/fragments/notifications.nix` (options under
