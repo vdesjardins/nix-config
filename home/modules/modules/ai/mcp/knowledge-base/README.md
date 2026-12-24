@@ -52,8 +52,8 @@ documents the workflow for agents:
 
 - Find notes with `search_notes` / `list_notes`, then read with `read_note`.
 - Write or edit plain `.md` notes directly under `writable_paths` (e.g.
-  `~/Documents/Obsidian/main/notes/`) using relative Markdown links and no
-  symlinks or `.gitkeep` files.
+  `~/Documents/Obsidian/main/notes/`) using flat YAML frontmatter,
+  `[[wikilinks]]`, one note per concept, and no symlinks or `.gitkeep` files.
 - Cite notes using vault-relative paths: `notes/path/to/note.md#Heading`
   (preferred) or `notes/path/to/note.md:L12-L24`.
 
