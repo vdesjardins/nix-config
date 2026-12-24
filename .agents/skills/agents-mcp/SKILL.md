@@ -29,6 +29,11 @@ per-agent links or entries in a provider.
 - Consumers: an agent module renders `modules.ai.registry.resolveMcp "<agent>"`
   in its own schema. Do not read sibling `modules.ai.agents` settings.
 
+## Telemetry
+
+- Keep prompt text, tool details and tool content out of agent telemetry by
+  default.
+
 ## MCP modules
 
 - Path `home/modules/modules/ai/mcp/<name>/default.nix`, option

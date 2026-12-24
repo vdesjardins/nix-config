@@ -45,8 +45,7 @@ Why: ADRs in [docs/adr](../../../docs/adr/) with `area: modules`.
   privileged settings in the host configuration.
 - List `default.target` in `WantedBy` for a user unit that follows a service; a
   switch starts only units wanted by an active target.
-- A variable on the Dagu service reaches a step only if
-  `DAGU_ENV_PASSTHROUGH_PREFIXES` covers it.
+- For `falcon` services see the `falcon` skill; for Dagu see `automation`.
 
 ## State and secrets
 
@@ -64,8 +63,5 @@ Why: ADRs in [docs/adr](../../../docs/adr/) with `area: modules`.
 | Google Drive mount | The mount is read-write; never replace an existing rclone config | [README](../../../home/modules/modules/services/google-drive/README.md) |
 | SQLite backups | Keep them as user services with host lingering | [README](../../../home/modules/modules/services/sqlite-backups/README.md) |
 | Spotifyd | Keep the pre-start network wait; a user unit cannot order on system `network-online.target` | [README](../../../home/modules/modules/shell/tools/spotifyd/README.md) |
-| Atuin server (falcon) | Tailnet only: no nginx, LAN or Funnel; registration stays closed | [README](../../../hosts/modules/linux/shared/atuin/README.md) |
-| ESPHome | The dashboard has no login: keep it on loopback | [README](../../../hosts/modules/linux/shared/esphome/README.md) |
-| Grafana alerting | One fragment per monitoring track; no secrets, use `$__file{...}` | [README](../../../hosts/modules/linux/shared/grafana/fragments/README.md) |
 
 Validate as the `testing` skill describes.

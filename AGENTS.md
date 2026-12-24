@@ -99,6 +99,8 @@ Read the matching skill before changing an area:
 - Agents, skills, MCP servers: `.agents/skills/agents-mcp/SKILL.md`
 - Window managers, keybindings, terminals:
   `.agents/skills/desktop/SKILL.md`
+- The falcon server: `.agents/skills/falcon/SKILL.md`
+- Updaters, Dagu workflows, CI: `.agents/skills/automation/SKILL.md`
 
 The `project-skills` hook fails when a skill names a path that no longer exists
 or a module README is linked from no skill.
