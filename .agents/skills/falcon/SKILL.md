@@ -36,6 +36,9 @@ Host entry point: `hosts/modules/linux/configurations/falcon.nix`.
   a root- or service-owned runtime file with an activation script.
 - Keep an existing runtime file when Passage cannot be read, and restart the
   consumer with a path unit when the file changes.
+- Check which config fields a consumer expands before leaving a placeholder in
+  them: a syntax check passes on a literal `${VAR}`. `snmp_exporter` skips
+  `community`, so it is rendered at service start.
 - Do not create Passage entries or rotate credentials; document the step.
 
 ## Monitoring

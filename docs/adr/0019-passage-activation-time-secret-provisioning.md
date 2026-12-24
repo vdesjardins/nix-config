@@ -39,7 +39,9 @@ closure transfer (`nixos-rebuild` / `make falcon/apply`).
   file if a later activation cannot read `passage`).
 - **Reloads on rotation**: services that read secret files only at startup
   (such as Grafana, `snmp-exporter`, and Mosquitto) pair activation scripts with
-  systemd `.path` units that run `try-restart` when runtime files change;
+  systemd `.path` units that run `try-restart` when runtime files change
+  (`snmp-exporter` uses `restart`, to recover a start that failed on a missing
+  secret);
   `users/admin.nix` orders activation via `users.deps`.
 - **Placeholders only in Nix configs**: Nix-store config files hold only
   environment variable names or file indirections (`${SNMP_COMMUNITY_*}`,
