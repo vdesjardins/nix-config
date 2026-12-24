@@ -454,7 +454,8 @@ if sys.argv[2] == "view":
             prompt = calls[names.index("rex")][-1]
             self.assertIn("Do it", prompt)
             self.assertIn("Body text", prompt)
-            self.assertIn("bd close nix-abc", prompt)
+            self.assertIn("Do not close it yourself", prompt)
+            self.assertNotIn("bd close", prompt)
 
     def test_failed_claim_does_not_block_dispatch(self) -> None:
         with tempfile.TemporaryDirectory() as td:
