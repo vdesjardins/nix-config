@@ -1,4 +1,4 @@
-{...}: let
+{lib, ...}: let
   username = "admin";
   hostname = "falcon";
 in {
@@ -41,9 +41,31 @@ in {
 
   system.stateVersion = "24.11";
 
-  networking.hostName = hostname;
+  networking = {
+    hostName = hostname;
+    firewall.enable = false;
+    nftables = {
+      enable = true;
+      tables.falcon_ingestion = {
+        family = "inet";
+        content = ''
+          chain input {
+            type filter hook input priority filter; policy accept;
+            iifname "lo" accept
+            iifname "enp1s0" ip saddr 10.0.0.0/24 ip daddr 10.0.0.50 meta l4proto { tcp, udp } th dport { 10514, 10516 } accept
+            meta l4proto { tcp, udp } th dport { 10514, 10516 } counter drop
+            iifname != "tailscale0" tcp dport 10428 counter drop
+          }
+        '';
+      };
+    };
+  };
 
-  networking.firewall.enable = false;
+  # Do not start wildcard listeners if the ingress filter failed to load.
+  systemd.services = lib.genAttrs ["alloy" "victoriatraces"] (_: {
+    bindsTo = ["nftables.service"];
+    after = ["nftables.service"];
+  });
 
   modules = {
     atuinServer.enable = true;

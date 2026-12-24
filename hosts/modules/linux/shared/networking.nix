@@ -1,4 +1,4 @@
-{...}: {
+{lib, ...}: {
   networking = {
     useDHCP = false;
     enableIPv6 = true;
@@ -16,5 +16,5 @@
     };
   };
 
-  networking.nftables.enable = false;
+  networking.nftables.enable = lib.mkDefault false;
 }
