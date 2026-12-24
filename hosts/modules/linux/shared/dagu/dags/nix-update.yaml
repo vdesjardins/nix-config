@@ -23,7 +23,7 @@ steps:
   - name: prepare_repo
     run: |
       set -euo pipefail
-      rm -f /var/lib/dagu/formatter-notes.txt /var/lib/dagu/ai-fix-notes.md /var/lib/dagu/validate-issues.txt /var/lib/dagu/failed-step.txt /var/lib/dagu/validate-step-*.log /var/lib/dagu/update-packages-issues.txt /var/lib/dagu/ai-assisted /var/lib/dagu/commit-msg.txt /var/lib/dagu/last-update-result.json /var/lib/dagu/last-update-result.json.tmp /var/lib/dagu/flake-release-update.json /var/lib/dagu/flake-release-update.json.tmp /var/lib/dagu/flake-release-update-summary.txt /var/lib/dagu/flake-release-update-stderr.log /var/lib/dagu/lock-failure-diagnostic.txt /var/lib/dagu/changed-files.txt /var/lib/dagu/pr-body.md
+      rm -f /var/lib/dagu/formatter-notes.txt /var/lib/dagu/ai-fix-notes.md /var/lib/dagu/validate-issues.txt /var/lib/dagu/failed-step.txt /var/lib/dagu/validate-step-*.log /var/lib/dagu/update-packages-issues.txt /var/lib/dagu/ai-assisted /var/lib/dagu/commit-msg.txt /var/lib/dagu/last-update-result.json /var/lib/dagu/last-update-result.json.tmp /var/lib/dagu/flake-release-update.json /var/lib/dagu/flake-release-update.json.tmp /var/lib/dagu/flake-release-update-summary.txt /var/lib/dagu/flake-release-update-stderr.log /var/lib/dagu/lock-failure-diagnostic.txt /var/lib/dagu/beads-failure.txt /var/lib/dagu/changed-files.txt /var/lib/dagu/pr-body.md
       if [ ! -d /var/lib/nix-auto-update/repo/.git ]; then
         mkdir -p /var/lib/nix-auto-update
         git clone https://github.com/vdesjardins/nix-config.git /var/lib/nix-auto-update/repo
@@ -34,9 +34,18 @@ steps:
       git fetch origin main
       git checkout -f -B chore/nix-update origin/main
 
-  - name: update_flake_releases
+  # Without Beads, workarounds go untracked, so stop before changing anything.
+  - name: check_beads
     depends:
       - prepare_repo
+    working_dir: /var/lib/nix-auto-update/repo
+    run: |
+      env PYTHONPATH=scripts/flake-release-updater \
+        python3 -P -s -m flake_release_updater.beads_check
+
+  - name: update_flake_releases
+    depends:
+      - check_beads
     preconditions:
       - condition: "${UPDATE_FLAKE}"
         expected: "true"
@@ -327,16 +336,22 @@ steps:
       RESULT_FILE=/var/lib/dagu/last-update-result.json
       PR_URL=$(nu -c "open $RESULT_FILE | get pr_url")
       SUMMARY=$(nu -c "open $RESULT_FILE | get summary")
-      PAYLOAD=$(PR_URL="$PR_URL" SUMMARY="$SUMMARY" nu -c '{content: $"**Nix Update Ready for Review**\n- **Status:** ($env.SUMMARY)\n- **PR:** ($env.PR_URL)\n- **Dagu:** https://dagu.kube-stack.org"} | to json --raw')
+      WARNING=""
+      if [ -s /var/lib/dagu/beads-failure.txt ]; then
+        WARNING=$'\n- **Follow-up beads NOT filed:** '"$(cat /var/lib/dagu/beads-failure.txt)"
+      fi
+      PAYLOAD=$(PR_URL="$PR_URL" SUMMARY="$SUMMARY" WARNING="$WARNING" nu -c '{content: $"**Nix Update Ready for Review**\n- **Status:** ($env.SUMMARY)\n- **PR:** ($env.PR_URL)\n- **Dagu:** https://dagu.kube-stack.org($env.WARNING)"} | to json --raw')
       curl -sfS -X POST -H 'Content-Type: application/json' -d "$PAYLOAD" "$DISCORD_WEBHOOK"
 
 handler_on:
   failure:
     run: |
       DIAG=""
-      if [ -s /var/lib/dagu/lock-failure-diagnostic.txt ]; then
-        DIAG=$(cat /var/lib/dagu/lock-failure-diagnostic.txt)
-      fi
+      for file in /var/lib/dagu/lock-failure-diagnostic.txt /var/lib/dagu/beads-failure.txt; do
+        if [ -s "$file" ]; then
+          DIAG+="$(cat "$file")"$'\n'
+        fi
+      done
       PAYLOAD=$(DIAG="$DIAG" nu -c '{content: (if ($env.DIAG | is-empty) { "**Nix Update Failed on `falcon`**\n- **Dagu:** https://dagu.kube-stack.org" } else { $"**Nix Update Failed on `falcon`**\n- **Detail:** ($env.DIAG | str trim)\n- **Dagu:** https://dagu.kube-stack.org" })} | to json --raw')
       curl -sfS -X POST -H 'Content-Type: application/json' -d "$PAYLOAD" "$DISCORD_WEBHOOK"
 
@@ -381,6 +396,7 @@ steps:
         When you discover an issue that can be deferred or apply a temporary workaround to finish the update (such as disabling a package that no longer compiles, skipping or relaxing failing tests, or pinning/reverting a broken dependency), track it in Beads (`bd`):
         - First check existing open beads (`bd list --status=open --json`) to see if an open bead already tracks the problem.
         - If an open bead already exists, update it (`bd update <id> --append-notes "..."`) rather than filing a duplicate; otherwise create a new follow-up bead with `bd create` (non-interactively; never run `bd edit`).
+        - If a `bd` command fails, retry it with increasing delays. A failed `bd create` may still have succeeded, so run `bd list` again before retrying it to avoid a duplicate.
         - Each follow-up bead must identify the affected package/module and triggering update, describe the failure and any temporary workaround applied, and state what must be fixed or verified to restore and re-enable the original package or tests.
         - Under **Follow-up beads** in `/var/lib/dagu/ai-fix-notes.md`, reference each created or updated open bead ID alongside the workaround (or note clearly if `bd` could not be reached so a human can file it).
         These notes are public PR text: omit credentials, environment values, and raw logs.

@@ -127,7 +127,8 @@ def test_dag_structure_ordering_and_gating() -> None:
 
     assert fix_dag["name"] == "fix-and-validate"
     assert "update_flake_releases" in steps
-    assert steps["update_flake_releases"]["depends"] == ["prepare_repo"]
+    assert steps["check_beads"]["depends"] == ["prepare_repo"]
+    assert steps["update_flake_releases"]["depends"] == ["check_beads"]
     assert steps["update_flake"]["depends"] == ["update_flake_releases"]
     assert steps["update_packages"]["depends"] == ["update_flake"]
 
@@ -978,3 +979,15 @@ def test_dag_upgrade_research_cannot_fail_the_update(outcome: str) -> None:
     assert not failed
     assert statuses["commit_and_pr"] == "success"
     assert statuses["notify_discord"] == "success"
+
+
+def test_dag_unreachable_beads_stops_before_any_change() -> None:
+    main_dag, _ = _load_dag_docs()
+    statuses, failed = _simulate_dag(
+        main_dag,
+        params={"UPDATE_FLAKE": "true", "UPDATE_PACKAGES": "true"},
+        step_outcomes={"check_beads": "failure"},
+    )
+    assert failed
+    assert statuses["update_flake_releases"] == "not_run"
+    assert "beads_check" in _step_map(main_dag)["check_beads"]["run"]
