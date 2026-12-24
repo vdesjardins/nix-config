@@ -112,6 +112,8 @@ in {
         environment = {
           BEADS_DOLT_SERVER_HOST = "falcon.cerberus-pollux.ts.net";
           BEADS_DOLT_SERVER_PORT = "3307";
+          # Dagu strips host variables from steps; without these bd dials port 0.
+          DAGU_ENV_PASSTHROUGH_PREFIXES = "BEADS_";
           DAGU_HOME = daguDir;
           DAGU_DAGS = "${daguDir}/dags";
           DAGU_HOST = "127.0.0.1";
