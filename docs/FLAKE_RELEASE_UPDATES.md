@@ -286,7 +286,14 @@ stable-input advancement runs inside the existing scheduled workflow:
 1. `prepare_repo`: Resets `/var/lib/nix-auto-update/repo` to `origin/main` on
    branch `chore/nix-update` and cleans transient artifacts under
    `/var/lib/dagu/`.
-2. `update_flake_releases` *(gated on `UPDATE_FLAKE == "true"`)*: Runs
+2. `check_beads`: Queries Beads, retrying with backoff for about two minutes.
+   If it stays unreachable, the run stops before changing anything, and the
+   Discord failure notification carries the reason
+   (`/var/lib/dagu/beads-failure.txt`). `research_upgrades` repeats the check
+   before and after its agent and adds a warning to the success notification.
+   Dagu strips host variables from steps, so the `BEADS_*` settings reach `bd`
+   only through `DAGU_ENV_PASSTHROUGH_PREFIXES` on the Dagu service.
+3. `update_flake_releases` *(gated on `UPDATE_FLAKE == "true"`)*: Runs
    `./infra.nu flake-release-update apply` against
    `/var/lib/nix-auto-update/repo` (`--format json --token-env GH_TOKEN`),
    then validates and summarizes the JSON report in a second `nix develop`
@@ -299,14 +306,14 @@ stable-input advancement runs inside the existing scheduled workflow:
    `/var/lib/dagu/flake-release-update.json.tmp` without publishing the final
    report or running `update_flake`'s lock-failure diagnostic; inspect the Dagu
    step log in that case).
-3. `update_flake` *(gated on `UPDATE_FLAKE == "true"`)*: Runs
+4. `update_flake` *(gated on `UPDATE_FLAKE == "true"`)*: Runs
    `nix flake update`. If this fails after `update_flake_releases` advanced
    `flake.nix`, `workflow_report --lock-failure-diagnostic` emits an explicit
    diagnostic to stderr and `/var/lib/dagu/lock-failure-diagnostic.txt` (also
    surfaced in the Discord failure notification).
-4. `update_packages` *(gated on `UPDATE_PACKAGES == "true"`)*: Runs
+5. `update_packages` *(gated on `UPDATE_PACKAGES == "true"`)*: Runs
    `./infra.nu nix-update`.
-5. `check_changes` -> `validate` (`prek run -a` + `falcon`/`v` NixOS and
+6. `check_changes` -> `validate` (`prek run -a` + `falcon`/`v` NixOS and
    Home Manager builds) -> `pi_fix_1..3` (only on validation/package issues) ->
    `assert_clean` -> `generate_commit_msg` -> `commit_and_pr` ->
    `notify_discord`.

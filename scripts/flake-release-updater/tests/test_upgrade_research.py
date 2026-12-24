@@ -114,3 +114,14 @@ def test_repository_markers_follow_convention() -> None:
     ]
     assert lines
     assert not [line for line in lines if not re.search(strict, line)]
+
+
+def test_unreachable_beads_fails_before_the_agent_runs(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stub(sandbox / "bin" / "bd", "echo 'Error: down' >&2; exit 1")
+    monkeypatch.setattr("time.sleep", lambda _: None)
+
+    assert _run(sandbox) == 1
+    assert not (sandbox / "state" / "prompt").exists()
+    assert "Error: down" in (sandbox / "state" / "beads-failure.txt").read_text()

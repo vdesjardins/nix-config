@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .beads_check import check as check_beads
 from .workflow_report import _safe_inline_code, _safe_text
 
 LABEL = "upgrade-followup"
@@ -102,11 +103,18 @@ def main(argv: list[str] | None = None) -> int:
         find_markers(args.repo), state_dir=args.state_dir, ids_path=ids_path
     )
 
+    # The agent exits 0 even when it cannot reach bd, so probe on both sides of it.
+    if not check_beads(args.repo, args.state_dir):
+        return 1
+
     failure = None
     try:
         run_agent(args.repo, prompt, model=args.model, thinking=args.thinking)
     except (OSError, subprocess.SubprocessError) as error:
         failure = error
+
+    if not check_beads(args.repo, args.state_dir):
+        return 1
 
     # Beads filed before an agent failure are still worth listing.
     if beads := listed_beads(args.repo, ids_path):
