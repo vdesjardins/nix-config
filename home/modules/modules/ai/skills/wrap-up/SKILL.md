@@ -1,6 +1,6 @@
 ---
 name: wrap-up
-description: Use when wrapping up a finished branch or PR — waits for required remote checks and merge prerequisites on the current head commit before merging, removes the local worktree and branch only after a confirmed merge, and updates any linked remote ticket with what was done and the PR reference.
+description: Use when wrapping up a finished branch or PR — waits for required remote checks and merge prerequisites on the current head commit before merging, removes the local worktree and branch only after a confirmed merge, closes completed beads after the merge and before removing the worktree, and updates any linked remote ticket with what was done and the PR reference.
 ---
 
 # Wrap Up
@@ -13,8 +13,9 @@ request has been opened:
 1. **Wait for checks and merge the remote PR** — verify the exact PR head
    commit, wait for all required remote checks and merge prerequisites to
    succeed, merge without bypassing protections, and confirm `MERGED`.
-2. **Clean up local git state** — remove the worktree (if in one) and delete
-   the local branch, only after the PR is confirmed `MERGED`.
+2. **Close beads and clean up local git state** — only after the PR is
+   confirmed `MERGED`: close the completed beads, then remove the worktree (if
+   in one) and delete the local branch.
 3. **Update the remote ticket system** — if a ticket/issue is linked, ensure it
    references what was done and which PR landed the change.
 4. **Report outcome** — summarize PR merge status, cleanup, and ticket updates.
@@ -79,12 +80,24 @@ different provider without a configured CLI, stop and report the gap.
      still `OPEN`, stop and report the current state without removing the
      worktree or local branch.
 
-## Step 2: Remove Worktree and Delete Local Branch
+## Step 2: Close Beads, Remove Worktree, Delete Local Branch
 
 Run this step only after the remote PR is confirmed `MERGED`, or when Step 1
 reported `no_pr`. An open PR never reaches this step.
 
-1. **Run the deterministic cleanup helper** (`scripts/cleanup_worktree.py` from
+1. **Identify the beads this PR completes** from the task prompt, branch name,
+   commits and PR body. Pass each as `--close-bead <id>` to the helper below.
+   Leave out beads the PR only partly delivers and report them as left open.
+   With no PR (e.g. research), close a bead only after the user confirms the
+   work is done: first make sure its findings are in the bead's notes (`bd
+   update <id> --append-notes "..."`), then also pass `--close-reason "<what
+   was concluded>"`. Without that confirmation, omit `--close-bead` and report
+   the bead as left open. Do not run `bd close` yourself: the helper closes
+   each bead (reason: the PR URL, or `--close-reason` with no PR), from inside
+   the worktree (which holds the Beads configuration), verifies it with `bd
+   show`, and only then removes anything.
+
+2. **Run the deterministic cleanup helper** (`scripts/cleanup_worktree.py` from
    this skill's directory) while staying in the target repository checkout,
    passing the exact PR URL or number verified in Step 1 (omit it when there is
    no PR; the helper then uses the current branch, or `--branch`). With no PR
@@ -101,10 +114,10 @@ reported `no_pr`. An open PR never reaches this step.
 
    ```bash
    <skill-dir>/scripts/cleanup_worktree.py \
-     [--dry-run] --prune <pr-url-or-number>
+     [--dry-run] --prune [--close-bead <id>]... [--close-reason <text>] [<pr-url-or-number>]
    ```
 
-2. **Handle the helper's JSON output and exit code**:
+3. **Handle the helper's JSON output and exit code**:
    - **`status: "cleaned"` or `"already_clean"` (exit 0)**: Worktree (if any)
      and local branch are cleaned up. Use `main_repo_path` as the working
      directory for subsequent commands; the original directory may be gone.
@@ -114,12 +127,16 @@ reported `no_pr`. An open PR never reaches this step.
      `CLOSED`), no PR exists and the branch has commits missing from the base
      branch (`unmerged_commits`), local tip does not match `headRefOid`, worktree/branch
      mismatch, locked worktree, or tracked changes or non-ignored
-     untracked files (`dirty_worktree`): **Stop and report the exact
-     reason.** Leave the worktree and local branch intact.
+     untracked files (`dirty_worktree`), or a bead that could not be closed
+     (`bead_close_failed`): **Stop and report the exact reason.** Leave the
+     worktree and local branch intact; never remove them by hand to get past a
+     failed close.
    - **`status: "error"` (exit 4)** — `gh`, `git`, or OS error: **Stop and
      report the error** without forcing destructive cleanup.
 
 ## Step 3: Update Remote Ticket System (If Relevant)
+
+Beads are already handled by Step 2; this step covers other trackers.
 
 1. Look for a ticket or issue reference in:
    - The branch name (e.g., `eng-123-...`, `issue-42-...`)
@@ -143,4 +160,5 @@ Provide a concise summary covering:
   and merge method; "no PR" when none existed; or the exact
   blocker/timeout/error if stopped.
 - **Cleanup**: worktree removal and local/remote branch deletion status.
-- **Ticket**: updated ticket link/ID, or why no ticket update was needed.
+- **Ticket**: closed beads (`closed_beads`) or updated ticket link/ID, or why
+  nothing was closed or updated.

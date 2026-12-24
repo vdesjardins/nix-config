@@ -17,12 +17,17 @@ Deterministic stdlib-only helper for Step 2 of wrap-up:
      the linked worktree. Safely removes the linked worktree and deletes the local branch (`git branch -d`,
      falling back to CAS `git update-ref -d refs/heads/<branch> <headRefOid>`
      only after `MERGED` and `headRefOid` match are confirmed).
+  7. With `--close-bead`, closes the bead and verifies it is closed after all
+     checks pass and before any mutation: the linked worktree holds the Beads
+     configuration, so a failed close leaves it in place. Without a PR (e.g.
+     research), closing also requires `--close-reason`.
 
 Exit codes:
   0: Cleanup completed (`cleaned`), already clean (`already_clean`), or
      dry-run succeeded (`dry_run`).
   2: Blocked by non-transient state (PR not MERGED, OID/branch mismatch, dirty
-     worktree, locked worktree, bare repo, or branch checked out elsewhere).
+     worktree, locked worktree, bare repo, branch checked out elsewhere, or a
+     bead that could not be closed).
   4: CLI/API/git/OS error (e.g. missing `gh`/`git`, API failure, invalid JSON,
      not a git repo).
 """
@@ -110,6 +115,7 @@ class CleanupOutcome:
     pruned: bool = False
     dry_run: bool = False
     planned_commands: list[str] = field(default_factory=list)
+    closed_beads: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         payload: dict[str, Any] = {
@@ -131,6 +137,7 @@ class CleanupOutcome:
             "branch_delete_force": self.branch_delete_force,
             "pruned": self.pruned,
             "dry_run": self.dry_run,
+            "closed_beads": self.closed_beads,
         }
         if self.planned_commands:
             payload["planned_commands"] = self.planned_commands
@@ -424,6 +431,43 @@ def synthesize_no_pr(
     }, None
 
 
+def bead_status(runner: CommandRunner, cwd: Path, bead: str) -> str | None:
+    res = runner(["bd", "show", bead, "--json"], cwd=cwd)
+    if res.returncode != 0:
+        return None
+    try:
+        data = json.loads(res.stdout)
+        if isinstance(data, list):
+            data = data[0]
+        return str(data["status"])
+    except (json.JSONDecodeError, IndexError, KeyError, TypeError):
+        return None
+
+
+def bead_close_cmd(bead: str, reason: str) -> list[str]:
+    return ["bd", "close", bead, "--reason", reason]
+
+
+def close_beads(
+    runner: CommandRunner, cwd: Path, beads: list[str], reason: str
+) -> tuple[list[str], str | None]:
+    """Return (beads confirmed closed, error for the first one that is not)."""
+    closed: list[str] = []
+    for bead in beads:
+        if bead_status(runner, cwd, bead) != "closed":
+            res = runner(bead_close_cmd(bead, reason), cwd=cwd)
+            status = bead_status(runner, cwd, bead)
+            if res.returncode != 0 or status != "closed":
+                detail = (res.stderr or res.stdout).strip()
+                return closed, (
+                    f"Could not close bead {bead} (status: {status or 'unknown'}): "
+                    f"{detail or 'no output'}. The worktree and local branch were "
+                    "left intact."
+                )
+        closed.append(bead)
+    return closed, None
+
+
 def run_cleanup(
     *,
     pr_ref: str | None = None,
@@ -434,6 +478,8 @@ def run_cleanup(
     process_cwd: Path | None = None,
     dry_run: bool = False,
     prune: bool = False,
+    close_bead: list[str] | None = None,
+    close_reason: str | None = None,
     runner: CommandRunner = default_runner,
 ) -> CleanupOutcome:
     actual_process_cwd = _resolve_path(
@@ -548,6 +594,36 @@ def run_cleanup(
             dry_run=dry_run,
         )
 
+    beads = close_bead or []
+    reason = (close_reason or "").strip()
+    refusal: tuple[str, str] | None = None
+    if beads and pr_state == "MERGED":
+        if reason:
+            refusal = (
+                "close_reason_with_merged_pr",
+                "A merged PR is its own close reason; re-run without --close-reason.",
+            )
+        reason = f"Merged in {pr_url}"
+    elif beads and not reason:
+        refusal = (
+            "bead_close_requires_merged_pr",
+            "No merged PR. Pass --close-reason only if the user confirmed the work "
+            "is done; otherwise re-run without --close-bead to leave beads open.",
+        )
+    if refusal:
+        return CleanupOutcome(
+            status="blocked",
+            reason=refusal[0],
+            message=refusal[1],
+            exit_code=2,
+            pr_state=pr_state,
+            head_oid=head_oid,
+            branch=str(head_ref),
+            base_branch=base_ref,
+            main_repo_path=str(main_repo),
+            dry_run=dry_run,
+        )
+
     target_branch = str(head_ref)
     if branch and branch != target_branch:
         return CleanupOutcome(
@@ -653,7 +729,27 @@ def run_cleanup(
 
     # 6. Idempotent repeat run: check BEFORE cleanliness of unrelated main_repo
     if target_worktree is None and not branch_exists:
-        planned = [_shell_cmd(["git", "fetch", "--prune"])] if prune else []
+        planned = [_shell_cmd(bead_close_cmd(b, reason)) for b in beads]
+        if prune:
+            planned.append(_shell_cmd(["git", "fetch", "--prune"]))
+        closed: list[str] = []
+        if beads and not dry_run:
+            closed, close_err = close_beads(runner, main_repo, beads, reason)
+            if close_err:
+                return CleanupOutcome(
+                    status="blocked",
+                    reason="bead_close_failed",
+                    message=close_err,
+                    exit_code=2,
+                    pr_number=pr_number,
+                    pr_url=pr_url,
+                    pr_state=pr_state,
+                    head_oid=head_oid,
+                    branch=target_branch,
+                    base_branch=base_ref,
+                    main_repo_path=str(main_repo),
+                    closed_beads=closed,
+                )
         pruned = False
         if prune and not dry_run:
             prune_res = runner(["git", "fetch", "--prune"], cwd=main_repo)
@@ -691,6 +787,7 @@ def run_cleanup(
             pruned=pruned,
             dry_run=dry_run,
             planned_commands=planned if dry_run else [],
+            closed_beads=closed,
         )
 
     # 7. Verify local branch tip and worktree HEAD match PR headRefOid
@@ -858,7 +955,7 @@ def run_cleanup(
         and not is_ancestor(runner, main_repo, local_oid, merge_check_ref)
     )
 
-    planned: list[str] = []
+    planned: list[str] = [_shell_cmd(bead_close_cmd(b, reason)) for b in beads]
     if checkout_target:
         planned.append(_shell_cmd(["git", "checkout", checkout_target]))
     if target_worktree is not None:
@@ -897,6 +994,28 @@ def run_cleanup(
         )
 
     # 11. Execute verified plan
+    closed_beads, close_err = close_beads(
+        runner, target_worktree or main_repo, beads, reason
+    )
+    if close_err:
+        return CleanupOutcome(
+            status="blocked",
+            reason="bead_close_failed",
+            message=close_err,
+            exit_code=2,
+            pr_number=pr_number,
+            pr_url=pr_url,
+            pr_state=pr_state,
+            head_oid=head_oid,
+            branch=target_branch,
+            base_branch=base_ref,
+            is_linked_worktree=is_linked,
+            worktree_path=str(target_worktree) if target_worktree else None,
+            main_repo_path=str(main_repo),
+            cwd_in_worktree=cwd_in_worktree,
+            closed_beads=closed_beads,
+        )
+
     if checkout_target:
         co_res = runner(["git", "checkout", checkout_target], cwd=main_repo)
         if co_res.returncode != 0:
@@ -915,6 +1034,7 @@ def run_cleanup(
                 is_linked_worktree=is_linked,
                 worktree_path=str(target_worktree) if target_worktree else None,
                 main_repo_path=str(main_repo),
+                closed_beads=closed_beads,
             )
 
     worktree_removed = False
@@ -939,6 +1059,7 @@ def run_cleanup(
                 is_linked_worktree=True,
                 worktree_path=str(target_worktree),
                 main_repo_path=str(main_repo),
+                closed_beads=closed_beads,
             )
         worktree_removed = True
 
@@ -971,6 +1092,7 @@ def run_cleanup(
                     is_linked_worktree=is_linked,
                     worktree_path=str(target_worktree) if target_worktree else None,
                     main_repo_path=str(main_repo),
+                    closed_beads=closed_beads,
                     worktree_removed=worktree_removed,
                 )
             branch_deleted = True
@@ -995,6 +1117,7 @@ def run_cleanup(
                 is_linked_worktree=is_linked,
                 worktree_path=str(target_worktree) if target_worktree else None,
                 main_repo_path=str(main_repo),
+                closed_beads=closed_beads,
                 worktree_removed=worktree_removed,
                 branch_deleted=branch_deleted,
                 branch_delete_force=branch_delete_force,
@@ -1015,6 +1138,7 @@ def run_cleanup(
         is_linked_worktree=is_linked,
         worktree_path=str(target_worktree) if target_worktree else None,
         main_repo_path=str(main_repo),
+        closed_beads=closed_beads,
         worktree_removed=worktree_removed,
         branch_deleted=branch_deleted,
         branch_delete_force=branch_delete_force,
@@ -1067,6 +1191,20 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="Also run `git fetch --prune` after cleanup.",
     )
+    parser.add_argument(
+        "--close-bead",
+        action="append",
+        default=[],
+        metavar="ID",
+        help="Bead completed by the merged PR (repeatable). Closed and verified "
+        "before cleanup; cleanup is blocked if it cannot be closed.",
+    )
+    parser.add_argument(
+        "--close-reason",
+        default=None,
+        help="Close reason for --close-bead when there is no PR; pass only after "
+        "the user confirms the work is done.",
+    )
     return parser.parse_args(argv)
 
 
@@ -1080,6 +1218,8 @@ def main(argv: list[str] | None = None) -> int:
         cwd=Path(args.cwd) if args.cwd else None,
         dry_run=args.dry_run,
         prune=args.prune,
+        close_bead=args.close_bead,
+        close_reason=args.close_reason,
     )
     print(json.dumps(outcome.to_dict(), indent=2))
     return outcome.exit_code
