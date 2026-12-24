@@ -1,16 +1,10 @@
 {
   config,
-  lib,
   pkgs,
   ...
 }: let
   cfg = config.services.alloy;
-  baseConfig = ./config;
-  mergedConfig = pkgs.runCommand "alloy-config" {} ''
-    mkdir -p $out
-    cp ${baseConfig}/*.alloy $out/
-    ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: file: ''cp ${file} "$out/${name}.alloy"'') cfg.extraConfigFiles)}
-  '';
+  mergedConfig = import ./merge-config.nix pkgs ./config cfg.extraConfigFiles;
 in {
   imports = [./options.nix];
 
