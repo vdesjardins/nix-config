@@ -250,22 +250,27 @@ in {
 
   assertions =
     {
-      empty-emits-nothing = noSkills empty == [] && failures empty == [] && empty.modules.ai.registry.roots == {};
-      targets-only-emits-nothing = noSkills targetsOnly == [] && failures targetsOnly == [];
-      skills-only-emits-nothing = noSkills skillsOnly == [] && failures skillsOnly == [];
-      disabled-emits-nothing = noSkills disabled == [] && disabled.modules.ai.registry.roots == {};
+      empty-emits-nothing = noSkills empty == [] && failures empty == [] && empty.modules.ai.registry.roots == {} && empty.home.activation == {};
+      targets-only-emits-nothing = noSkills targetsOnly == [] && failures targetsOnly == [] && targetsOnly.home.activation == {};
+      skills-only-emits-nothing = noSkills skillsOnly == [] && failures skillsOnly == [] && skillsOnly.home.activation == {};
+      disabled-emits-nothing = noSkills disabled == [] && disabled.modules.ai.registry.roots == {} && disabled.home.activation == {};
 
       recursive-target-links-directory-skills-per-file =
         perFile.home.file.".claude/skills/alpha".recursive
         && !(perFile.home.file.".claude/skills/beta/SKILL.md" ? recursive)
         && !(perFile.xdg.configFile."opencode/skills/alpha" ? recursive);
-      only-recursive-targets-replace-directory-links =
-        composed.home.activation
-        == {}
+      active-roots-and-recursive-slots-replace-store-links =
+        composed.home.activation.registrySkillDirectories.before
+        == ["checkLinkTargets"]
+        && lib.hasInfix "/home/test/.claude/skills" composed.home.activation.registrySkillDirectories.data
+        && lib.hasInfix "/home/test/.config/opencode/skills" composed.home.activation.registrySkillDirectories.data
+        && !(lib.hasInfix "/home/test/.claude/skills/alpha" composed.home.activation.registrySkillDirectories.data)
         && perFile.home.activation.registrySkillDirectories.before == ["checkLinkTargets"]
+        && lib.hasInfix "/home/test/.claude/skills" perFile.home.activation.registrySkillDirectories.data
+        && lib.hasInfix "/home/test/.config/opencode/skills" perFile.home.activation.registrySkillDirectories.data
         && lib.hasInfix "/home/test/.claude/skills/alpha" perFile.home.activation.registrySkillDirectories.data
-        && !(lib.hasInfix "beta" perFile.home.activation.registrySkillDirectories.data)
-        && !(lib.hasInfix "opencode" perFile.home.activation.registrySkillDirectories.data);
+        && !(lib.hasInfix "/home/test/.claude/skills/beta" perFile.home.activation.registrySkillDirectories.data)
+        && !(lib.hasInfix "/home/test/.config/opencode/skills/alpha" perFile.home.activation.registrySkillDirectories.data);
 
       independent-providers-compose = lib.all (n: builtins.elem n (installed twoProviders)) [
         ".claude/skills/alpha"

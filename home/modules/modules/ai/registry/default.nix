@@ -68,6 +68,10 @@
 
   linksPerFile = i: i.s.recursive || (i.t.recursive && i.s.layout == "directory");
 
+  # Skill roots that receive at least one skill must be real directories, not
+  # symlinks left over from an earlier generation that linked the whole root.
+  staleRoots = lib.unique (map (i: i.t.abs) unique);
+
   # Slots that may still hold the single directory link of an earlier
   # generation. Home Manager keeps such a link, because the path still exists in
   # the new generation, and then writes through it into the store.
@@ -197,17 +201,26 @@ in {
       conflicts
     );
 
-    home.activation = mkIf (cfg.enable && staleSlots != []) {
+    home.activation = mkIf (cfg.enable && (staleRoots != [] || staleSlots != [])) {
       registrySkillDirectories = {
         after = [];
         before = ["checkLinkTargets"];
-        data = ''
-          for slot in ${lib.escapeShellArgs staleSlots}; do
-            if [[ -L $slot && $(readlink -- "$slot") == ${builtins.storeDir}/*-home-manager-files/* ]]; then
-              run rm $VERBOSE_ARG -- "$slot"
-            fi
-          done
-        '';
+        data =
+          lib.optionalString (staleRoots != []) ''
+            for root in ${lib.escapeShellArgs staleRoots}; do
+              if [[ -L $root && $(readlink -- "$root") == ${builtins.storeDir}/* ]]; then
+                run rm $VERBOSE_ARG -- "$root"
+                run mkdir -p $VERBOSE_ARG -- "$root"
+              fi
+            done
+          ''
+          + lib.optionalString (staleSlots != []) ''
+            for slot in ${lib.escapeShellArgs staleSlots}; do
+              if [[ -L $slot && $(readlink -- "$slot") == ${builtins.storeDir}/*-home-manager-files/* ]]; then
+                run rm $VERBOSE_ARG -- "$slot"
+              fi
+            done
+          '';
       };
     };
 
