@@ -1,0 +1,34 @@
+loki.source.file "audit" {
+  targets = [{"__path__" = "/var/log/audit/audit.log", "host" = AUDIT_HOST, "source" = "audit"}]
+  tail_from_end = true
+  forward_to = [loki.process.audit.receiver]
+}
+
+loki.process "audit" {
+  forward_to = [loki.write.audit.receiver]
+
+  stage.regex {
+    expression = `^(?:node=\S+ )?type=\S+ msg=audit\((?P<audit_time>\d+\.\d+):\d+\):`
+  }
+
+  stage.timestamp {
+    source = "audit_time"
+    format = "Unix"
+    action_on_failure = "skip"
+  }
+
+  // Auditd's enriched fields follow an ASCII group separator after the raw record.
+  stage.regex {
+    expression = `^(?:node=\S+ )?type=SYSCALL msg=audit\([0-9.:]+\): [^\x1d]* key="(?P<audit_key>[A-Za-z0-9_.-]+)"(?:\x1d.*)?$`
+  }
+
+  stage.labels {
+    values = {audit_key = ""}
+  }
+}
+
+loki.write "audit" {
+  endpoint {
+    url = AUDIT_PUSH_URL
+  }
+}

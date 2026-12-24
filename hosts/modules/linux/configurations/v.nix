@@ -38,6 +38,7 @@ in {
   modules = {
     auditd = {
       enable = true;
+      shipTo = "http://falcon:19428/insert/loki/api/v1/push";
       rotation = {
         maxFileSizeMiB = 8;
         files = 7;

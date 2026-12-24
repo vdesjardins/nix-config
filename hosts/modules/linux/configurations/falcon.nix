@@ -1,4 +1,8 @@
-{lib, ...}: let
+{
+  config,
+  lib,
+  ...
+}: let
   username = "admin";
   hostname = "falcon";
   homeAssistantConfigDir = "/data/home-assistant/config";
@@ -56,7 +60,7 @@ in {
             iifname "lo" accept
             iifname "enp1s0" ip saddr 10.0.0.0/24 ip daddr 10.0.0.50 meta l4proto { tcp, udp } th dport { 10514, 10516 } accept
             meta l4proto { tcp, udp } th dport { 10514, 10516 } counter drop
-            iifname != "tailscale0" tcp dport 10428 counter drop
+            iifname != "tailscale0" tcp dport { 10428, 19428 } counter drop
           }
         '';
       };
@@ -70,6 +74,10 @@ in {
       after = ["nftables.service"];
     })
     // {
+      nginx = {
+        bindsTo = ["nftables.service"];
+        after = ["nftables.service"];
+      };
       audit-rules-nixos.unitConfig.RequiresMountsFor = [homeAssistantConfigDir];
     };
 
@@ -80,6 +88,7 @@ in {
 
     auditd = {
       enable = true;
+      shipTo = "http://127.0.0.1:19428/insert/loki/api/v1/push";
       rotation = {
         files = 30;
         maxFileSizeMiB = 64;
@@ -130,6 +139,24 @@ in {
 
   # Audit directory rules need their targets before Podman starts the container.
   systemd.tmpfiles.rules = ["d ${homeAssistantConfigDir} :0755 :root :root - -"];
+
+  # Falcon's ingress filter limits this write-only listener to loopback and Tailscale.
+  services.nginx.virtualHosts.audit-ingest = {
+    listen = [
+      {
+        addr = "0.0.0.0";
+        port = 19428;
+      }
+    ];
+    locations."/".return = "404";
+    locations."= /insert/loki/api/v1/push" = {
+      proxyPass = "http://${config.services.victorialogs.listenAddress}/insert/loki/api/v1/push";
+      extraConfig = ''
+        proxy_set_header AccountID 1;
+        proxy_set_header ProjectID 0;
+      '';
+    };
+  };
 
   services.matterjs-server.extraArgs = ["--primary-interface=enp1s0"];
 
