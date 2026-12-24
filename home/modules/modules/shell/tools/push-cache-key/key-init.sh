@@ -14,13 +14,20 @@ tmp=$(mktemp "$key.XXXXXX")
 trap 'rm -f "$tmp" "$tmp.pub"' EXIT
 
 if "$passage" show "$entry" >"$tmp" 2>/dev/null && [[ -s $tmp ]]; then
-	:
+	if ! ssh-keygen -l -f "$tmp" >/dev/null || ssh-keygen -y -P '' -f "$tmp" >/dev/null 2>&1; then
+		echo 'push-cache-key-init: expected a passphrase-protected SSH key' >&2
+		exit 1
+	fi
 elif [[ $mode == --generate ]]; then
 	rm -f "$tmp"
-	ssh-keygen -q -t ed25519 -N '' -C push-cache -f "$tmp"
+	ssh-keygen -q -t ed25519 -C cache-upload -f "$tmp"
+	if ssh-keygen -y -P '' -f "$tmp" >/dev/null 2>&1; then
+		echo 'push-cache-key-init: a non-empty passphrase is required' >&2
+		exit 1
+	fi
 	"$passage" insert --multiline --force "$entry" <"$tmp"
 	echo "push-cache-key-init: stored the new key in passage at $entry." >&2
-	echo "Add this line to hosts/modules/linux/shared/push-cache.pub and deploy falcon:" >&2
+	echo "Authorize this public key using the cache upload setup instructions:" >&2
 	cat "$tmp.pub" >&2
 else
 	echo "push-cache-key-init: passage entry $entry not found; run push-cache-key-init --generate once" >&2
@@ -28,4 +35,6 @@ else
 fi
 chmod 600 "$tmp"
 mv "$tmp" "$key"
-ssh-keygen -y -f "$key" >"$key.pub"
+if [[ -f $tmp.pub ]]; then
+	mv "$tmp.pub" "$key.pub"
+fi

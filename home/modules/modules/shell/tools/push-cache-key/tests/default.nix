@@ -13,7 +13,7 @@
       {
         modules.shell.tools.push-cache-key = {
           enable = lib.mkForce true;
-          keyFile = "/build/home/.ssh/push-cache_ed25519";
+          keyFile = "/build/home/.ssh/cache-upload_ed25519";
           passagePackage = fake "passage";
         };
       }

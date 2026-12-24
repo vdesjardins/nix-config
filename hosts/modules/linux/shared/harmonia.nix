@@ -7,40 +7,57 @@
   inherit (config.networking) hostName;
   keyDir = "/var/lib/harmonia";
   keyPath = "${keyDir}/cache-priv-key.pem";
-  # Written by `push-cache-key-init --generate`; absent until that has run.
-  pushKeyFile = ./push-cache.pub;
-  pushKeys = lib.optional (builtins.pathExists pushKeyFile) (lib.removeSuffix "\n" (builtins.readFile pushKeyFile));
 in {
-  # The push key can run nothing but the nix daemon, so it needs no touch and
-  # leaks little if stolen.
-  users.users.admin.openssh.authorizedKeys.keys = map (key: ''restrict,command="nix-daemon --stdio" ${key}'') pushKeys;
-
-  services.harmonia.cache = {
-    enable = true;
-    signKeyPaths = [keyPath];
-    settings = {
-      bind = "127.0.0.1:5005";
-    };
+  users.groups.cache-upload = {};
+  users.users.cache-upload = {
+    isSystemUser = true;
+    group = "cache-upload";
+    shell = pkgs.bashInteractive;
   };
 
-  services.nginx = {
-    enable = true;
+  nix.extraOptions = ''
+    !include /etc/nix/cache-upload.conf
+  '';
 
-    virtualHosts."cache.kube-stack.org" = {
-      forceSSL = true;
-      enableACME = true;
-      acmeRoot = null;
+  services = {
+    openssh.extraConfig = lib.mkAfter ''
+      Match User cache-upload
+        AuthorizedKeysFile /etc/ssh/cache-upload.keys
+        AuthenticationMethods publickey
+        DisableForwarding yes
+        PermitTTY no
+        PermitUserRC no
+        ForceCommand ${config.nix.package}/bin/nix-daemon --stdio
+      Match all
+    '';
 
-      locations."/" = {
-        proxyPass = "http://127.0.0.1:5005";
-        extraConfig = ''
-          proxy_set_header Host $host;
-          proxy_redirect http:// https://;
-          proxy_http_version 1.1;
-          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-          proxy_set_header Upgrade $http_upgrade;
-          proxy_set_header Connection $connection_upgrade;
-        '';
+    harmonia.cache = {
+      enable = true;
+      signKeyPaths = [keyPath];
+      settings = {
+        bind = "127.0.0.1:5005";
+      };
+    };
+
+    nginx = {
+      enable = true;
+
+      virtualHosts."cache.kube-stack.org" = {
+        forceSSL = true;
+        enableACME = true;
+        acmeRoot = null;
+
+        locations."/" = {
+          proxyPass = "http://127.0.0.1:5005";
+          extraConfig = ''
+            proxy_set_header Host $host;
+            proxy_redirect http:// https://;
+            proxy_http_version 1.1;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+          '';
+        };
       };
     };
   };
@@ -54,6 +71,7 @@ in {
       mkdir -p ${keyDir}
       chmod 700 ${keyDir}
 
+      umask 077
       if ${pkgs.passage}/bin/passage hosts/${hostName}/harmonia/private-key > ${keyPath}.tmp 2>/dev/null; then
         mv ${keyPath}.tmp ${keyPath}
         chmod 600 ${keyPath}
