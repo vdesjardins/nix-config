@@ -34,6 +34,10 @@ files. Assert actual content inspection and fail-closed unsafe-link handling in
 isolated fixtures using the build-time checks in `checks/skillspector/tests`.
 Home Manager activation does not scan skills.
 
+When running a skill's Python tests directly, set `PYTHONDONTWRITEBYTECODE=1`:
+a leftover `__pycache__` in the skill directory makes the SkillSpector hook
+report `CRITICAL`.
+
 ## Boundaries
 
 - Do not run apply targets unless requested.
