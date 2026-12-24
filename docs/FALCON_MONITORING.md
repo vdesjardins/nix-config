@@ -365,6 +365,7 @@ Collectors write the normalized log `severity` field.
 | nix-mm6.10 log alerts | `log-alerts.nix` |
 | nix-mm6.11 jobs | `jobs.nix` |
 | nix-mm6.12 pipeline | `pipeline.nix` |
+| nix-ap8.4 audit alerts | `audit.nix` |
 
 nix-mm6.4/.5 own `shared/alloy/config/`. nix-mm6.13 is a separate module.
 
@@ -792,3 +793,52 @@ real `snmp_exporter --dry-run --config.expand-environment-variables`) and the
 `falcon` NixOS configuration build pass. Provisioning the `passage` entries,
 rotating credentials on devices/clients, and running `make falcon/apply` remain
 manual operator steps.
+
+## Audit alerting (nix-ap8.4)
+
+Owned by `grafana/fragments/audit.nix` (`modules.grafanaAuditAlerts`, enabled
+on Falcon with `expectedHosts = ["falcon" "v"]`). Per ADR 0012, rules run as
+Grafana-managed alerts directly against VictoriaLogs rather than deploying
+`vmalert` and Alertmanager, and route through the shared `falcon-discord`
+contact point (`notifications.nix`).
+
+**Private tenant data source.** Audit records are shipped into VictoriaLogs
+tenant `AccountID: 1, ProjectID: 0` (`audit-ingest` on TCP 19428) while the
+public `logs.kube-stack.org` proxy pins tenant `0:0`. The fragment provisions a
+dedicated `VictoriaLogs Audit` data source (`uid = "victorialogs-audit"`)
+pointing at loopback `http://127.0.0.1:9428` with `multitenancyHeaders` set to
+`1:0`. Discord `[Logs]` links honor an optional `logs_datasource` annotation so
+audit alerts open Grafana Explore on `victorialogs-audit`.
+
+**Alert rules, severity, and expected baseline noise.** All rules live in
+folder `Falcon Security` (group `audit-security`, evaluated every 1 m,
+`execErrState = Error`). Event rules use a 15 m window (`eventWindowSeconds =
+900`, `for = 0s`, `noDataState = OK`); silent-host rules use a 60 m window
+(`silentHostWindowSeconds = 3600`, `for = 5m`, `noDataState = Alerting`) and
+ungrouped `stats count()` so zero events return `0` rather than an empty group.
+
+| UID | Rule | Severity | Trigger | Expected baseline noise |
+| --- | --- | --- | --- | --- |
+| `audit-privilege-failure` | `auditd: sudo/su failure` | `warning` | `> 0` failed `USER_AUTH`/`USER_CMD`/`USER_ACCT` for `sudo`/`sudoedit`/`su` or `audit_key=privilege_exec` with `success=no` in 15 m | Near-zero on `falcon` (passwordless `wheel` sudo); occasional mistyped password on workstation `v`. Raise threshold during `nix-ap8.5` if typos are noisy. |
+| `audit-ssh-change` | `auditd: ssh authorized_keys or sshd config changed` | `critical` | `> 0` `type=PATH` (`CREATE`/`NORMAL`/`DELETE`) on `/etc/ssh/*`, `sshd_config`, or `authorized_keys` in 15 m | Zero at steady state (`known_hosts` is excluded); expected during `make host/apply` if SSH config changes. |
+| `audit-systemd-unit-created` | `auditd: new systemd unit or timer` | `warning` | `> 0` `type=PATH` `nametype=CREATE` for `*.{service,timer,socket,path}` under watched persistence paths in 15 m | Zero at steady state; expected during `nixos-rebuild switch` / deploys when unit symlinks are recreated. |
+| `audit-kernel-module` | `auditd: kernel module loaded or unloaded` | `warning` | `> 0` `audit_key=kernel_module` syscalls in 15 m | Expected at boot and occasionally on USB hotplug, container start, or nftables reload; near-zero on steady-state `falcon`. |
+| `audit-config-or-stopped` | `auditd: config changed or daemon stopped` | `critical` | `> 0` `audit_key=audit_config`, `CONFIG_CHANGE`, `DAEMON_END`, `DAEMON_ABORT`, `DAEMON_CONFIG`, or `SERVICE_STOP` for `auditd` in 15 m | Fires on reboot (`audit-rules-nixos` loading rules and shutdown) and deploys that change audit rules; `DAEMON_ROTATE` is excluded. |
+| `audit-backlog-lost` | `auditd: backlog or daemon lost events` | `critical` | `> 0` `DAEMON_ERR`, `audit_lost=[1-9]`, `backlog limit exceeded`, `kauditd hold queue overflow`, or `dropping event` in 15 m | Zero normally; any hit indicates lost audit visibility and needs `backlogLimit` or disk-space investigation. |
+| `audit-silent-host-<h>` | `auditd: silent host (<h>)` | `warning` | `< 1` audit events from host `<h>` in 60 m (`for = 5m`) | Zero on always-on `falcon` (`external-heartbeat` and timers emit periodic records); may fire on workstation `v` while powered off or suspended — tune window in `nix-ap8.5`. |
+
+**Known gap.** Kernel `audit_lost` / `backlog limit exceeded` messages are
+emitted via `printk` (kernel journal) rather than `/var/log/audit/audit.log`
+because the audit netlink queue is full when they occur. Because `audit.alloy`
+currently reads `/var/log/audit/audit.log` only (keeping Alloy's permissions
+scoped to `alloy-audit` without adding `systemd-journal` on `v`),
+`audit-backlog-lost` catches `DAEMON_ERR` in `audit.log` today and is ready for
+kernel `audit_lost` lines once kernel audit messages are collected.
+
+**Verification.** Flake checks
+`module-hosts-modules-linux-shared-grafana-assertions` and
+`module-hosts-modules-linux-shared-grafana-check-audit-alert-probe` (real
+VictoriaLogs + Grafana evaluating all 8 provisioned rules against tenant `1:0`
+fixtures, verifying positive triggers, `known_hosts`/`DAEMON_ROTATE` negative
+controls, tenant `0:0` isolation, and silent-host detection). Live firing on
+Falcon awaits deploy (`make falcon/apply`) and the 1-week review in `nix-ap8.5`.

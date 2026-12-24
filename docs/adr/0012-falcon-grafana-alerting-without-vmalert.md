@@ -23,9 +23,11 @@ alerting services on a single home server.
 - **LogsQL alert query constraints**: alert rules must set `queryType: stats`
   (`statsQuery` silently returns raw log lines), and must set `execErrState`
   explicitly because LogsQL parse errors produce rule health `error`.
-- **Empty LogsQL results cannot detect silence**: an empty LogsQL result yields
-  rule health `ok` with no alert instance, so log ingestion-loss alerts must
-  query VictoriaMetrics series instead.
+- **Empty grouped LogsQL results cannot detect silence**: an empty grouped
+  LogsQL result (`stats by (...)`) yields rule health `ok` with no alert
+  instance, so multi-series log ingestion-loss alerts must query VictoriaMetrics
+  series instead, or use per-target ungrouped `stats count()` queries (which
+  return `0` when no records match).
 - **Scrape `up` labeling**: `metric_relabel_configs` does not touch
   scrape-generated `up` in VictoriaMetrics, so `instance="falcon"` and shared
   contract labels (`host`, `service`, `type`) must be set in
