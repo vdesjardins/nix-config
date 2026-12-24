@@ -8,7 +8,7 @@ external Python dependencies) to:
   3. Inspect branch protection / ruleset required checks when permissions allow.
   4. Poll required checks and PR mergeability at most once a minute, for up to
      45 minutes by default, reporting progress every five minutes.
-  5. Discard prior evidence and evaluate afresh if `headRefOid` changes.
+  5. If `headRefOid` changes, discard prior evidence and restart the timeout.
   6. Re-verify head SHA, required checks, and mergeability immediately before
      reporting `ready_to_merge` (and never bypass protections or use `--admin`).
 
@@ -548,6 +548,8 @@ def wait_for_pr_checks(
 ) -> tuple[int, dict[str, Any]]:
     """Poll until PR is ready to merge, already merged, blocked, timed out, or errored."""
     start = clock()
+    # A new head restarts the timeout; `start` still measures the whole run.
+    wait_start = start
     next_progress = 0.0
     had_checks = False
     expected_head_sha: str | None = None
@@ -631,11 +633,13 @@ def wait_for_pr_checks(
         return ev, None, False
 
     def _restart_if_head_changed(ev: Evaluation) -> Evaluation:
-        nonlocal expected_head_sha
+        nonlocal expected_head_sha, wait_start, next_progress
         if ev.reason != "head_changed":
             return ev
         log(f"[wrap-up] {ev.message} Restarting evaluation.")
         expected_head_sha = ev.head_sha
+        wait_start = clock()
+        next_progress = 0.0
         return Evaluation(
             decision="wait",
             reason="head_changed",
@@ -656,14 +660,14 @@ def wait_for_pr_checks(
 
     def _sleep_until_next_poll() -> bool:
         """Return False once the timeout leaves no room for another poll."""
-        remaining = timeout_seconds - (clock() - start)
+        remaining = timeout_seconds - (clock() - wait_start)
         if remaining <= 0:
             return False
         sleeper(min(poll_interval, remaining))
         return remaining >= poll_interval
 
     def _timed_out(ev: Evaluation) -> tuple[int, dict[str, Any]]:
-        log(f"[wrap-up] Timed out after {clock() - start:.0f}s: {ev.message}")
+        log(f"[wrap-up] Timed out after {clock() - wait_start:.0f}s: {ev.message}")
         return _result(
             3,
             ev,
@@ -730,7 +734,7 @@ def wait_for_pr_checks(
             return _result(4, ev, "error", ev.reason, ev.message)
 
         # Decision is "wait"
-        elapsed = clock() - start
+        elapsed = clock() - wait_start
         if elapsed >= timeout_seconds:
             return _timed_out(ev)
         if elapsed >= next_progress:

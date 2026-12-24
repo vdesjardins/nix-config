@@ -276,6 +276,22 @@ class WaitForPrChecksTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(payload["reason"], "checks_failed")
 
+    def test_new_push_restarts_the_full_timeout(self) -> None:
+        old = snapshot(make_pr(head_sha="sha_old_11111111"), "IN_PROGRESS", "pending")
+        new = snapshot(make_pr(head_sha="sha_new_22222222"), "IN_PROGRESS", "pending")
+        runner = SequencedRunner(old * 2 + new * 4)
+        clock = FakeClock()
+        code, payload = MOD.wait_for_pr_checks(
+            runner,
+            timeout_seconds=180,
+            clock=clock,
+            sleeper=clock.sleep,
+            log=lambda _: None,
+        )
+        self.assertEqual(code, 3)
+        # Pushed at 120s, so the new head gets until 300s rather than 180s.
+        self.assertEqual(payload["elapsed_seconds"], 300)
+
     def test_default_wait_polls_each_minute_and_reports_every_five(self) -> None:
         pending = snapshot(make_pr(merge_state="BLOCKED"), "IN_PROGRESS", "pending")
         runner = SequencedRunner(pending * 46)

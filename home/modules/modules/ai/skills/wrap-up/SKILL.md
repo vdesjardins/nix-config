@@ -28,8 +28,8 @@ different provider without a configured CLI, stop and report the gap.
 1. **Run the deterministic check-wait helper** from this skill's directory
    (`scripts/wait-for-pr-checks.py`), which resolves the PR and initial
    `headRefOid`, polls required checks once a minute, restarts the evaluation
-   if the head commit changes, and rechecks head SHA, required checks, and
-   mergeability immediately before returning:
+   and the full timeout if the head commit changes, and rechecks head SHA,
+   required checks, and mergeability immediately before returning:
 
    ```bash
    scripts/wait-for-pr-checks.py [--timeout <duration>] [pr-number-or-branch]

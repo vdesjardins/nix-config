@@ -31,7 +31,7 @@ Detailed rules implemented by `scripts/wait-for-pr-checks.py` for GitHub (`gh`).
 - The initial `headRefOid` is recorded on the first snapshot.
 - If `headRefOid` changes on any subsequent poll or during the immediate
   pre-merge recheck, prior check evidence is discarded and the new head is
-  evaluated from scratch. The overall deadline does not reset.
+  evaluated from scratch with the full timeout again.
 - `gh pr merge` must include `--match-head-commit <head_sha>` to prevent a
   race between the final recheck and merge execution.
 
