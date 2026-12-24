@@ -214,7 +214,7 @@ reproduced here (see D-10).
 | D-7 | Containers all report `restart policy: no`, and `podman-*.service` units carry the restart behaviour. Mosquitto has a pull timer but no restart timer, so it keeps running the old image until a manual restart. | `podman inspect`. | Image updates are not applied to Mosquitto. |
 | D-8 | Victoria\* and Dagu-metrics endpoints bind `0.0.0.0` on a host with `networking.firewall.enable = false`. VictoriaTraces restricts by `IPAddressAllow`, VM and VL do not. | `ss -ltnup`: `0.0.0.0:{8428,9428,10428}`, `*:9116`, `*:10514`, `*:10516`. | Exposure finding for the owner. Out of scope to fix here. |
 | D-9 | `vince-falcon.nix` has no runtime counterpart. No `vince` account exists on Falcon. | `id vince`, `loginctl`. | No user services to monitor. |
-| D-10 | Secrets and hashes are committed in plain text: SNMP community strings, a Mosquitto password hash and the `admin` password hash. | Source inspection. Values deliberately not reproduced. | Out of scope for monitoring, flagged for a security follow-up. |
+| D-10 | Secrets and hashes were committed in plain text: SNMP community strings, a Mosquitto password hash and the `admin` password hash. | Source inspection. Values deliberately not reproduced. | Resolved in nix-mm6.19: values moved to `passage`-provisioned runtime files; see "Secrets out of plaintext and rotation decision (nix-mm6.19)" below for rotation. |
 
 ## Exclusions
 
@@ -495,8 +495,8 @@ stopped consuming, fails the probe.
 - Frigate's own stats (per-camera FPS, detector, recording write errors) need the
   authenticated API on 8971 (port 5000 is deliberately unpublished). Not done;
   needs a Frigate user and a runtime secret file.
-- MQTT publish/subscribe needs a dedicated monitoring user (mosquitto password
-  file is committed in `mosquitto.nix`; creating it is a deployment step, then set
+- MQTT publish/subscribe needs a dedicated monitoring user (add an entry to
+  `hosts/falcon/mosquitto/pwfile` in `passage` and re-apply, then set
   `credentialFile` on `mqtt-backend`).
 - Dolt login with an empty password follows the repo's DAG convention; if Dolt
   rejects it the probe reports `stage="auth"`.
@@ -703,3 +703,57 @@ sent. With Grafana stopped for about 3 minutes, the Grafana ping was withheld
 while the host ping continued. After restart the ping resumed. Not tested:
 Healthchecks.io dashboard state and Discord delivery, host power loss, internet
 loss.
+
+## Secrets out of plaintext and rotation decision (nix-mm6.19)
+
+The plaintext SNMP community strings (`snmp-exporter.nix`), Mosquitto password
+hash (`mosquitto.nix`), and `admin` password hash (`users/admin.nix`) have been
+removed from the repository and Nix store and replaced with `passage`-backed
+activation scripts (matching `grafana`, `harmonia`, `external-heartbeat`, and
+`smartd`).
+
+| Module | Passage entry (`hosts/<host>/...`) | Runtime path | Mode / Owner | Reload on change |
+| --- | --- | --- | --- | --- |
+| `snmp-exporter.nix` | `snmp-exporter/trendnet-switch-v2`, `snmp-exporter/omada-eap-v2`, `snmp-exporter/ucg-v2` | `/var/lib/snmp-exporter/env` | `0600` `root:root` | `snmp-exporter-secrets.path` -> `try-restart prometheus-snmp-exporter.service` |
+| `mosquitto.nix` | `mosquitto/pwfile` | `/var/lib/mosquitto/pwfile` (bind-mounted `:ro`) | `0400` `1883:1883` | `mosquitto-secrets.path` -> `try-restart podman-mosquitto.service` |
+| `users/admin.nix` | `users/admin/password-hash` | `/var/lib/user-secrets/admin-password-hash` | `0400` `root:root` | Runs before `users` activation (`users.deps`) |
+
+- **`snmp-exporter.nix`** keeps `${SNMP_COMMUNITY_*}` placeholders in the
+  Nix-store YAML and uses `services.prometheus.exporters.snmp.environmentFile`
+  (which enables `--config.expand-environment-variables`).
+- **`mosquitto.nix`** creates an empty `0400` file if the passage entry is
+  absent on a fresh host so the container bind mount never fails (with
+  `allow_anonymous false`, this fails closed), and preserves an existing file if
+  a subsequent activation cannot read `passage`.
+- **`users/admin.nix`** uses `hashedPasswordFile`. SSH key login
+  (`PasswordAuthentication = false`) and passwordless `wheel` sudo remain
+  unaffected if the entry is not yet provisioned.
+
+**Rotation decision.** Because all three sets of values remain in Git history,
+**rotation is recommended** for every exposed credential rather than rewriting
+repository history:
+
+1. **SNMP communities (medium priority, LAN-only read-only):** generate new
+   community strings on the TrendNet switch (`10.0.0.2`), Omada EAPs
+   (`10.0.0.104`, `10.0.0.109`), and UCG-Max (`10.0.0.1`, where SNMP is not yet
+   enabled per D-3); store them in `hosts/falcon/snmp-exporter/*` via
+   `passage insert`, then run `make falcon/apply`.
+2. **Mosquitto password (high priority, C1 broker):** generate a new password,
+   update `hosts/falcon/mosquitto/password` (used by Frigate), generate a new
+   `mosquitto_passwd` hash line for `hosts/falcon/mosquitto/pwfile`, update
+   Home Assistant's MQTT integration password, and run `make falcon/apply`.
+3. **`admin` password hash (high priority, sudo/console account):** generate a
+   fresh SHA-512 hash with `mkpasswd -m sha-512`, store it at
+   `hosts/falcon/users/admin/password-hash` (and `hosts/home-server/...` if
+   `home-server` is still deployed), and run `make falcon/apply`.
+   *Follow-up note:* `hosts/modules/linux/users/vince.nix` (workstation/VM
+   hosts, outside Falcon scope) still contains the same legacy password hash and
+   should be migrated and rotated separately.
+
+**Verification status.** Flake checks
+`module-hosts-modules-linux-assertions` and
+`module-hosts-modules-linux-check-secrets-activation-probe` (including
+real `snmp_exporter --dry-run --config.expand-environment-variables`) and the
+`falcon` NixOS configuration build pass. Provisioning the `passage` entries,
+rotating credentials on devices/clients, and running `make falcon/apply` remain
+manual operator steps.
