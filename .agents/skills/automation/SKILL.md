@@ -1,0 +1,38 @@
+---
+name: automation
+description: Use when changing the flake release updater, the nix-update Dagu workflow, other Dagu DAGs, CI workflows or scheduled tasks.
+---
+
+# Automation
+
+Why: ADRs in [docs/adr](../../../docs/adr/) with `area: automation`.
+
+## Update pipeline
+
+- Keep one pipeline, `hosts/modules/linux/shared/dagu/dags/nix-update.yaml`,
+  producing one pull request. Add no Renovate, second updater or separate input
+  registry.
+- `flake.nix` is the source of truth for inputs; `flake.lock` is advisory.
+- The updater in `scripts/flake-release-updater` parses with `tree-sitter-nix`,
+  never `nix eval`, and edits only the ref literal.
+- Take candidates from GitHub Release objects only. Fail closed on malformed
+  annotations and API errors, and never downgrade.
+- Never log tokens or `Authorization` headers.
+- Keep report files outside the git worktree, so `git add -A` skips them.
+
+## Dagu
+
+- Steps do not inherit the service environment. A variable set on
+  `systemd.services.dagu` reaches a step only if
+  `DAGU_ENV_PASSTHROUGH_PREFIXES` covers it.
+- Fail loudly when a dependency such as Beads is unreachable; an agent step can
+  exit 0 although its tool is down.
+
+## CI
+
+- Add static checks as pre-commit hooks. `.github/workflows/test.yaml` already
+  runs `prek run -a`; add no separate action.
+
+Operator details:
+[FLAKE_RELEASE_UPDATES.md](../../../docs/FLAKE_RELEASE_UPDATES.md). Annotation
+syntax is in the `nix-style` skill; tests are in the `testing` skill.

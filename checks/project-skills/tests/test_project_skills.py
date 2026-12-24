@@ -74,6 +74,12 @@ class ProjectSkillsTest(unittest.TestCase):
         self.write("packages/new/README.md", "# New")
         self.assert_error("packages/new/README.md: not linked")
 
+    def test_adr_area_without_skill(self):
+        self.write("docs/adr/0001-a.md", "---\narea: demo\n---\n")
+        self.assertEqual(checker.check(self.root), [])
+        self.write("docs/adr/0002-b.md", "---\narea: other\n---\n")
+        self.assert_error("0002-b.md: no skill for area other")
+
     def test_unlisted_in_agents(self):
         self.write("AGENTS.md", "")
         self.assert_error("does not list")

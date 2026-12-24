@@ -122,6 +122,12 @@ def check(root: Path) -> list[str]:
         if alias.is_symlink() and not alias.exists():
             errors.append(f".claude/skills/{alias.name}: dangling link")
 
+    for adr in sorted((root / "docs/adr").glob("[0-9]*.md")):
+        match = re.search(r"^area:[ \t]*(\S+)", adr.read_text(), re.MULTILINE)
+        area = match.group(1) if match else None
+        if area not in skills:
+            errors.append(f"{adr.relative_to(root)}: no skill for area {area}")
+
     for base in README_ROOTS:
         for readme in sorted((root / base).rglob("README.md")):
             parts = readme.relative_to(root).parts
