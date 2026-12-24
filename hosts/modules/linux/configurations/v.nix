@@ -12,6 +12,7 @@ in {
     ../shared/boot.nix
     ../shared/networking.nix
     ../shared/debugging.nix
+    ../shared/auditd
     ../shared/hang-capture
     ../shared/smartd
     ../shared/desktop.nix
@@ -35,6 +36,14 @@ in {
   users.users.${username}.extraGroups = ["dialout"];
 
   modules = {
+    auditd = {
+      enable = true;
+      rotation = {
+        maxFileSizeMiB = 8;
+        files = 7;
+        calendar = "daily";
+      };
+    };
     hangCapture.enable = true;
     smartd.enable = true;
     otelRelay.enable = true;
