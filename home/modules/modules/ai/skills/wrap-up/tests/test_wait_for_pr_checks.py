@@ -96,6 +96,14 @@ def err_res(code: int, stderr: str) -> MOD.CommandResult:
     return MOD.CommandResult(code, "", stderr)
 
 
+def snapshot(pr: dict[str, Any], state: str, bucket: str) -> list[MOD.CommandResult]:
+    return [
+        ok_json(pr),
+        ok_json([make_check("ci/test", state, bucket)]),
+        err_res(1, "HTTP 404: Branch not protected"),
+    ]
+
+
 class WaitForPrChecksTests(unittest.TestCase):
     def test_already_merged_is_idempotent(self) -> None:
         runner = SequencedRunner([ok_json(make_pr(state="MERGED"))])
@@ -107,7 +115,7 @@ class WaitForPrChecksTests(unittest.TestCase):
         self.assertEqual(payload["status"], "already_merged")
         self.assertEqual(len(runner.calls), 1)
 
-    def test_delayed_success_with_backoff_and_pre_merge_recheck(self) -> None:
+    def test_delayed_success_with_pre_merge_recheck(self) -> None:
         pr_pending = make_pr(merge_state="BLOCKED")
         pr_clean = make_pr(merge_state="CLEAN")
         policy = {"required_status_checks": {"contexts": ["ci/test"]}}
@@ -132,8 +140,7 @@ class WaitForPrChecksTests(unittest.TestCase):
         code, payload = MOD.wait_for_pr_checks(
             runner,
             timeout_seconds=120,
-            initial_interval=10,
-            max_interval=60,
+            poll_interval=10,
             clock=clock,
             sleeper=clock.sleep,
             log=lambda _: None,
@@ -185,7 +192,7 @@ class WaitForPrChecksTests(unittest.TestCase):
         code, payload = MOD.wait_for_pr_checks(
             runner,
             timeout_seconds=10,
-            initial_interval=10,
+            poll_interval=10,
             clock=clock,
             sleeper=clock.sleep,
             log=lambda _: None,
@@ -207,8 +214,7 @@ class WaitForPrChecksTests(unittest.TestCase):
         code, payload = MOD.wait_for_pr_checks(
             runner,
             timeout_seconds=300,
-            initial_interval=5,
-            max_interval=20,
+            poll_interval=5,
             max_api_errors=3,
             clock=clock,
             sleeper=clock.sleep,
@@ -217,9 +223,9 @@ class WaitForPrChecksTests(unittest.TestCase):
         self.assertEqual(code, 4)
         self.assertEqual(payload["status"], "error")
         self.assertEqual(payload["reason"], "api_error")
-        self.assertEqual(clock.sleeps, [5, 10])
+        self.assertEqual(clock.sleeps, [5, 5])
 
-    def test_head_change_during_pre_merge_recheck_invalidates_prior_results(
+    def test_head_change_during_pre_merge_recheck_restarts_evaluation(
         self,
     ) -> None:
         pr_old = make_pr(head_sha="sha_old_11111111", merge_state="CLEAN")
@@ -234,6 +240,33 @@ class WaitForPrChecksTests(unittest.TestCase):
                 ok_json(pr_new),
                 ok_json([make_check("ci/test", "SUCCESS", "pass")]),
                 err_res(1, "HTTP 404: Branch not protected"),
+                # sha_new is evaluated afresh, then rechecked
+                *snapshot(pr_new, "SUCCESS", "pass"),
+                *snapshot(pr_new, "SUCCESS", "pass"),
+            ]
+        )
+        clock = FakeClock()
+        code, payload = MOD.wait_for_pr_checks(
+            runner, clock=clock, sleeper=clock.sleep, log=lambda _: None
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["head_sha"], "sha_new_22222222")
+        self.assertEqual(clock.sleeps, [60])
+
+    def test_new_push_without_reported_checks_is_not_ready(self) -> None:
+        pr_old = make_pr(head_sha="sha_old_11111111")
+        pr_new = make_pr(head_sha="sha_new_22222222")
+        unreported = [
+            ok_json(pr_new),
+            err_res(1, "no required checks reported"),
+            err_res(1, "HTTP 404: Branch not protected"),
+        ]
+        runner = SequencedRunner(
+            [
+                *snapshot(pr_old, "IN_PROGRESS", "pending"),
+                *unreported,
+                *unreported,
+                *snapshot(pr_new, "FAILURE", "fail"),
             ]
         )
         clock = FakeClock()
@@ -241,8 +274,69 @@ class WaitForPrChecksTests(unittest.TestCase):
             runner, clock=clock, sleeper=clock.sleep, log=lambda _: None
         )
         self.assertEqual(code, 2)
-        self.assertEqual(payload["status"], "blocked")
-        self.assertEqual(payload["reason"], "head_changed")
+        self.assertEqual(payload["reason"], "checks_failed")
+
+    def test_default_wait_polls_each_minute_and_reports_every_five(self) -> None:
+        pending = snapshot(make_pr(merge_state="BLOCKED"), "IN_PROGRESS", "pending")
+        runner = SequencedRunner(pending * 46)
+        clock = FakeClock()
+        logs: list[str] = []
+        code, payload = MOD.wait_for_pr_checks(
+            runner, clock=clock, sleeper=clock.sleep, log=logs.append
+        )
+        self.assertEqual(code, 3)
+        self.assertEqual(payload["elapsed_seconds"], 2700)
+        self.assertEqual(clock.sleeps, [60] * 45)
+        progress = [line for line in logs if "elapsed=" in line]
+        self.assertEqual(len(progress), 9)
+        self.assertIn("elapsed=5m of 45m", progress[1])
+
+    def test_timeout_never_polls_early(self) -> None:
+        pending = snapshot(make_pr(merge_state="BLOCKED"), "IN_PROGRESS", "pending")
+        runner = SequencedRunner(pending * 2)
+        clock = FakeClock()
+        code, _ = MOD.wait_for_pr_checks(
+            runner,
+            timeout_seconds=90,
+            clock=clock,
+            sleeper=clock.sleep,
+            log=lambda _: None,
+        )
+        self.assertEqual(code, 3)
+        self.assertEqual(clock.sleeps, [60, 30])
+
+    def test_non_required_check_does_not_block(self) -> None:
+        required = [make_check("ci/test", "SUCCESS", "pass")]
+        pr = make_pr(merge_state="UNSTABLE")
+        policy = MOD.PolicyInfo(source="none")
+        self.assertEqual(MOD.evaluate_snapshot(pr, required, policy).decision, "ready")
+
+    def test_parse_duration(self) -> None:
+        for text, seconds in [
+            ("90m", 5400),
+            ("1h30m", 5400),
+            ("45s", 45),
+            ("900", 900),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(MOD.parse_duration(text), seconds)
+        for text in ["", "0", "0m", "90x", "m", "-5"]:
+            with (
+                self.subTest(text=text),
+                self.assertRaises(MOD.argparse.ArgumentTypeError),
+            ):
+                MOD.parse_duration(text)
+
+    def test_resume_command(self) -> None:
+        self.assertEqual(
+            MOD.build_resume_command(
+                script="/s/wait.py",
+                worktree="/w/my tree",
+                pr_ref="42",
+                timeout="90m",
+            ),
+            "cd '/w/my tree' && /s/wait.py --timeout 90m 42",
+        )
 
     def test_policy_change_mid_wait_blocks_merge(self) -> None:
         pr_clean = make_pr(merge_state="CLEAN")

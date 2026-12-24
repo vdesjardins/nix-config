@@ -23,15 +23,15 @@ Detailed rules implemented by `scripts/wait-for-pr-checks.py` for GitHub (`gh`).
   they are evaluated rather than ignored. If no checks exist at all, proceed
   only when `mergeStateStatus` is `CLEAN` or `HAS_HOOKS`.
 - **CLI/API errors or rate limits**: Retried up to `--max-api-errors` (default
-  3) with exponential backoff, then fail with exit code 4. Never treated as
+  3) one minute apart, then fail with exit code 4. Never treated as
   success.
 
 ## Head Revision & Pre-Merge Recheck
 
 - The initial `headRefOid` is recorded on the first snapshot.
 - If `headRefOid` changes on any subsequent poll or during the immediate
-  pre-merge recheck, the helper exits with `blocked` (`head_changed`) so prior
-  check evidence is never reused.
+  pre-merge recheck, prior check evidence is discarded and the new head is
+  evaluated from scratch. The overall deadline does not reset.
 - `gh pr merge` must include `--match-head-commit <head_sha>` to prevent a
   race between the final recheck and merge execution.
 
@@ -40,7 +40,8 @@ Detailed rules implemented by `scripts/wait-for-pr-checks.py` for GitHub (`gh`).
 - Drafts (`isDraft`), merge conflicts (`CONFLICTING` / `DIRTY`), requested
   changes (`CHANGES_REQUESTED`), missing reviews (`REVIEW_REQUIRED`), behind
   base (`BEHIND`), and policy blocks (`BLOCKED`) stop immediately without
-  merging.
+  merging. `UNSTABLE` is mergeable only when GitHub reports required checks and
+  all of them passed.
 - Never pass `--admin` to `gh pr merge`.
 - On merge-queue branches, `gh pr merge` enqueues the PR rather than merging
   immediately; Step 2 cleanup runs only after `gh pr view` confirms

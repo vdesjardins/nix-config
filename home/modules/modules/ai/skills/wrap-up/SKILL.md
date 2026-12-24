@@ -27,13 +27,22 @@ different provider without a configured CLI, stop and report the gap.
 
 1. **Run the deterministic check-wait helper** from this skill's directory
    (`scripts/wait-for-pr-checks.py`), which resolves the PR and initial
-   `headRefOid`, polls required checks with bounded timeout and exponential
-   backoff, invalidates prior results if the head commit changes, and rechecks
-   head SHA, required checks, and mergeability immediately before returning:
+   `headRefOid`, polls required checks once a minute, restarts the evaluation
+   if the head commit changes, and rechecks head SHA, required checks, and
+   mergeability immediately before returning:
 
    ```bash
-   scripts/wait-for-pr-checks.py [--timeout 900] [pr-number-or-branch]
+   scripts/wait-for-pr-checks.py [--timeout <duration>] [pr-number-or-branch]
    ```
+
+   The wait defaults to 45 minutes. Pass `--timeout` only when the user or task
+   asks for another limit: `90m`, `1h30m`, `45s`, or a bare number of seconds.
+
+   The wait outlasts most foreground tool limits, so run the helper in the
+   background (or a persistent terminal) and stay on the task until it exits.
+   It writes a progress line to stderr every five minutes; relay each one to the
+   user. A shorter limit of your own is not a timeout: keep waiting, and do not
+   end the task while the helper runs.
 
    For check-state classification, empty-check-list rules, unavailable policy
    permissions, and merge-queue behavior, see
@@ -42,7 +51,9 @@ different provider without a configured CLI, stop and report the gap.
 2. **Handle the helper's JSON output and exit code**:
    - **`status: "already_merged"` (exit 0)**: Skip merging and proceed to Step 2.
 
-   - **`status: "ready_to_merge"` (exit 0)**: Confirm existing user
+   - **`status: "ready_to_merge"` (exit 0)**: Continue through merge, cleanup,
+     and bead close without waiting for a prompt. If `head_sha` is not the
+     commit you pushed, say so in the report. Confirm existing user
      authorization to merge, then merge using the repository's allowed strategy
      and pin the verified head commit so new pushes cannot race the merge:
 
@@ -63,15 +74,19 @@ different provider without a configured CLI, stop and report the gap.
      Step 2, which verifies the branch is safe to remove without a PR.
 
    - **Any other `status: "blocked"` (exit 2)** — failed, cancelled, or stale
-     checks; head commit changed; draft; conflicts; missing required reviews;
-     behind base; policy block; or closed PR: **Stop and report the exact
-     reason and failing/missing checks.** Leave the worktree and local branch
-     intact.
+     checks; draft; conflicts; missing required reviews; behind base; policy
+     block; or closed PR: **Stop and report the exact reason and
+     failing/missing checks.** Leave the worktree and local branch intact.
 
-   - **`status: "timeout"` (exit 3)** or **`status: "error"` (exit 4)** —
-     pending/missing checks timed out or CLI/API/rate-limit errors persisted:
-     **Stop and report the timeout or API error.** Never treat empty check
-     output or API errors as success, and leave local state intact.
+   - **`status: "timeout"` (exit 3)**: **Stop.** Leave the PR, worktree, and
+     local branch intact and do not close any bead. Report `resume_command`
+     verbatim (it names the PR, the worktree, and any `--timeout` override), and
+     say that running `wrap-up` on that PR from `worktree_path` finishes the job.
+
+   - **`status: "error"` (exit 4)** — CLI/API/rate-limit errors persisted:
+     **Stop and report the API error** (and `resume_command` if present). Never
+     treat empty check output or API errors as success, and leave local state
+     intact.
 
 3. **Confirm merge completion before Step 2** (skip when there is no PR):
    - Re-query `gh pr view <pr_number> --json state,mergedAt,url`.

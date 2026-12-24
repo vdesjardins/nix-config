@@ -55,7 +55,8 @@ Once Phase 1 succeeds with a pushed branch and an open (or already merged) PR,
 load and follow the `wrap-up` skill in full, targeting the PR from Phase 1:
 
 1. Run `wrap-up`'s check-wait helper against the PR so required remote checks
-   and merge prerequisites are verified on the exact pushed head commit.
+   and merge prerequisites are verified on the exact pushed head commit. The
+   wait length is `wrap-up`'s; forward `--timeout` only if the user gave one.
 2. Merge using the repository's allowed strategy with `--match-head-commit`
    (never `--admin`) and confirm `state` is `MERGED`.
 3. Only after `MERGED` is confirmed, close completed beads (through `wrap-up`'s

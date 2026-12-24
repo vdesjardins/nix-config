@@ -6,15 +6,16 @@ external Python dependencies) to:
   1. Resolve the exact PR and initial head commit SHA (`headRefOid`).
   2. Short-circuit idempotently if the PR is already `MERGED`.
   3. Inspect branch protection / ruleset required checks when permissions allow.
-  4. Poll required checks and PR mergeability with bounded timeout and backoff.
-  5. Invalidate prior evidence if `headRefOid` changes.
+  4. Poll required checks and PR mergeability at most once a minute, for up to
+     45 minutes by default, reporting progress every five minutes.
+  5. Discard prior evidence and evaluate afresh if `headRefOid` changes.
   6. Re-verify head SHA, required checks, and mergeability immediately before
      reporting `ready_to_merge` (and never bypass protections or use `--admin`).
 
 Exit codes:
   0: PR is ready to merge (`ready_to_merge`) or already merged (`already_merged`)
   2: Blocked by non-transient state (failed/cancelled/stale checks, conflicts,
-     draft, missing review, closed PR, head changed, policy block, no PR)
+     draft, missing review, closed PR, policy block, no PR)
   3: Timed out waiting for pending or missing required checks
   4: Provider CLI/API error or rate limit exhausted
 """
@@ -23,6 +24,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
+import shlex
 import subprocess
 import sys
 import time
@@ -57,6 +61,43 @@ FAIL_STATES = frozenset(
     }
 )
 CLEAN_MERGE_STATES = frozenset({"CLEAN", "HAS_HOOKS"})
+
+DEFAULT_TIMEOUT_SECONDS = 45 * 60.0
+POLL_INTERVAL_SECONDS = 60.0
+PROGRESS_INTERVAL_SECONDS = 5 * 60.0
+DURATION_RE = re.compile(r"(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?")
+
+
+def parse_duration(text: str) -> float:
+    """Parse `90m`, `1h30m`, `45s`, or a bare number of seconds."""
+    if text.isdecimal():
+        seconds = int(text)
+    else:
+        match = DURATION_RE.fullmatch(text)
+        hours, minutes, secs = match.groups() if match else (None, None, None)
+        seconds = int(hours or 0) * 3600 + int(minutes or 0) * 60 + int(secs or 0)
+    if seconds <= 0:
+        raise argparse.ArgumentTypeError(
+            f"invalid duration {text!r}: use e.g. 90m, 1h30m, 45s, or seconds"
+        )
+    return float(seconds)
+
+
+def build_resume_command(
+    *,
+    script: str,
+    worktree: str,
+    pr_ref: str,
+    repo: str | None = None,
+    timeout: str | None = None,
+) -> str:
+    args = [script]
+    if timeout:
+        args.extend(["--timeout", timeout])
+    if repo:
+        args.extend(["-R", repo])
+    args.append(pr_ref)
+    return f"cd {shlex.quote(worktree)} && {shlex.join(args)}"
 
 
 @dataclass
@@ -466,7 +507,11 @@ def evaluate_snapshot(
             **check_kwargs,
         )
 
-    if merge_state not in CLEAN_MERGE_STATES:
+    # UNSTABLE means only that some non-passing check is not required.
+    mergeable_states = CLEAN_MERGE_STATES
+    if required_checks:
+        mergeable_states = CLEAN_MERGE_STATES | {"UNSTABLE"}
+    if merge_state not in mergeable_states:
         return Evaluation(
             decision="blocked",
             reason="blocked_by_policy",
@@ -494,9 +539,8 @@ def wait_for_pr_checks(
     *,
     pr_ref: str | None = None,
     repo: str | None = None,
-    timeout_seconds: float = 900.0,
-    initial_interval: float = 10.0,
-    max_interval: float = 60.0,
+    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+    poll_interval: float = POLL_INTERVAL_SECONDS,
     max_api_errors: int = 3,
     clock: Callable[[], float] = time.monotonic,
     sleeper: Callable[[float], None] = time.sleep,
@@ -504,7 +548,8 @@ def wait_for_pr_checks(
 ) -> tuple[int, dict[str, Any]]:
     """Poll until PR is ready to merge, already merged, blocked, timed out, or errored."""
     start = clock()
-    interval = max(0.0, initial_interval)
+    next_progress = 0.0
+    had_checks = False
     expected_head_sha: str | None = None
     consecutive_errors = 0
     last_eval: Evaluation | None = None
@@ -585,6 +630,48 @@ def wait_for_pr_checks(
         )
         return ev, None, False
 
+    def _restart_if_head_changed(ev: Evaluation) -> Evaluation:
+        nonlocal expected_head_sha
+        if ev.reason != "head_changed":
+            return ev
+        log(f"[wrap-up] {ev.message} Restarting evaluation.")
+        expected_head_sha = ev.head_sha
+        return Evaluation(
+            decision="wait",
+            reason="head_changed",
+            message=f"Re-evaluating PR #{ev.pr_number} at its new head.",
+            head_sha=ev.head_sha,
+            pr_number=ev.pr_number,
+            pr_url=ev.pr_url,
+            merge_state=ev.merge_state,
+        )
+
+    def _require_reported_checks(ev: Evaluation) -> Evaluation:
+        # A fresh push can look CLEAN before its checks are registered.
+        if had_checks and ev.reason == "ready_no_required_checks":
+            ev.decision = "wait"
+            ev.reason = "checks_not_yet_reported"
+            ev.message = "Waiting for checks to be reported on the new head."
+        return ev
+
+    def _sleep_until_next_poll() -> bool:
+        """Return False once the timeout leaves no room for another poll."""
+        remaining = timeout_seconds - (clock() - start)
+        if remaining <= 0:
+            return False
+        sleeper(min(poll_interval, remaining))
+        return remaining >= poll_interval
+
+    def _timed_out(ev: Evaluation) -> tuple[int, dict[str, Any]]:
+        log(f"[wrap-up] Timed out after {clock() - start:.0f}s: {ev.message}")
+        return _result(
+            3,
+            ev,
+            "timeout",
+            f"timeout_{ev.reason}",
+            f"Timed out after {timeout_seconds:.0f}s: {ev.message}",
+        )
+
     while True:
         ev, api_err, is_transient = _snapshot()
         if is_transient or api_err:
@@ -596,33 +683,17 @@ def wait_for_pr_checks(
                 return _result(
                     4, last_eval, "error", "api_error", api_err or "API error"
                 )
-            elapsed = clock() - start
-            remaining = timeout_seconds - elapsed
-            if remaining <= 0:
+            if not _sleep_until_next_poll():
                 return _result(
                     4, last_eval, "error", "api_error_timeout", api_err or "API error"
                 )
-            sleeper(min(interval, remaining))
-            interval = min(max_interval, interval * 2 if interval > 0 else max_interval)
             continue
 
         assert ev is not None
         consecutive_errors = 0
-        last_eval = ev
         if expected_head_sha is None and ev.head_sha:
             expected_head_sha = ev.head_sha
-
-        if ev.decision == "already_merged":
-            log(f"[wrap-up] {ev.message}")
-            return _result(0, ev, "already_merged", ev.reason, ev.message)
-
-        if ev.decision == "blocked":
-            log(f"[wrap-up] Blocked ({ev.reason}): {ev.message}")
-            return _result(2, ev, "blocked", ev.reason, ev.message)
-
-        if ev.decision == "error":
-            log(f"[wrap-up] Error ({ev.reason}): {ev.message}")
-            return _result(4, ev, "error", ev.reason, ev.message)
+        ev = _require_reported_checks(_restart_if_head_changed(ev))
 
         if ev.decision == "ready":
             # Perform an immediate final recheck before declaring ready_to_merge
@@ -636,45 +707,45 @@ def wait_for_pr_checks(
                     "pre_merge_recheck_failed",
                     f"Pre-merge recheck failed: {final_err}",
                 )
-            if final_ev.decision == "already_merged":
-                return _result(
-                    0, final_ev, "already_merged", final_ev.reason, final_ev.message
-                )
-            if final_ev.decision == "ready":
-                log(f"[wrap-up] Ready: {final_ev.message}")
-                return _result(
-                    0, final_ev, "ready_to_merge", final_ev.reason, final_ev.message
-                )
-            if final_ev.decision == "blocked":
-                log(
-                    f"[wrap-up] Pre-merge recheck blocked ({final_ev.reason}): {final_ev.message}"
-                )
-                return _result(
-                    2, final_ev, "blocked", final_ev.reason, final_ev.message
-                )
-            # If final recheck flipped back to "wait", continue polling loop.
-            ev = final_ev
-            last_eval = ev
+            ev = _require_reported_checks(_restart_if_head_changed(final_ev))
+            if ev.decision == "ready":
+                log(f"[wrap-up] Ready: {ev.message}")
+                return _result(0, ev, "ready_to_merge", ev.reason, ev.message)
+
+        last_eval = ev
+        had_checks = had_checks or bool(
+            ev.passed_checks or ev.pending_checks or ev.skipped_or_neutral_checks
+        )
+
+        if ev.decision == "already_merged":
+            log(f"[wrap-up] {ev.message}")
+            return _result(0, ev, "already_merged", ev.reason, ev.message)
+
+        if ev.decision == "blocked":
+            log(f"[wrap-up] Blocked ({ev.reason}): {ev.message}")
+            return _result(2, ev, "blocked", ev.reason, ev.message)
+
+        if ev.decision == "error":
+            log(f"[wrap-up] Error ({ev.reason}): {ev.message}")
+            return _result(4, ev, "error", ev.reason, ev.message)
 
         # Decision is "wait"
         elapsed = clock() - start
-        remaining = timeout_seconds - elapsed
-        if remaining <= 0:
-            log(f"[wrap-up] Timed out after {elapsed:.1f}s: {ev.message}")
-            return _result(
-                3,
-                ev,
-                "timeout",
-                f"timeout_{ev.reason}",
-                f"Timed out after {timeout_seconds:.0f}s: {ev.message}",
+        if elapsed >= timeout_seconds:
+            return _timed_out(ev)
+        if elapsed >= next_progress:
+            log(
+                f"[wrap-up] {ev.message} (elapsed={elapsed / 60:.0f}m "
+                f"of {timeout_seconds / 60:.0f}m)"
             )
+            next_progress += PROGRESS_INTERVAL_SECONDS
+        if not _sleep_until_next_poll():
+            return _timed_out(ev)
 
-        wait_for = min(interval, remaining)
-        log(
-            f"[wrap-up] {ev.message} (elapsed={elapsed:.0f}s, next poll in {wait_for:.0f}s)"
-        )
-        sleeper(wait_for)
-        interval = min(max_interval, interval * 2 if interval > 0 else max_interval)
+
+def _git_toplevel(runner: CommandRunner = default_runner) -> str:
+    res = runner(["git", "rev-parse", "--show-toplevel"])
+    return res.stdout.strip() if res.returncode == 0 else os.getcwd()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -688,19 +759,9 @@ def main(argv: list[str] | None = None) -> int:
         "-R", "--repo", default=None, help="Optional [HOST/]OWNER/REPO."
     )
     parser.add_argument(
-        "--timeout", type=float, default=900.0, help="Max wait seconds (default: 900)."
-    )
-    parser.add_argument(
-        "--initial-interval",
-        type=float,
-        default=10.0,
-        help="Initial poll interval in seconds.",
-    )
-    parser.add_argument(
-        "--max-interval",
-        type=float,
-        default=60.0,
-        help="Maximum backoff interval in seconds.",
+        "--timeout",
+        default=None,
+        help="Max wait, e.g. 90m, 1h30m, 45s, or seconds (default: 45m).",
     )
     parser.add_argument(
         "--max-api-errors",
@@ -709,15 +770,31 @@ def main(argv: list[str] | None = None) -> int:
         help="Max consecutive API/CLI errors before failing.",
     )
     args = parser.parse_args(argv)
+    try:
+        timeout_seconds = (
+            parse_duration(args.timeout) if args.timeout else DEFAULT_TIMEOUT_SECONDS
+        )
+    except argparse.ArgumentTypeError as exc:
+        parser.error(str(exc))
 
     code, payload = wait_for_pr_checks(
         pr_ref=args.pr,
         repo=args.repo,
-        timeout_seconds=args.timeout,
-        initial_interval=args.initial_interval,
-        max_interval=args.max_interval,
+        timeout_seconds=timeout_seconds,
         max_api_errors=args.max_api_errors,
     )
+    if payload["status"] == "timeout" or payload["reason"] == "api_error_timeout":
+        worktree = _git_toplevel()
+        pr_ref = str(payload.get("pr_number") or args.pr or "")
+        payload["worktree_path"] = worktree
+        payload["resume_command"] = build_resume_command(
+            script=os.path.abspath(sys.argv[0]),
+            worktree=worktree,
+            pr_ref=pr_ref,
+            repo=args.repo,
+            timeout=args.timeout,
+        )
+        print(f"[wrap-up] Resume with: {payload['resume_command']}", file=sys.stderr)
     print(json.dumps(payload, indent=2))
     return code
 
