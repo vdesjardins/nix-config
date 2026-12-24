@@ -58,6 +58,10 @@ in {
     grep -q 'land-it' "${skillSource}/SKILL.md"
     grep -q 'wrap-up' "${skillSource}/SKILL.md"
 
+    # The wait default belongs to wrap-up alone
+    grep -q -- '--timeout' "${skillSource}/SKILL.md"
+    ! grep -Eq '45.?m|2700|--timeout [0-9]' "${skillSource}/SKILL.md"
+
     # Verify installed symlink layout resolves SKILL.md cleanly
     mkdir -p "$TMPDIR/installed"
     ln -s "${skillSource}" "$TMPDIR/installed/ship-it"
