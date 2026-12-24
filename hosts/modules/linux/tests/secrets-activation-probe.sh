@@ -2,7 +2,7 @@
 # Exercises the generated activation snippets for snmp-exporter, mosquitto, and
 # users/admin against a fake passage binary: provisioning, permissions,
 # idempotency (no rewrite when unchanged), rotation, missing-entry handling,
-# and snmp_exporter env-var expansion.
+# and the snmp_exporter start-time config render against a real snmpd.
 set -euo pipefail
 
 work=$(mktemp -d)
@@ -80,13 +80,68 @@ t snmp-provisions-env bash -c "
 t snmp-mode-is-0600 test "$(stat -c %a "$snmp_env")" = 600
 t snmp-no-warnings-when-present test ! -s "$work/stderr"
 
-# Verify real snmp_exporter parses and expands env vars from the generated env file.
-t snmp-exporter-dry-run-expands-env bash -c "
-  set -a
-  source '$snmp_env'
-  set +a
-  snmp_exporter --dry-run --config.expand-environment-variables --config.file='$SNMP_CONFIG' >/dev/null 2>&1
+# Runs the unit's ExecStartPre the way systemd would, with the env file loaded.
+snmp_rendered="$work/run/config.yml"
+mkdir -p "$work/run"
+render_cmd=${SNMP_RENDER//\/run\/snmp-exporter/$work\/run}
+render() (
+	set -a
+	# shellcheck disable=SC1090
+	source "$1"
+	set +a
+	bash -c "$render_cmd" 2>"$work/stderr"
+)
+
+t snmp-render-succeeds render "$snmp_env"
+t snmp-render-leaves-no-placeholder bash -c "! grep -q 'SNMP_COMMUNITY_' '$snmp_rendered'"
+t snmp-render-sets-communities bash -c "
+  grep -q 'comm-switch-1' '$snmp_rendered' &&
+  grep -q 'comm-eap-1' '$snmp_rendered' &&
+  grep -q 'comm-ucg-1' '$snmp_rendered'
 "
+t snmp-render-mode-is-0600 test "$(stat -c %a "$snmp_rendered")" = 600
+t snmp-render-is-valid snmp_exporter --dry-run --config.file="$snmp_rendered"
+
+for case in missing empty; do
+	rm -f "$snmp_rendered"
+	if [ "$case" = missing ]; then
+		grep -v UCG "$snmp_env" >"$work/bad-env"
+	else
+		sed 's/^\(SNMP_COMMUNITY_UCG_V2=\).*/\1/' "$snmp_env" >"$work/bad-env"
+	fi
+	if render "$work/bad-env"; then rc=0; else rc=1; fi
+	t "snmp-render-$case-rejected" test "$rc" = 1
+	t "snmp-render-$case-names-variable" grep -q 'SNMP_COMMUNITY_UCG_V2 is unset or empty' "$work/stderr"
+	t "snmp-render-$case-writes-nothing" test ! -e "$snmp_rendered"
+	t "snmp-render-$case-does-not-leak" bash -c "! grep -q 'comm-' '$work/stderr'"
+done
+
+# A real agent drops requests carrying the wrong community, so a scrape that
+# returns data proves the exporter sent the secret.
+printf 'rocommunity %s 127.0.0.1\n' 'comm-e2e#1' >"$work/snmpd.conf"
+sed 's/^\(SNMP_COMMUNITY_TRENDNET_SWITCH_V2=\).*/\1comm-e2e#1/' "$snmp_env" >"$work/e2e-env"
+SNMP_PERSISTENT_DIR="$work/snmpd-state" snmpd -f -Lo -C -c "$work/snmpd.conf" \
+	udp:127.0.0.1:11161 >"$work/snmpd.log" 2>&1 &
+snmpd_pid=$!
+render "$work/e2e-env"
+snmp_exporter --config.file="$snmp_rendered" --web.listen-address=127.0.0.1:19116 \
+	>"$work/exporter.log" 2>&1 &
+exporter_pid=$!
+curl -sS --retry 20 --retry-delay 1 --retry-connrefused --max-time 60 -o "$work/scrape" \
+	'http://127.0.0.1:19116/snmp?target=127.0.0.1:11161&auth=trendnet_switch_v2&module=if_mib' || true
+kill "$snmpd_pid" "$exporter_pid" || true
+t snmp-exporter-scrapes-agent grep -q '^sysUpTime ' "$work/scrape"
+
+# Quotes and YAML syntax in a community must survive the render unchanged.
+e2e_community='comm-"e2e": #1'
+(
+	set -a
+	# shellcheck disable=SC1090
+	source "$snmp_env"
+	export SNMP_COMMUNITY_TRENDNET_SWITCH_V2=$e2e_community
+	bash -c "$render_cmd"
+)
+t snmp-render-quotes-special-characters grep -qF 'community: "comm-\"e2e\": #1"' "$snmp_rendered"
 
 touch -d '2001-01-01' "$snmp_env" 2>/dev/null || true
 before=$(stat -c %Y "$snmp_env")
@@ -100,6 +155,7 @@ t snmp-rotation-rewrites grep -qx 'SNMP_COMMUNITY_UCG_V2=comm-ucg-2' "$snmp_env"
 rm "$FAKE_STORE/hosts/test-host/snmp-exporter/ucg-v2"
 run_script "$work/snmp-activate.sh"
 t snmp-missing-warns-by-name grep -q 'passage secret hosts/test-host/snmp-exporter/ucg-v2 not found' "$work/stderr"
+t snmp-missing-preserves-existing grep -qx 'SNMP_COMMUNITY_UCG_V2=comm-ucg-2' "$snmp_env"
 t snmp-warning-does-not-leak bash -c "! grep -q 'comm-' '$work/stderr'"
 
 # --- 2. mosquitto ---
