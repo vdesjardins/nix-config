@@ -298,6 +298,9 @@
                 require_serial = true;
                 entry = "${pkgs.${system}.python3}/bin/python3 ${./checks/isolated-modules.py} ${system}";
               };
+              project-skills = import ./checks/project-skills.nix {
+                pkgs = pkgs.${system};
+              };
               prettier.enable = true;
               ruff.enable = true;
               ruff-format.enable = true;

@@ -89,6 +89,20 @@ comment syntax. Remove the marker when the work is done. Label every bead for
 work waiting on an upgrade `upgrade-followup`, including beads filed by hand;
 check `bd list --label upgrade-followup --all` before filing to avoid duplicates.
 
+## Area Skills
+
+Read the matching skill before changing an area:
+
+- Modules, roles, services: `.agents/skills/modules/SKILL.md`
+- Nix style and packaging: `.agents/skills/nix-style/SKILL.md`
+- Tests and checks: `.agents/skills/testing/SKILL.md`
+- Agents, skills, MCP servers: `.agents/skills/agents-mcp/SKILL.md`
+- Window managers, keybindings, terminals:
+  `.agents/skills/desktop/SKILL.md`
+
+The `project-skills` hook fails when a skill names a path that no longer exists
+or a module README is linked from no skill.
+
 ## Module Independence
 
 - Keep reusable Nix modules independent. Each module owns its feature's
