@@ -16,7 +16,7 @@
     record = {
       enabled = true;
       motion = {
-        days = 7;
+        days = 4;
       };
       alerts = {
         retain = {
