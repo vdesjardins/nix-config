@@ -75,5 +75,6 @@ win.
 | Browse MCP | Do not run `browse install`, or relaunch the user's browser unasked | [README](../../../home/modules/modules/ai/mcp/browse/README.md) |
 | Home Assistant MCP | Keep it read-only in code | [README](../../../home/modules/modules/ai/mcp/home-assistant/README.md) |
 | Knowledge Base MCP | Default-deny; never expose `journal/` | [README](../../../home/modules/modules/ai/mcp/knowledge-base/README.md) |
+| REA | Do not run `rea setup`; the server is unsandboxed | [README](../../../home/modules/modules/ai/mcp/rea/README.md) |
 | Skill collections | Do not rewrite upstream skills; declare `requires` in the catalog | [README](../../../home/modules/modules/ai/skills/collections/README.md) |
 | Crit | Keep it bound to loopback | [README](../../../home/modules/modules/ai/tools/crit/README.md) |
