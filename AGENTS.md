@@ -106,6 +106,27 @@ check `bd list --label upgrade-followup --all` before filing to avoid duplicates
   dependencies in `checks/module-independence-sweep.nix`, as well as in the
   `explicitDeps` of its own test.
 
+## Documentation
+
+Route documentation by **scope** first: cross-repo rules live globally in Home
+Manager AI skills/instructions under `home/modules/modules/ai/`; repo-specific
+rules live in this repository.
+
+- **Architectural decisions (why):** `docs/adr/NNNN-<slug>.md` — one global
+  folder; each ADR names its `area` in frontmatter so skills can link to it.
+  Follow [docs/adr/TEMPLATE.md](docs/adr/TEMPLATE.md) and record only
+  hard-to-reverse, non-obvious trade-offs.
+- **Per-area agent rules (how):** `.agents/skills/<area>/SKILL.md` — concise
+  imperatives for an area; link to `docs/adr/` for rationale.
+- **Repo-wide commands and boundaries:** `AGENTS.md` — always-loaded essentials
+  and context pointers only.
+- **Module READMEs:** keep only non-guessable facts absent from the module's
+  Nix options and code.
+- **Knowledge, runbooks, research, and history:** Obsidian vault (`notes/`) via
+  the global `knowledge-base` skill — one note per concept, flat YAML
+  frontmatter, and `[[wikilinks]]`. Keep long-form prose and one-off
+  audits/specs in the vault rather than `docs/`.
+
 ## Bootstrap Guides
 
 Consult the applicable guide and a similar existing implementation when adding
