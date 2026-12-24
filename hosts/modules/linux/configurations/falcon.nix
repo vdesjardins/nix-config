@@ -1,6 +1,7 @@
 {lib, ...}: let
   username = "admin";
   hostname = "falcon";
+  homeAssistantConfigDir = "/data/home-assistant/config";
 in {
   imports = [
     ../../shared.nix
@@ -15,6 +16,7 @@ in {
     ../shared/amd.nix
     ../shared/acme.nix
     ../shared/podman.nix
+    ../shared/auditd
     ../shared/harmonia.nix
     ../shared/dagu
     ../shared/atuin
@@ -62,15 +64,31 @@ in {
   };
 
   # Do not start wildcard listeners if the ingress filter failed to load.
-  systemd.services = lib.genAttrs ["alloy" "victoriatraces"] (_: {
-    bindsTo = ["nftables.service"];
-    after = ["nftables.service"];
-  });
+  systemd.services =
+    lib.genAttrs ["alloy" "victoriatraces"] (_: {
+      bindsTo = ["nftables.service"];
+      after = ["nftables.service"];
+    })
+    // {
+      audit-rules-nixos.unitConfig.RequiresMountsFor = [homeAssistantConfigDir];
+    };
 
   modules = {
     atuinServer.enable = true;
     esphome.enable = true;
     availabilityProbes.enable = true;
+
+    auditd = {
+      enable = true;
+      rotation = {
+        files = 30;
+        maxFileSizeMiB = 64;
+      };
+      extraRules = lib.concatMap (arch: [
+        "-a always,exit -F arch=${arch} -F dir=/etc/containers -F perm=wa -k container_config"
+        "-a always,exit -F arch=${arch} -F dir=${homeAssistantConfigDir} -F perm=wa -k home_assistant_config"
+      ]) ["b64" "b32"];
+    };
 
     hostMetrics = {
       enable = true;
@@ -109,6 +127,9 @@ in {
       discordWebhookPassageEntry = "hosts/${hostname}/smartd/discord-webhook";
     };
   };
+
+  # Audit directory rules need their targets before Podman starts the container.
+  systemd.tmpfiles.rules = ["d ${homeAssistantConfigDir} :0755 :root :root - -"];
 
   services.matterjs-server.extraArgs = ["--primary-interface=enp1s0"];
 
