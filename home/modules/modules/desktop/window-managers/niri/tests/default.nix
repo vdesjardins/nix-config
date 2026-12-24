@@ -1,6 +1,7 @@
 {
   flake,
   lib,
+  pkgs,
   ...
 }: let
   base = flake.homeConfigurations."vince@v";
@@ -50,7 +51,18 @@
 in {
   systems = lib.platforms.linux;
 
+  checks.focus-default-workspace =
+    pkgs.runCommand "niri-focus-default-workspace" {nativeBuildInputs = [pkgs.jq];} ''
+      bash ${./focus-default-workspace.sh} ${../focus-default-workspace.sh}
+      touch $out
+    '';
+
   assertions = {
+    verticalMonitorDefaultsToWorkspaceTen =
+      lib.hasInfix
+      ''niri-focus-default-workspace" "DP-2" "10"''
+      base.config.wayland.windowManager.niri.extraConfig;
+
     resizeStepsFineAndCoarseWithShift =
       lib.all ({
         key,
