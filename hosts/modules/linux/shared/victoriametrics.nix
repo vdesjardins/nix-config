@@ -10,7 +10,13 @@ in {
       acmeRoot = null;
 
       locations."/" = {
-        proxyPass = "http://${config.services.victoriametrics.listenAddress}";
+        # A URI in proxy_pass forwards the same normalized path checked here.
+        proxyPass = "http://${config.services.victoriametrics.listenAddress}/";
+        extraConfig = ''
+          if ($uri !~ "^/(?:health|metrics|vmui(?:/.*)?|opentelemetry/v1/metrics|(?:prometheus/)?api/v1/(?:query|query_range|query_exemplars|series|series/count|labels|label/[^/]+/values|metadata|status/(?:buildinfo|tsdb|metric_names_stats)|export(?:/csv|/native)?))?$") {
+            return 404;
+          }
+        '';
       };
     };
   };

@@ -8,17 +8,17 @@
         enableACME = true;
         acmeRoot = null;
 
-        locations = {
-          "/internal/".return = "404";
-          "/delete/".return = "404";
-          "/" = {
-            proxyPass = "http://${config.services.victorialogs.listenAddress}";
-            extraConfig = ''
-              proxy_set_header AccountID 0;
-              proxy_set_header ProjectID 0;
-              proxy_set_header X-Scope-OrgID "";
-            '';
-          };
+        locations."/" = {
+          # A URI in proxy_pass forwards the same normalized path checked here.
+          proxyPass = "http://${config.services.victorialogs.listenAddress}/";
+          extraConfig = ''
+            if ($uri !~ "^/(?:health|metrics|select/vmui(?:/.*)?|select/logsql/[^/]+|insert/opentelemetry/v1/logs)?$") {
+              return 404;
+            }
+            proxy_set_header AccountID 0;
+            proxy_set_header ProjectID 0;
+            proxy_set_header X-Scope-OrgID "";
+          '';
         };
       };
     };

@@ -145,23 +145,35 @@ in {
   # Audit directory rules need their targets before Podman starts the container.
   systemd.tmpfiles.rules = ["d ${homeAssistantConfigDir} :0755 :root :root - -"];
 
-  # Falcon's ingress filter limits this write-only listener to loopback and Tailscale.
-  services.nginx.virtualHosts.audit-ingest = {
-    listen = [
-      {
-        addr = "0.0.0.0";
-        port = 19428;
-      }
-    ];
-    locations."/".return = "404";
-    locations."= /insert/loki/api/v1/push" = {
-      proxyPass = "http://${config.services.victorialogs.listenAddress}/insert/loki/api/v1/push";
+  services.nginx.virtualHosts =
+    lib.genAttrs (map (name: "${name}.kube-stack.org") ["dagu" "grafana" "logs" "metrics"]) (_: {
       extraConfig = ''
-        proxy_set_header AccountID 1;
-        proxy_set_header ProjectID 0;
+        allow 127.0.0.0/8;
+        allow ::1;
+        allow 100.64.0.0/10;
+        allow fd7a:115c:a1e0::/48;
+        deny all;
       '';
+    })
+    // {
+      # Falcon's ingress filter limits this write-only listener to loopback and Tailscale.
+      audit-ingest = {
+        listen = [
+          {
+            addr = "0.0.0.0";
+            port = 19428;
+          }
+        ];
+        locations."/".return = "404";
+        locations."= /insert/loki/api/v1/push" = {
+          proxyPass = "http://${config.services.victorialogs.listenAddress}/insert/loki/api/v1/push";
+          extraConfig = ''
+            proxy_set_header AccountID 1;
+            proxy_set_header ProjectID 0;
+          '';
+        };
+      };
     };
-  };
 
   services.matterjs-server.extraArgs = ["--primary-interface=enp1s0"];
 
