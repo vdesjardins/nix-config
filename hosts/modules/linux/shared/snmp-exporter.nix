@@ -1,8 +1,18 @@
-{pkgs, ...}: let
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  inherit (config.networking) hostName;
+
+  secretDir = "/var/lib/snmp-exporter";
+  envFile = "${secretDir}/env";
+
   auths = {
-    trendnet_switch_v2 = {community = "PUBLIC";};
-    omada_eap_v2 = {community = "public-0123456789";};
-    ucg_v2 = {community = "ucg_v2";};
+    trendnet_switch_v2 = {community = "\${SNMP_COMMUNITY_TRENDNET_SWITCH_V2}";};
+    omada_eap_v2 = {community = "\${SNMP_COMMUNITY_OMADA_EAP_V2}";};
+    ucg_v2 = {community = "\${SNMP_COMMUNITY_UCG_V2}";};
   };
 
   defaultSnmpConfig = pkgs.fetchurl {
@@ -109,5 +119,51 @@ in {
     enable = true;
     listenAddress = "127.0.0.1";
     configurationPath = snmpConfig;
+    environmentFile = envFile;
+  };
+
+  system.activationScripts.snmp-exporter-secrets = {
+    text = ''
+      # nixos-rebuild over sudo loses $HOME, which passage needs.
+      export HOME=/root
+      install -d -m 700 -o root -g root ${lib.escapeShellArg secretDir}
+
+      read_entry() {
+        local entry="$1"
+        local val
+        val="$(${pkgs.passage}/bin/passage "$entry" 2>/dev/null || true)"
+        if [ -z "$val" ]; then
+          echo "Warning: passage secret $entry not found; SNMP scrapes using it will fail until provisioned." >&2
+        fi
+        printf '%s' "$val"
+      }
+
+      tmp=${lib.escapeShellArg "${envFile}.tmp"}
+      {
+        printf 'SNMP_COMMUNITY_TRENDNET_SWITCH_V2=%s\n' "$(read_entry ${lib.escapeShellArg "hosts/${hostName}/snmp-exporter/trendnet-switch-v2"})"
+        printf 'SNMP_COMMUNITY_OMADA_EAP_V2=%s\n' "$(read_entry ${lib.escapeShellArg "hosts/${hostName}/snmp-exporter/omada-eap-v2"})"
+        printf 'SNMP_COMMUNITY_UCG_V2=%s\n' "$(read_entry ${lib.escapeShellArg "hosts/${hostName}/snmp-exporter/ucg-v2"})"
+      } > "$tmp"
+      chown root:root "$tmp"
+      chmod 600 "$tmp"
+
+      if [ ! -f ${lib.escapeShellArg envFile} ] || ! ${pkgs.diffutils}/bin/cmp -s "$tmp" ${lib.escapeShellArg envFile}; then
+        mv -f "$tmp" ${lib.escapeShellArg envFile}
+      else
+        rm -f "$tmp"
+      fi
+    '';
+  };
+
+  systemd.paths.snmp-exporter-secrets = {
+    wantedBy = ["multi-user.target"];
+    pathConfig.PathChanged = envFile;
+  };
+  systemd.services.snmp-exporter-secrets = {
+    description = "Restart Prometheus SNMP exporter after credentials changed";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${config.systemd.package}/bin/systemctl try-restart prometheus-snmp-exporter.service";
+    };
   };
 }

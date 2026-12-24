@@ -1,0 +1,86 @@
+{
+  flake,
+  lib,
+  pkgs,
+  system,
+  ...
+}: let
+  evalHost = modules:
+    (flake.inputs.nixpkgs.lib.nixosSystem {
+      inherit system;
+      modules =
+        [
+          {
+            system.stateVersion = "24.11";
+            networking.hostName = "test-host";
+            fileSystems."/" = {
+              device = "/dev/null";
+              fsType = "ext4";
+            };
+            boot.loader.grub.enable = false;
+            # users/admin.nix sets shell = pkgs.zsh; avoid unrelated warning.
+            programs.zsh.enable = true;
+          }
+        ]
+        ++ modules;
+    }).config;
+
+  snmpCfg = evalHost [../shared/snmp-exporter.nix];
+  mosquittoCfg = evalHost [../shared/mosquitto.nix];
+  adminCfg = evalHost [../users/admin.nix];
+
+  snmpService = snmpCfg.systemd.services.prometheus-snmp-exporter;
+  mosquittoVolumes = mosquittoCfg.virtualisation.oci-containers.containers.mosquitto.volumes;
+in {
+  systems = ["x86_64-linux" "aarch64-linux"];
+
+  assertions = {
+    snmp-uses-environment-file =
+      snmpCfg.services.prometheus.exporters.snmp.environmentFile == "/var/lib/snmp-exporter/env";
+    snmp-expands-env-vars =
+      lib.hasInfix "--config.expand-environment-variables" snmpService.serviceConfig.ExecStart;
+    snmp-activation-uses-passage-entries =
+      lib.hasInfix "hosts/test-host/snmp-exporter/trendnet-switch-v2" snmpCfg.system.activationScripts.snmp-exporter-secrets.text
+      && lib.hasInfix "hosts/test-host/snmp-exporter/omada-eap-v2" snmpCfg.system.activationScripts.snmp-exporter-secrets.text
+      && lib.hasInfix "hosts/test-host/snmp-exporter/ucg-v2" snmpCfg.system.activationScripts.snmp-exporter-secrets.text;
+    snmp-path-watches-env-file =
+      snmpCfg.systemd.paths.snmp-exporter-secrets.pathConfig.PathChanged
+      == "/var/lib/snmp-exporter/env"
+      && builtins.elem "multi-user.target" snmpCfg.systemd.paths.snmp-exporter-secrets.wantedBy;
+
+    mosquitto-mounts-runtime-pwfile =
+      builtins.elem "/var/lib/mosquitto/pwfile:/mosquitto/config/pwfile:ro" mosquittoVolumes;
+    mosquitto-no-store-pwfile =
+      !(lib.any (v: lib.hasInfix "-pwfile:" v) mosquittoVolumes);
+    mosquitto-activation-uses-passage-entry =
+      lib.hasInfix "hosts/test-host/mosquitto/pwfile" mosquittoCfg.system.activationScripts.mosquitto-secrets.text;
+    mosquitto-path-watches-pwfile =
+      mosquittoCfg.systemd.paths.mosquitto-secrets.pathConfig.PathChanged
+      == "/var/lib/mosquitto/pwfile"
+      && builtins.elem "multi-user.target" mosquittoCfg.systemd.paths.mosquitto-secrets.wantedBy;
+
+    admin-no-inline-hashed-password =
+      adminCfg.users.users.admin.hashedPassword == null;
+    admin-uses-hashed-password-file =
+      adminCfg.users.users.admin.hashedPasswordFile == "/var/lib/user-secrets/admin-password-hash";
+    admin-activation-runs-before-users =
+      builtins.elem "user-admin-password" adminCfg.system.activationScripts.users.deps;
+    admin-activation-uses-passage-entry =
+      lib.hasInfix "hosts/test-host/users/admin/password-hash" adminCfg.system.activationScripts.user-admin-password.text;
+  };
+
+  checks.secrets-activation-probe =
+    pkgs.runCommand "test-linux-secrets-activation"
+    {
+      nativeBuildInputs = [pkgs.bash pkgs.coreutils pkgs.diffutils pkgs.gnugrep pkgs.gnused pkgs.prometheus-snmp-exporter];
+      SNMP_SCRIPT = pkgs.writeText "snmp-activate.sh" snmpCfg.system.activationScripts.snmp-exporter-secrets.text;
+      SNMP_CONFIG = snmpCfg.services.prometheus.exporters.snmp.configurationPath;
+      MOSQUITTO_SCRIPT = pkgs.writeText "mosquitto-activate.sh" mosquittoCfg.system.activationScripts.mosquitto-secrets.text;
+      ADMIN_SCRIPT = pkgs.writeText "admin-activate.sh" adminCfg.system.activationScripts.user-admin-password.text;
+      PASSAGE = "${pkgs.passage}";
+    }
+    ''
+      bash ${./secrets-activation-probe.sh}
+      touch $out
+    '';
+}
