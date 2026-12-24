@@ -64,6 +64,9 @@ Home Manager activation does not scan skills.
 - A Home Manager switch starts only user units wanted by an active `.target`.
   Also list `default.target` in `WantedBy` for a unit that follows a service,
   or it stays stopped while that service keeps running.
+- `niri msg` reads a numeric workspace name such as `10` as an index. From
+  scripts, look up the current index on the right output, or send the workspace
+  id over `NIRI_SOCKET`.
 
 ## Upgrade Follow-ups
 
