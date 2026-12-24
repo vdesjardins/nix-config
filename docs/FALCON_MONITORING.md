@@ -749,13 +749,16 @@ activation scripts (matching `grafana`, `harmonia`, `external-heartbeat`, and
 
 | Module | Passage entry (`hosts/<host>/...`) | Runtime path | Mode / Owner | Reload on change |
 | --- | --- | --- | --- | --- |
-| `snmp-exporter.nix` | `snmp-exporter/trendnet-switch-v2`, `snmp-exporter/omada-eap-v2`, `snmp-exporter/ucg-v2` | `/var/lib/snmp-exporter/env` | `0600` `root:root` | `snmp-exporter-secrets.path` -> `try-restart prometheus-snmp-exporter.service` |
+| `snmp-exporter.nix` | `snmp-exporter/trendnet-switch-v2`, `snmp-exporter/omada-eap-v2`, `snmp-exporter/ucg-v2` | `/var/lib/snmp-exporter/env` | `0600` `root:root` | `snmp-exporter-secrets.path` -> `restart prometheus-snmp-exporter.service` |
 | `mosquitto.nix` | `mosquitto/pwfile` | `/var/lib/mosquitto/pwfile` (bind-mounted `:ro`) | `0400` `1883:1883` | `mosquitto-secrets.path` -> `try-restart podman-mosquitto.service` |
 | `users/admin.nix` | `users/admin/password-hash` | `/var/lib/user-secrets/admin-password-hash` | `0400` `root:root` | Runs before `users` activation (`users.deps`) |
 
 - **`snmp-exporter.nix`** keeps `${SNMP_COMMUNITY_*}` placeholders in the
-  Nix-store YAML and uses `services.prometheus.exporters.snmp.environmentFile`
-  (which enables `--config.expand-environment-variables`).
+  Nix-store YAML and renders `/run/snmp-exporter/config.yml` (mode `0600`,
+  service user) at each start. `--config.expand-environment-variables` cannot do
+  this: it expands only `username`, `password` and `priv_password`, so a
+  `community` placeholder is sent literally and every scrape times out. All
+  three entries are required: one missing or empty value stops the exporter.
 - **`mosquitto.nix`** creates an empty `0400` file if the passage entry is
   absent on a fresh host so the container bind mount never fails (with
   `allow_anonymous false`, this fails closed), and preserves an existing file if
@@ -763,6 +766,16 @@ activation scripts (matching `grafana`, `harmonia`, `external-heartbeat`, and
 - **`users/admin.nix`** uses `hashedPasswordFile`. SSH key login
   (`PasswordAuthentication = false`) and passwordless `wheel` sudo remain
   unaffected if the entry is not yet provisioned.
+
+**Provisioning on Falcon.**
+
+1. Activation reads Falcon's own clone of the store (`/root/.passage/store`).
+   After `passage insert` and `git push` from the workstation, run
+   `sudo git -C /root/.passage/store pull --ff-only` on Falcon, then
+   `make falcon/apply` (automating this: nix-rh5).
+2. Build `mosquitto_passwd` hashes with the broker's own image
+   (`podman run docker.io/eclipse-mosquitto:2.0.23 mosquitto_passwd ...`), not
+   with nixpkgs mosquitto 2.1.x.
 
 **Rotation decision.** Because all three sets of values remain in Git history,
 **rotation is recommended** for every exposed credential rather than rewriting
@@ -788,7 +801,7 @@ repository history:
 **Verification status.** Flake checks
 `module-hosts-modules-linux-assertions` and
 `module-hosts-modules-linux-check-secrets-activation-probe` (including
-real `snmp_exporter --dry-run --config.expand-environment-variables`) and the
+a real `snmp_exporter` scrape of `snmpd` using the rendered config) and the
 `falcon` NixOS configuration build pass. Provisioning the `passage` entries,
 rotating credentials on devices/clients, and running `make falcon/apply` remain
 manual operator steps.
