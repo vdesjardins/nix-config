@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import shutil
+import socket
 import subprocess
 import time
 from collections.abc import Callable, Iterator, Sequence
@@ -199,10 +200,12 @@ class NiriBackend(CompositorBackend):
         niri_bin: str | None = None,
         socket_path: str | None = None,
         run_fn: Callable[[list[str]], str] | None = None,
+        request_fn: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
         self.niri_bin = niri_bin or shutil.which("niri") or "niri"
         self.socket_path = socket_path or os.environ.get("NIRI_SOCKET")
         self._run_fn = run_fn
+        self._request_fn = request_fn
         self._event_proc: subprocess.Popen[str] | None = None
 
     def _env(self) -> dict[str, str]:
@@ -231,6 +234,42 @@ class NiriBackend(CompositorBackend):
 
     def _action(self, *args: str) -> None:
         self._run(["msg", "action", *args])
+
+    def _request(self, action: str, **arguments: Any) -> None:
+        """Send an action over the IPC socket, which can address workspaces by id.
+
+        `niri msg` takes only a name or an index, and reads a numeric name such
+        as "5" as an index on whichever monitor the action applies to.
+        """
+        payload = {action: arguments}
+        if self._request_fn is not None:
+            self._request_fn(payload)
+            return
+        if not self.socket_path:
+            raise RuntimeError("NIRI_SOCKET is not set")
+        with socket.socket(socket.AF_UNIX) as sock:
+            sock.settimeout(10)
+            sock.connect(self.socket_path)
+            sock.sendall(json.dumps({"Action": payload}).encode() + b"\n")
+            with sock.makefile(encoding="utf-8") as stream:
+                reply = json.loads(stream.readline())
+        if "Err" in reply:
+            raise RuntimeError(f"niri rejected {action}: {reply['Err']}")
+
+    def _workspace_id(self, reference: str, output: str | None) -> int:
+        """Resolve a saved workspace name, or index on `output`, to a niri id."""
+        workspaces = self.get_workspaces()
+        on_output = [w for w in workspaces if w.output == output]
+        match = next((w for w in on_output if w.name == reference), None)
+        if match is None and reference.isdigit() and on_output:
+            # An unnamed workspace; its index may exceed what exists now.
+            idx = min(int(reference), max(w.idx for w in on_output))
+            match = next((w for w in on_output if w.idx == idx), None)
+        if match is None:
+            match = next((w for w in workspaces if w.name == reference), None)
+        if match is None:
+            raise RuntimeError(f"No workspace {reference!r} for output {output!r}")
+        return int(match.id)
 
     def instance_id(self) -> str:
         sock = self.socket_path or os.environ.get("NIRI_SOCKET") or "default"
@@ -335,11 +374,10 @@ class NiriBackend(CompositorBackend):
             existing = next((w for w in live_workspaces if w.name == ws.name), None)
             if existing is not None:
                 if existing.output != target_output and target_output:
-                    self._action(
-                        "move-workspace-to-monitor",
-                        "--reference",
-                        ws.name,
-                        target_output,
+                    self._request(
+                        "MoveWorkspaceToMonitor",
+                        output=target_output,
+                        reference={"Id": existing.id},
                     )
                 continue
 
@@ -373,32 +411,18 @@ class NiriBackend(CompositorBackend):
         if live is None:
             raise RuntimeError(f"Window {wid} disappeared before placement")
 
-        if target.workspace_name:
-            if (
-                live.workspace_name != target.workspace_name
-                or live.output != target_output
-            ):
-                if live.output != target_output and target_output:
-                    self._action("move-window-to-monitor", "--id", wid, target_output)
-                self._action(
-                    "move-window-to-workspace",
-                    "--window-id",
-                    wid,
-                    "--focus",
-                    "false",
-                    target.workspace_name,
+        # niri ignores a move to the workspace the window is already on.
+        self._request(
+            "MoveWindowToWorkspace",
+            window_id=int(live_window_id),
+            reference={
+                "Id": self._workspace_id(
+                    target.workspace_name or target_workspace,
+                    target_output or live.output,
                 )
-        else:
-            if live.output != target_output and target_output:
-                self._action("move-window-to-monitor", "--id", wid, target_output)
-            self._action(
-                "move-window-to-workspace",
-                "--window-id",
-                wid,
-                "--focus",
-                "false",
-                target_workspace,
-            )
+            },
+            focus=False,
+        )
 
         if target.is_floating and not live.is_floating:
             self._action("move-window-to-floating", "--id", wid)
@@ -515,23 +539,27 @@ class NiriBackend(CompositorBackend):
         focused_output: str | None,
         focused_workspace: str | None,
     ) -> None:
+        def focus_workspace(reference: str, output: str | None) -> None:
+            workspace_id = self._workspace_id(reference, output)
+            self._request("FocusWorkspace", reference={"Id": workspace_id})
+
+        errors = (subprocess.SubprocessError, OSError, RuntimeError, ValueError)
         for output, ws_ref in active_workspaces_by_output.items():
             if not output or not ws_ref:
                 continue
             try:
-                self._action("focus-monitor", output)
-                self._action("focus-workspace", ws_ref)
-            except subprocess.SubprocessError as exc:
+                focus_workspace(ws_ref, output)
+            except errors as exc:
                 logger.debug(
                     "Failed focusing workspace %s on %s: %s", ws_ref, output, exc
                 )
         if focused_output:
             try:
                 self._action("focus-monitor", focused_output)
-            except subprocess.SubprocessError as exc:
+            except errors as exc:
                 logger.debug("Failed focusing monitor %s: %s", focused_output, exc)
         if focused_workspace:
             try:
-                self._action("focus-workspace", focused_workspace)
-            except subprocess.SubprocessError as exc:
+                focus_workspace(focused_workspace, focused_output)
+            except errors as exc:
                 logger.debug("Failed focusing workspace %s: %s", focused_workspace, exc)

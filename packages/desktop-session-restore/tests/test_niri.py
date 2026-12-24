@@ -360,5 +360,181 @@ class TestNiriBackend(unittest.TestCase):
         self.assertIn(["set-workspace-name", "W3"], actions)
 
 
+class FakeNiri:
+    """The part of niri 26.04 that workspace references depend on.
+
+    A number passed to the CLI is an index, never a name. Window and workspace
+    moves apply it to the window's monitor and the focused monitor respectively,
+    clamped to the last workspace. Only ids and names cross monitors.
+    """
+
+    def __init__(self, workspaces: dict[str, list[str | None]], focused: str) -> None:
+        self.outputs: dict[str, list[tuple[int, str | None]]] = {}
+        next_id = 100
+        for output, names in workspaces.items():
+            self.outputs[output] = []
+            for name in names:
+                self.outputs[output].append((next_id, name))
+                next_id += 1
+        self.focused = focused
+        self.windows: dict[int, int] = {}
+        self.focused_workspaces: list[int] = []
+
+    def ws_id(self, output: str, name: str | None) -> int:
+        return next(i for i, n in self.outputs[output] if n == name)
+
+    def location(self, window_id: int) -> tuple[str, str | None]:
+        return self._find(self.windows[window_id])
+
+    def _find(self, ws_id: int) -> tuple[str, str | None]:
+        return next(
+            (output, name)
+            for output, entries in self.outputs.items()
+            for i, name in entries
+            if i == ws_id
+        )
+
+    def _at_index(self, output: str, idx: int) -> int:
+        entries = self.outputs[output]
+        return entries[min(max(idx, 1), len(entries)) - 1][0]
+
+    def _resolve(self, reference: str | dict, index_output: str) -> int:
+        if isinstance(reference, dict):
+            return reference["Id"]
+        if reference.isdigit():
+            return self._at_index(index_output, int(reference))
+        return next(
+            i for entries in self.outputs.values() for i, n in entries if n == reference
+        )
+
+    def _move_workspace(self, ws_id: int, target: str) -> None:
+        source = self._find(ws_id)[0]
+        entry = next(e for e in self.outputs[source] if e[0] == ws_id)
+        self.outputs[source].remove(entry)
+        self.outputs[target].insert(len(self.outputs[target]) - 1, entry)
+
+    def request(self, action: dict) -> None:
+        [(kind, args)] = action.items()
+        if kind == "MoveWindowToWorkspace":
+            self.windows[args["window_id"]] = args["reference"]["Id"]
+        elif kind == "FocusWorkspace":
+            ws_id = args["reference"]["Id"]
+            self.focused = self._find(ws_id)[0]
+            self.focused_workspaces.append(ws_id)
+        elif kind == "MoveWorkspaceToMonitor":
+            self._move_workspace(args["reference"]["Id"], args["output"])
+        else:
+            raise AssertionError(f"unexpected request {kind}")
+
+    def run(self, cmd: list[str]) -> str:
+        args = cmd[1:]
+        if args == ["msg", "-j", "workspaces"]:
+            return json.dumps(
+                [
+                    {"id": i, "idx": idx, "name": name, "output": output}
+                    for output, entries in self.outputs.items()
+                    for idx, (i, name) in enumerate(entries, start=1)
+                ]
+            )
+        if args == ["msg", "-j", "windows"]:
+            return json.dumps(
+                [
+                    {"id": wid, "app_id": "firefox", "workspace_id": ws}
+                    for wid, ws in self.windows.items()
+                ]
+            )
+        action, rest = args[2], args[3:]
+        if action == "focus-monitor":
+            self.focused = rest[0]
+        elif action == "move-window-to-monitor":
+            wid = int(rest[1])
+            if self.location(wid)[0] != rest[2]:
+                self.windows[wid] = self.outputs[rest[2]][0][0]
+        elif action == "move-window-to-workspace":
+            wid = int(rest[1])
+            self.windows[wid] = self._resolve(rest[-1], self.location(wid)[0])
+        elif action == "focus-workspace":
+            ws_id = self._resolve(rest[0], self.focused)
+            self.focused = self._find(ws_id)[0]
+            self.focused_workspaces.append(ws_id)
+        elif action == "move-workspace-to-monitor":
+            self._move_workspace(self._resolve(rest[1], self.focused), rest[2])
+        else:
+            raise AssertionError(f"unexpected action {action}")
+        return ""
+
+
+LANDSCAPE = "DP-3"
+VERTICAL = "DP-2"
+
+
+def numbered_desktop(focused: str) -> FakeNiri:
+    """Numerically named workspaces whose names differ from their indices."""
+    return FakeNiri(
+        {
+            LANDSCAPE: ["1", "scratchpad", "2", "3", "4", "5", "6", None],
+            VERTICAL: ["7", "8", "9", "10", None],
+        },
+        focused=focused,
+    )
+
+
+class TestNiriWorkspaceReferences(unittest.TestCase):
+    def test_placement_reaches_the_saved_output_and_workspace(self) -> None:
+        targets = [
+            (LANDSCAPE, "5", 6),
+            (LANDSCAPE, "3", 4),
+            (VERTICAL, "9", 3),
+            (LANDSCAPE, None, 8),
+            (VERTICAL, None, 5),
+        ]
+        for output, name, idx in targets:
+            for focused in (LANDSCAPE, VERTICAL):
+                for start in (LANDSCAPE, VERTICAL):
+                    with self.subTest(
+                        output=output, name=name, focused=focused, start=start
+                    ):
+                        niri = numbered_desktop(focused)
+                        niri.windows[1] = niri.outputs[start][0][0]
+                        target = WindowState(
+                            window_id=9,
+                            app_id="firefox",
+                            title="t",
+                            output=output,
+                            workspace_name=name,
+                            workspace_idx=idx,
+                        )
+                        backend = NiriBackend(
+                            niri_bin="niri", run_fn=niri.run, request_fn=niri.request
+                        )
+                        backend.apply_window_placement(
+                            1, target, output, target.workspace_ref
+                        )
+                        self.assertEqual(niri.location(1), (output, name))
+
+    def test_restore_focus_scopes_an_index_to_its_output(self) -> None:
+        niri = numbered_desktop(LANDSCAPE)
+        backend = NiriBackend(niri_bin="niri", run_fn=niri.run, request_fn=niri.request)
+        backend.restore_focus({VERTICAL: "5", LANDSCAPE: "5"}, VERTICAL, "9")
+        self.assertEqual(
+            niri.focused_workspaces,
+            [
+                niri.ws_id(VERTICAL, None),
+                niri.ws_id(LANDSCAPE, "5"),
+                niri.ws_id(VERTICAL, "9"),
+            ],
+        )
+
+    def test_ensure_workspaces_moves_the_numbered_workspace_itself(self) -> None:
+        niri = numbered_desktop(LANDSCAPE)
+        backend = NiriBackend(niri_bin="niri", run_fn=niri.run, request_fn=niri.request)
+        moved = niri.ws_id(VERTICAL, "7")
+        backend.ensure_workspaces(
+            [WorkspaceState(id=1, idx=1, output="gone", name="7")],
+            output_map={"gone": LANDSCAPE},
+        )
+        self.assertEqual(niri._find(moved), (LANDSCAPE, "7"))
+
+
 if __name__ == "__main__":
     unittest.main()
