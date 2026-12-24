@@ -62,9 +62,14 @@ in {
     "/home".options = ["compress=zstd" "noatime"];
     "/nix".options = ["compress=zstd" "noatime"];
     "/swap".options = ["noatime"];
+    "/home/vince/.local/share/Steam".options = ["compress=zstd" "noatime"];
+    "/home/vince/.cache".options = ["compress=zstd" "noatime"];
+    "/home/vince/.ollama".options = ["compress=zstd" "noatime"];
+    "/var/lib/docker".options = ["compress=zstd" "noatime"];
   };
 
   swapDevices = [{device = "/swap/swapfile";}];
+  zramSwap.enable = true;
 
   services.btrfs.autoScrub = {
     enable = true;
