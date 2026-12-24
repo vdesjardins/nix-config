@@ -1,10 +1,13 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }: let
   cfg = config.modules.otelRelay;
 in {
+  imports = [../alloy/options.nix];
+
   options.modules.otelRelay = {
     enable = lib.mkEnableOption "local Grafana Alloy OTLP relay with persistent bounded queues";
   };
@@ -12,7 +15,7 @@ in {
   config = lib.mkIf cfg.enable {
     services.alloy = {
       enable = true;
-      configPath = ./config;
+      configPath = import ../alloy/merge-config.nix pkgs ./config config.services.alloy.extraConfigFiles;
       checkConfigFlags = [
         "--stability.level=public-preview"
       ];
