@@ -12,41 +12,74 @@
   ];
 
   boot = {
-    initrd.availableKernelModules = ["nvme" "xhci_pci" "ahci" "thunderbolt" "usb_storage" "usbhid" "sd_mod"];
-    initrd.kernelModules = [];
+    initrd = {
+      availableKernelModules = ["nvme" "xhci_pci" "ahci" "thunderbolt" "usb_storage" "usbhid" "sd_mod"];
+      kernelModules = [];
+      luks.devices.cryptroot = {
+        device = "/dev/disk/by-uuid/01578c74-ee68-4755-9534-c1e99da6f86c";
+        bypassWorkqueues = true;
+        allowDiscards = true;
+        crypttabExtraOpts = ["tpm2-device=auto"];
+      };
+    };
     kernelModules = ["kvm-amd"];
     extraModulePackages = [];
   };
 
   fileSystems = {
     "/" = {
-      device = "/dev/disk/by-uuid/af646889-d4b5-41f5-9bca-d4236d27410b";
+      device = "/dev/disk/by-uuid/2d4b9447-6a5c-40b5-9e00-dfc5671988ec";
       fsType = "btrfs";
       options = ["subvol=root"];
     };
 
     "/home" = {
-      device = "/dev/disk/by-uuid/af646889-d4b5-41f5-9bca-d4236d27410b";
+      device = "/dev/disk/by-uuid/2d4b9447-6a5c-40b5-9e00-dfc5671988ec";
       fsType = "btrfs";
       options = ["subvol=home"];
     };
 
     "/nix" = {
-      device = "/dev/disk/by-uuid/af646889-d4b5-41f5-9bca-d4236d27410b";
+      device = "/dev/disk/by-uuid/2d4b9447-6a5c-40b5-9e00-dfc5671988ec";
       fsType = "btrfs";
       options = ["subvol=nix"];
     };
 
     "/boot" = {
-      device = "/dev/disk/by-uuid/7BF9-007D";
+      device = "/dev/disk/by-uuid/7B4B-DA3B";
       fsType = "vfat";
       options = ["fmask=0022" "dmask=0022"];
     };
 
     "/swap" = {
-      device = "/dev/disk/by-uuid/af646889-d4b5-41f5-9bca-d4236d27410b";
+      device = "/dev/disk/by-uuid/2d4b9447-6a5c-40b5-9e00-dfc5671988ec";
       fsType = "btrfs";
       options = ["subvol=swap"];
+    };
+
+    # Bulk data gets its own subvolumes so that /home snapshots stay small.
+    "/home/vince/.local/share/Steam" = {
+      device = "/dev/disk/by-uuid/2d4b9447-6a5c-40b5-9e00-dfc5671988ec";
+      fsType = "btrfs";
+      options = ["subvol=steam"];
+    };
+
+    "/home/vince/.cache" = {
+      device = "/dev/disk/by-uuid/2d4b9447-6a5c-40b5-9e00-dfc5671988ec";
+      fsType = "btrfs";
+      options = ["subvol=cache"];
+    };
+
+    "/home/vince/.ollama" = {
+      device = "/dev/disk/by-uuid/2d4b9447-6a5c-40b5-9e00-dfc5671988ec";
+      fsType = "btrfs";
+      options = ["subvol=ollama"];
+    };
+
+    "/var/lib/docker" = {
+      device = "/dev/disk/by-uuid/2d4b9447-6a5c-40b5-9e00-dfc5671988ec";
+      fsType = "btrfs";
+      options = ["subvol=docker"];
     };
   };
 
