@@ -5,7 +5,10 @@ description: Use when adding or changing a Home Manager or NixOS module, role, u
 
 # Modules
 
-Why: ADRs in [docs/adr](../../../docs/adr/) with `area: modules`.
+Why (read the ADR before reversing its decision):
+
+- [Two-layer Home Manager module independence validation](../../../docs/adr/0007-two-layer-module-independence-validation.md)
+- [Target-host passage secret provisioning at activation time](../../../docs/adr/0019-passage-activation-time-secret-provisioning.md)
 
 ## Layout
 

@@ -5,7 +5,14 @@ description: Use when changing the falcon server - its services, monitoring, ale
 
 # Falcon
 
-Why: ADRs in [docs/adr](../../../docs/adr/) with `area: falcon`.
+Why (read the ADR before reversing its decision):
+
+- [Falcon alerting in Grafana without vmalert or Alertmanager](../../../docs/adr/0012-falcon-grafana-alerting-without-vmalert.md)
+- [Falcon loopback availability probes and target-key protocol exporter](../../../docs/adr/0013-falcon-loopback-availability-probes.md)
+- [Falcon Discord notifications via $__file{} and Healthchecks.io dead-man switch](../../../docs/adr/0014-falcon-discord-notifications-and-dead-man-switch.md)
+- [Dedicated Tailscale node for Falcon's SQLite Atuin sync server](../../../docs/adr/0015-falcon-dedicated-atuin-tailscale-node.md)
+- [Local Alloy OTLP relay and strict privacy defaults for agent telemetry](../../../docs/adr/0016-agent-telemetry-otlp-relay-and-privacy.md)
+- [Falcon scoped nftables ingestion filter without enabling the NixOS firewall](../../../docs/adr/0018-falcon-scoped-nftables-ingestion-filter.md)
 Host entry point: `hosts/modules/linux/configurations/falcon.nix`.
 
 ## Deploying
@@ -15,7 +22,11 @@ Host entry point: `hosts/modules/linux/configurations/falcon.nix`.
 
 ## Exposure
 
-- The general NixOS firewall is off: bind new listeners to loopback.
+- The general NixOS firewall is off: bind new listeners to loopback. A remote
+  listener needs its port in the nftables filter in `falcon.nix`, and its service
+  bound to `nftables.service`.
+- Audit records arrive in VictoriaLogs tenant `AccountID 1`: keep the public log
+  virtual host pinned to tenant `0`.
 - Keep VictoriaMetrics, VictoriaLogs and the SNMP exporter on loopback, and
   ingestion ports filtered to their permitted interfaces.
 

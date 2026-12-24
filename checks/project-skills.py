@@ -90,7 +90,7 @@ def frontmatter_errors(doc: Path, text: str, skill: str) -> list[str]:
 def check(root: Path) -> list[str]:
     root = root.resolve()
     errors: list[str] = []
-    linked: set[Path] = set()
+    linked_by: dict[str, set[Path]] = {}
     skills = sorted(p.name for p in (root / SKILLS).glob("*") if p.is_dir())
     if not skills:
         return [f"{SKILLS}: no skills found"]
@@ -109,7 +109,7 @@ def check(root: Path) -> list[str]:
         found, targets = link_errors(root, doc, prose)
         errors += found + code_errors(root, doc, code)
         errors += frontmatter_errors(doc, text, skill)
-        linked |= targets
+        linked_by[skill] = targets
 
         if str(SKILLS / skill / "SKILL.md") not in agents_text:
             errors.append(f"AGENTS.md: does not list {SKILLS / skill}/SKILL.md")
@@ -127,7 +127,10 @@ def check(root: Path) -> list[str]:
         area = match.group(1) if match else None
         if area not in skills:
             errors.append(f"{adr.relative_to(root)}: no skill for area {area}")
+        elif adr not in linked_by.get(area, set()):
+            errors.append(f"{adr.relative_to(root)}: not linked from skill {area}")
 
+    linked = set().union(*linked_by.values())
     for base in README_ROOTS:
         for readme in sorted((root / base).rglob("README.md")):
             parts = readme.relative_to(root).parts
