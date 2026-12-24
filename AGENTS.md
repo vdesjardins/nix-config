@@ -67,6 +67,9 @@ Home Manager activation does not scan skills.
 - `niri msg` reads a numeric workspace name such as `10` as an index. From
   scripts, look up the current index on the right output, or send the workspace
   id over `NIRI_SOCKET`.
+- Dagu steps do not inherit the service environment. A variable set on
+  `systemd.services.dagu` reaches a step only if
+  `DAGU_ENV_PASSTHROUGH_PREFIXES` covers it.
 
 ## Upgrade Follow-ups
 
