@@ -45,11 +45,19 @@ in {
       == 1
       && lib.hasInfix "@smart-splits_resize_step_size 1" tmuxConf;
     enabled-backend-selected = enabled.programs.nixvim.plugins.smart-splits.settings.mux.backend == "smart-splits-backend-tmux";
+    enabled-clipboard-wl-copy = enabled.programs.nixvim.clipboard.providers.wl-copy.enable;
+    enabled-clipboard-osc52-config = lib.hasInfix "vim.ui.clipboard.osc52" enabled.programs.nixvim.extraConfigLuaPre;
   };
-  checks.smart-splits-tmux = pkgs.runCommand "smart-splits-tmux" {nativeBuildInputs = [pkgs.python3];} ''
-    python3 -I ${./smart-splits-tmux.py} ${pkgs.tmux}/bin/tmux ${pkgs.neovim}/bin/nvim \
-      ${pkgs.vimPlugins.smart-splits-nvim} ${flake.packages.${system}.vimPlugins-smart-splits-backend-tmux} \
-      ${pkgs.writeText "smart-splits-tmux.conf" tmuxConf}
-    touch $out
-  '';
+  checks = {
+    smart-splits-tmux = pkgs.runCommand "smart-splits-tmux" {nativeBuildInputs = [pkgs.python3];} ''
+      python3 -I ${./smart-splits-tmux.py} ${pkgs.tmux}/bin/tmux ${pkgs.neovim}/bin/nvim \
+        ${pkgs.vimPlugins.smart-splits-nvim} ${flake.packages.${system}.vimPlugins-smart-splits-backend-tmux} \
+        ${pkgs.writeText "smart-splits-tmux.conf" tmuxConf}
+      touch $out
+    '';
+    clipboard-osc52 = pkgs.runCommand "clipboard-osc52" {nativeBuildInputs = [pkgs.python3];} ''
+      python3 -I ${./clipboard-osc52.py} ${pkgs.neovim}/bin/nvim ${../clipboard.lua}
+      touch $out
+    '';
+  };
 }

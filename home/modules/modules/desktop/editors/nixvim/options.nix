@@ -1,4 +1,4 @@
-{
+{pkgs, ...}: {
   programs.nixvim.config = {
     globals = {
       mapleader = " ";
@@ -6,7 +6,10 @@
 
     clipboard = {
       register = "unnamedplus";
+      providers.wl-copy.enable = pkgs.stdenv.hostPlatform.isLinux;
     };
+
+    extraConfigLuaPre = builtins.readFile ./clipboard.lua;
 
     opts = {
       undofile = true; # Write undo files
