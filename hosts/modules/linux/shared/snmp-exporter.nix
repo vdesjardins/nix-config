@@ -8,11 +8,21 @@
 
   secretDir = "/var/lib/snmp-exporter";
   envFile = "${secretDir}/env";
+  runtimeConfig = "/run/snmp-exporter/config.yml";
+  cfg = config.services.prometheus.exporters.snmp;
 
-  auths = {
-    trendnet_switch_v2 = {community = "\${SNMP_COMMUNITY_TRENDNET_SWITCH_V2}";};
-    omada_eap_v2 = {community = "\${SNMP_COMMUNITY_OMADA_EAP_V2}";};
-    ucg_v2 = {community = "\${SNMP_COMMUNITY_UCG_V2}";};
+  communityVars = {
+    trendnet_switch_v2 = "SNMP_COMMUNITY_TRENDNET_SWITCH_V2";
+    omada_eap_v2 = "SNMP_COMMUNITY_OMADA_EAP_V2";
+    ucg_v2 = "SNMP_COMMUNITY_UCG_V2";
+  };
+
+  auths = lib.mapAttrs (_: var: {community = "\${${var}}";}) communityVars;
+
+  renderConfig = pkgs.writeShellApplication {
+    name = "snmp-exporter-render-config";
+    runtimeInputs = [pkgs.yq-go];
+    text = builtins.readFile ./snmp-exporter-render-config.sh;
   };
 
   defaultSnmpConfig = pkgs.fetchurl {
@@ -129,20 +139,25 @@ in {
       install -d -m 700 -o root -g root ${lib.escapeShellArg secretDir}
 
       read_entry() {
-        local entry="$1"
+        local var="$1" entry="$2"
         local val
         val="$(${pkgs.passage}/bin/passage "$entry" 2>/dev/null || true)"
         if [ -z "$val" ]; then
-          echo "Warning: passage secret $entry not found; SNMP scrapes using it will fail until provisioned." >&2
+          val="$(${pkgs.gnused}/bin/sed -n "s/^$var=//p" ${lib.escapeShellArg envFile} 2>/dev/null || true)"
+          if [ -n "$val" ]; then
+            echo "Warning: passage secret $entry not found; keeping the previous value." >&2
+          else
+            echo "Warning: passage secret $entry not found; the SNMP exporter will not start until provisioned." >&2
+          fi
         fi
         printf '%s' "$val"
       }
 
       tmp=${lib.escapeShellArg "${envFile}.tmp"}
       {
-        printf 'SNMP_COMMUNITY_TRENDNET_SWITCH_V2=%s\n' "$(read_entry ${lib.escapeShellArg "hosts/${hostName}/snmp-exporter/trendnet-switch-v2"})"
-        printf 'SNMP_COMMUNITY_OMADA_EAP_V2=%s\n' "$(read_entry ${lib.escapeShellArg "hosts/${hostName}/snmp-exporter/omada-eap-v2"})"
-        printf 'SNMP_COMMUNITY_UCG_V2=%s\n' "$(read_entry ${lib.escapeShellArg "hosts/${hostName}/snmp-exporter/ucg-v2"})"
+        printf 'SNMP_COMMUNITY_TRENDNET_SWITCH_V2=%s\n' "$(read_entry SNMP_COMMUNITY_TRENDNET_SWITCH_V2 ${lib.escapeShellArg "hosts/${hostName}/snmp-exporter/trendnet-switch-v2"})"
+        printf 'SNMP_COMMUNITY_OMADA_EAP_V2=%s\n' "$(read_entry SNMP_COMMUNITY_OMADA_EAP_V2 ${lib.escapeShellArg "hosts/${hostName}/snmp-exporter/omada-eap-v2"})"
+        printf 'SNMP_COMMUNITY_UCG_V2=%s\n' "$(read_entry SNMP_COMMUNITY_UCG_V2 ${lib.escapeShellArg "hosts/${hostName}/snmp-exporter/ucg-v2"})"
       } > "$tmp"
       chown root:root "$tmp"
       chmod 600 "$tmp"
@@ -155,15 +170,35 @@ in {
     '';
   };
 
-  systemd.paths.snmp-exporter-secrets = {
-    wantedBy = ["multi-user.target"];
-    pathConfig.PathChanged = envFile;
-  };
-  systemd.services.snmp-exporter-secrets = {
-    description = "Restart Prometheus SNMP exporter after credentials changed";
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${config.systemd.package}/bin/systemctl try-restart prometheus-snmp-exporter.service";
+  systemd = {
+    services.prometheus-snmp-exporter.serviceConfig = {
+      RuntimeDirectory = "snmp-exporter";
+      RuntimeDirectoryMode = "0700";
+      ExecStartPre = lib.escapeShellArgs (
+        [(lib.getExe renderConfig) cfg.configurationPath runtimeConfig]
+        ++ lib.mapAttrsToList (auth: var: "${auth}=${var}") communityVars
+      );
+      ExecStart = lib.mkForce (lib.escapeShellArgs ([
+          "${pkgs.prometheus-snmp-exporter}/bin/snmp_exporter"
+          "--config.file=${runtimeConfig}"
+          "--log.format=${cfg.logFormat}"
+          "--log.level=${cfg.logLevel}"
+          "--web.listen-address=${cfg.listenAddress}:${toString cfg.port}"
+        ]
+        ++ cfg.extraFlags));
+    };
+
+    paths.snmp-exporter-secrets = {
+      wantedBy = ["multi-user.target"];
+      pathConfig.PathChanged = envFile;
+    };
+    # restart, not try-restart: a missing secret leaves the exporter failed.
+    services.snmp-exporter-secrets = {
+      description = "Restart Prometheus SNMP exporter after credentials changed";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${config.systemd.package}/bin/systemctl restart prometheus-snmp-exporter.service";
+      };
     };
   };
 }

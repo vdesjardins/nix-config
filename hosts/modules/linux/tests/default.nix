@@ -37,8 +37,14 @@ in {
   assertions = {
     snmp-uses-environment-file =
       snmpCfg.services.prometheus.exporters.snmp.environmentFile == "/var/lib/snmp-exporter/env";
-    snmp-expands-env-vars =
-      lib.hasInfix "--config.expand-environment-variables" snmpService.serviceConfig.ExecStart;
+    snmp-runs-rendered-config =
+      lib.hasInfix "--config.file=/run/snmp-exporter/config.yml" snmpService.serviceConfig.ExecStart
+      && !(lib.hasInfix "--config.expand-environment-variables" snmpService.serviceConfig.ExecStart);
+    snmp-renders-into-private-runtime-directory =
+      snmpService.serviceConfig.RuntimeDirectory
+      == "snmp-exporter"
+      && snmpService.serviceConfig.RuntimeDirectoryMode == "0700"
+      && lib.hasInfix "/run/snmp-exporter/config.yml" snmpService.serviceConfig.ExecStartPre;
     snmp-activation-uses-passage-entries =
       lib.hasInfix "hosts/test-host/snmp-exporter/trendnet-switch-v2" snmpCfg.system.activationScripts.snmp-exporter-secrets.text
       && lib.hasInfix "hosts/test-host/snmp-exporter/omada-eap-v2" snmpCfg.system.activationScripts.snmp-exporter-secrets.text
@@ -72,9 +78,10 @@ in {
   checks.secrets-activation-probe =
     pkgs.runCommand "test-linux-secrets-activation"
     {
-      nativeBuildInputs = [pkgs.bash pkgs.coreutils pkgs.diffutils pkgs.gnugrep pkgs.gnused pkgs.prometheus-snmp-exporter];
+      nativeBuildInputs = [pkgs.bash pkgs.coreutils pkgs.diffutils pkgs.gnugrep pkgs.gnused pkgs.curl pkgs.net-snmp pkgs.prometheus-snmp-exporter];
       SNMP_SCRIPT = pkgs.writeText "snmp-activate.sh" snmpCfg.system.activationScripts.snmp-exporter-secrets.text;
       SNMP_CONFIG = snmpCfg.services.prometheus.exporters.snmp.configurationPath;
+      SNMP_RENDER = snmpService.serviceConfig.ExecStartPre;
       MOSQUITTO_SCRIPT = pkgs.writeText "mosquitto-activate.sh" mosquittoCfg.system.activationScripts.mosquitto-secrets.text;
       ADMIN_SCRIPT = pkgs.writeText "admin-activate.sh" adminCfg.system.activationScripts.user-admin-password.text;
       PASSAGE = "${pkgs.passage}";
