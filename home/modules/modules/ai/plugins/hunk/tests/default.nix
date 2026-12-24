@@ -53,7 +53,56 @@ in {
       cp ${../tests/mock-hunk.sh} bin/hunk
       chmod +x bin/*
       patchShebangs bin
-      HERDR_ENV=1 bash -eu -o pipefail ${../hunk-split.sh} 'a repo' | jq -e --arg repo "$PWD/a repo" '.sessionId == "ours" and .repo == $repo'
+      export HERDR_ENV=1 HUNK_SPLIT_SCRIPT=${../hunk-split.sh}
+      repo="$PWD/a repo"
+      check_view() {
+        local view=$1 note=$2
+        shift 2
+        EXPECTED_VIEW="$view" bash -eu -o pipefail "$HUNK_SPLIT_SCRIPT" "$@" "$repo" 2>notice |
+          jq -e --arg repo "$repo" '.sessionId == "ours" and .repo == $repo'
+        if [[ $note == mixed ]]; then
+          grep -Fq 'unstaged and untracked changes are left out, including any later edits to staged files' notice
+          test "$(wc -l <notice)" -eq 1
+        else
+          test ! -s notice
+        fi
+      }
+
+      check_view --worktree none # unborn, empty index
+      echo initial >"$repo/tracked"
+      echo initial >"$repo/other"
+      git -C "$repo" add tracked other
+      check_view --staged none # first commit, new staged files
+      git -C "$repo" -c user.name=Test -c user.email=test@example.com commit -m initial
+      check_view --worktree none # clean index with HEAD
+      echo ignored >"$repo/.git/info/exclude"
+      touch "$repo/ignored"
+      echo edit >>"$repo/tracked"
+      check_view --worktree none # unstaged only
+      git -C "$repo" add tracked
+      check_view --staged none # staged only; ignored file does not count
+      echo edit >>"$repo/other"
+      check_view --staged mixed
+      git -C "$repo" restore other
+      echo restaged >>"$repo/tracked"
+      git -C "$repo" add tracked
+      echo later >>"$repo/tracked"
+      check_view --staged mixed
+      check_view --worktree none --worktree
+      check_view --staged none --staged
+      git -C "$repo" restore --staged --worktree tracked
+      echo new >"$repo/new"
+      check_view --worktree none # untracked only
+      git -C "$repo" add -N new
+      check_view --worktree none # intent-to-add only
+      echo other >"$repo/added"
+      git -C "$repo" add added
+      check_view --staged mixed # actual staged plus intent-to-add
+      git -C "$repo" reset -- new
+      check_view --staged mixed # actual staged plus untracked
+      rm "$repo/new"
+      check_view --staged none # new staged file with HEAD
+      (cd "$repo"; EXPECTED_VIEW=--staged bash -eu -o pipefail "$HUNK_SPLIT_SCRIPT" --in-pane)
       touch "$out"
     '';
 }

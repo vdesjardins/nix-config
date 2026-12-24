@@ -5,9 +5,21 @@ description: Open a new Hunk review split for the current worktree in Rex or Her
 
 # Open a Hunk review
 
-Run `hunk-split` in the worktree (or `hunk-split /path/to/worktree`). Keep the
-returned `sessionId`. Ask the reviewer to leave Hunk open and tell you in chat
-when finished. Pane exit loses the live session; it is not a completion signal.
+Run `hunk-split` in the worktree (or `hunk-split /path/to/worktree`). If
+there are staged changes, Hunk opens the staged diff. Staging new files is
+fine: they appear in that review. With no staged changes, Hunk opens the
+working-tree diff, including untracked files. `git add -N` counts as a
+working-tree change.
+
+If the staged review leaves out working-tree changes, `hunk-split` prints a
+note on stderr, including that later edits to staged files are omitted. To
+review both layers, open separate panes with `hunk-split --staged` and
+`hunk-split --worktree`. The working-tree view shows changes relative to the
+index, not the staged patch.
+
+Keep the returned `sessionId` for each pane. Ask the reviewer to leave Hunk
+open and tell you in chat when finished. Pane exit loses the live session;
+it is not a completion signal.
 
 On their signal, use **hunk-review** with that exact ID:
 

@@ -7,6 +7,11 @@ split)
 	printf '123\n' >"${state#HUNK_SPLIT_HANDSHAKE=}/pid"
 	printf '{"result":{"pane":{"pane_id":"new"}}}\n'
 	;;
-run) [[ $* == 'pane run new hunk-split --in-pane' ]] ;;
+run)
+	[[ $# == 4 && $3 == new && $4 == "hunk-split --in-pane $EXPECTED_VIEW" ]]
+	cd 'a repo'
+	read -ra command <<<"$4"
+	bash -eu -o pipefail "$HUNK_SPLIT_SCRIPT" "${command[@]:1}"
+	;;
 *) exit 1 ;;
 esac
