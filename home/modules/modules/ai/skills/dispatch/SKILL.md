@@ -93,9 +93,9 @@ safe quoting, JSON stdout, and fail-closed exit codes:
    **Always pass `--ticket` when the work has a ticket** (bead id, GitHub issue
    URL or number, Linear or Jira key/URL). The helper then fetches the ticket
    to build the prompt, claims it before launching the agent, and appends a
-   closing instruction (close the bead, `Closes #N`, ...). Use `--task
-   "<description>"` alone only for ad-hoc work with no ticket; with `--ticket`
-   it adds extra instructions. `--name` is optional with `--ticket`.
+   handoff instruction (leave the bead for wrap-up to close, `Closes #N`, ...).
+   Use `--task "<description>"` alone only for ad-hoc work with no ticket; with
+   `--ticket` it adds extra instructions. `--name` is optional with `--ticket`.
 
    The tracker comes from `--tracker`, then the URL host, then the project's
    `tracker` field and the `prefixes` map in

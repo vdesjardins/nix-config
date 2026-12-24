@@ -44,6 +44,10 @@ class Beads(Tracker):
 
     def handoff(self, ref):
         return (
-            f"The bead {ref} is already claimed. When the work is merged, "
-            f"close it with `bd close {ref}`."
+            f"The bead {ref} is already claimed. Do not close it yourself: the "
+            "wrap-up workflow closes it after confirming the pull request is "
+            f"merged. Name {ref} in the pull request description. If the work "
+            "produces no pull request (for example research), record the findings "
+            "in the bead's notes and leave it open; wrap-up closes it once the "
+            "user confirms the work is done."
         )

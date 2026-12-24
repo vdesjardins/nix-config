@@ -58,7 +58,12 @@ bd create "Short title" \
   --type=task --priority=2
 ```
 
-5. Close completed work:
+5. Close completed work, but only once it has landed. If it goes through a pull
+   request, leave the bead open until that PR is confirmed `MERGED`; the merge
+   workflow (for example `wrap-up`) closes it, not the implementing agent. This
+   overrides the "session close protocol" printed by `bd prime`. Work with no
+   pull request (e.g. research) is closed only after the user confirms it is
+   done and its findings are recorded on the bead.
 
 ```bash
 bd close <id> --reason="Completed"
@@ -84,4 +89,5 @@ Do not treat them as shared project state.
 - Prefer `--json` when parsing `bd` output programmatically.
 - If hooks are installed, `bd prime` may already be injected. Run it manually
   when context is missing.
-- Do not auto-close or mutate tasks unless the work is actually complete.
+- Do not auto-close or mutate tasks unless the work is actually complete. An
+  open pull request is not complete.
