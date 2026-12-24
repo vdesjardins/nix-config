@@ -146,6 +146,12 @@
     fi
   '';
 
+  niri-focus-default-workspace = pkgs.writeShellApplication {
+    name = "niri-focus-default-workspace";
+    runtimeInputs = [pkgs.niri pkgs.jq];
+    text = builtins.readFile ./focus-default-workspace.sh;
+  };
+
   niri-toggle-scratchpad = pkgs.writeShellScript "niri-toggle-scratchpad" ''
     niri_bin="${getExe pkgs.niri}"
     jq_bin="${getExe pkgs.jq}"
@@ -917,6 +923,8 @@ in {
         workspace "9" { open-on-output "DP-2"; }
         workspace "10" { open-on-output "DP-2"; }
         workspace "scratchpad"
+
+        spawn-at-startup "${getExe niri-focus-default-workspace}" "DP-2" "10"
 
         spawn-at-startup "${getExe pkgs.wl-clip-persist}" "--clipboard" "regular"
         spawn-at-startup "${getExe pkgs.clipse}" "-listen"
