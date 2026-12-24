@@ -1,0 +1,45 @@
+# State to back up, as globs relative to $HOME. Missing entries are skipped.
+# Claude Code
+.claude
+.claude.json
+# Codex, pi, Gemini/Antigravity, OpenClaw, Copilot
+.codex
+.pi
+.gemini
+.config/Antigravity
+.openclaw
+.copilot
+.agents
+# OpenCode
+.local/share/opencode
+.local/state/opencode
+# Other agent CLIs
+.config/goose
+.local/share/crush
+.local/share/goose
+.local/share/kiro-cli
+.local/state/goose
+# Shell history, agent memory, review comments
+.local/share/atuin
+.local/share/mcp-memory
+.local/share/leaf
+.crit
+.zsh_history
+# Multiplexers
+.config/herdr
+.config/herdr-app
+.config/rex
+.config/rex-rune
+.local/state/herdr
+.local/state/herdr-core
+.local/state/rex
+.local/state/rex-rune
+# Browsers, including open windows and tabs
+.mozilla
+.librewolf
+.local/state/desktop-session-restore
+# Work in flight and local-only issue databases
+.local/share/direnv/allow
+projects/nix-config-git
+.beads
+projects/experiments/*/.beads
