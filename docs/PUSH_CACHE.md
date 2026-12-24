@@ -1,59 +1,58 @@
 # Pushing local builds to the binary cache
 
-Seed `cache.kube-stack.org` with what this machine already built, so CI and
-other hosts download it instead of rebuilding it.
-
 ```sh
 nix run .#push-cache -- .#leaf-reader
 nix run .#push-cache -- .#checks.x86_64-linux.module-tests
 ```
 
-The command builds the installables, then copies every locally built path in
-their build closure to `admin@falcon.cerberus-pollux.ts.net` over Tailscale.
-Falcon substitutes public dependencies itself, and Harmonia signs paths when
-serving them.
+`push-cache` builds the installables, signs the locally built paths in their build
+closure, then copies them using the dedicated `cache-upload` SSH account. Falcon
+can substitute dependencies from its configured caches. Harmonia still signs
+served paths with its own key; consumers need no trust changes. Falcon's GC
+policy governs retention; the uploader does not create GC roots.
 
-Each push roots its paths in `/home/admin/gcroots` on falcon as
-`push-cache-<YYYYMMDD>-<store name>`. A push that has something to copy also
-removes such roots older than 30 days. Other files there are not touched.
+## Set up an uploader
 
-The `ssh` Home Manager module pins falcon's Tailscale host key, so apply the
-user configuration (`make hm/apply`) before the first push from a machine.
+1. On the builder, run `push-cache-key-init --generate` and choose a non-empty
+   passphrase. The initializer stores the encrypted SSH key in Passage and
+   prints the public key. Home Manager can restore the encrypted key from
+   Passage on another builder. Use `ssh-add ~/.ssh/cache-upload_ed25519` to
+   unlock it for unattended pushes during your session (optionally with `-t`
+   to limit its lifetime).
 
-`PUSH_CACHE_HOST` and `PUSH_CACHE_GCROOTS` override the destination.
+2. On the builder, generate a separate Nix signing key. The upload tool needs
+   a caller-owned runtime key file with mode `0600`; keep it on encrypted
+   storage and back it up only in an approved secret store. Do not reuse the
+   Harmonia serving key. Use a distinct key name per builder.
 
-## Unattended pushes: dedicated push key
+   ```sh
+   (
+     umask 077
+     mkdir -p ~/.config/push-cache
+     set -C
+     nix key generate-secret --key-name cache-upload-builder \
+       > ~/.config/push-cache/signing-key
+   )
+   nix key convert-secret-to-public < ~/.config/push-cache/signing-key
+   ```
 
-The default key needs a YubiKey touch, which is not there when the pre-push hook
-copies after a long build. A dedicated key avoids it and is managed as code:
+3. On Falcon, install **only the public keys**: the SSH public key in
+   `/etc/ssh/cache-upload.keys` (prefix the entry with `restrict`), and the
+   Nix public key in `/etc/nix/cache-upload.conf` as
+   `extra-trusted-public-keys = <public signing key>`. Both files should be
+   root-owned and mode `0644`. Deploy the host configuration and restart
+   `nix-daemon.service` after subsequent trust-file changes. Remove keys from
+   these files to revoke them; replace the corresponding builder credentials
+   and Passage entry when rotating. Do not reuse a retired upload key.
 
-- The private key lives in Passage at `hosts/falcon/push-cache/ssh-key`. The
-  `push-cache-key` Home Manager module (enabled by the `security` role) installs
-  it to `~/.ssh/push-cache_ed25519` on `make hm/apply`, so a reinstalled machine
-  restores it with one YubiKey touch. A missing entry only warns.
-- falcon accepts the public key in `hosts/modules/linux/shared/push-cache.pub`,
-  restricted to `restrict,command="nix-daemon --stdio"`, through
-  `users.users.admin.openssh.authorizedKeys`. Deploy it with `make falcon/apply`.
+4. Apply the builder's SSH configuration so it knows Falcon's pinned host
+   key. Smoke-test an installable whose paths are not already on Falcon,
+   then verify another client can substitute the result. The builder's local
+   Nix store must permit the caller to add signatures.
 
-One-time setup, from any machine that holds your Passage identity:
-
-```sh
-push-cache-key-init --generate
-```
-
-It creates the key, stores it in Passage, installs it, and prints the public
-key. Put that line in `push-cache.pub`, commit, and deploy falcon. Rotating means
-deleting the Passage entry and the installed key, then running it again.
-
-When `~/.ssh/push-cache_ed25519` exists (override with `PUSH_CACHE_KEY`),
-push-cache uses it with `IdentitiesOnly`, no agent, and no shared connection, so
-an existing ControlMaster opened with another key is never reused. Delete the
-file to go back to the default key. Activation reinstalls it from Passage.
-
-The key can run only the nix daemon, so push-cache cannot run the gcroots
-script with it: no `push-cache-*` roots are written or pruned, and falcon's own
-GC policy decides how long pushed paths stay. The key file is unencrypted: protect
-it, and revoke it by emptying `push-cache.pub` and deploying falcon.
+Override the destination hostname with `PUSH_CACHE_HOST` (the user stays
+`cache-upload`), the SSH key path with `PUSH_CACHE_KEY`, or the signing key
+path with `PUSH_CACHE_SIGNING_KEY`. There is no login-key fallback.
 
 ## Pre-push hook
 
@@ -63,18 +62,11 @@ On x86_64-linux, `git push` runs:
 push-cache --best-effort .#checks.x86_64-linux.module-tests
 ```
 
-This warms the cache with what CI builds. It builds the current checkout, not
-the commits being pushed, so uncommitted changes are included.
+It builds the current checkout, so uncommitted changes are included. If the
+keys are missing or Falcon does not respond, the hook warns and skips building.
+A failed build, signing operation, or copy is also a warning, not a failed Git
+push. A reachable Falcon with usable credentials still means waiting for the
+build and copy. To skip it once, run `SKIP=push-cache git push`.
 
-The hook never blocks a push. If falcon does not answer within a few seconds,
-it says so without building anything. A failed build or copy is a warning. A
-reachable falcon still means waiting for the build and the copy, and the output
-appears when the hook ends. To skip it once:
-
-```sh
-SKIP=push-cache git push
-```
-
-`nix develop` registers the hook for the current worktree, so enter the
-development shell once in each worktree that should warm the cache. `jj git push`
-does not run git hooks.
+Enter `nix develop` once in each worktree to register the hook. `jj git push`
+does not run Git hooks.

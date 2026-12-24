@@ -34,13 +34,13 @@ in {
     enable = mkEnableOption "the dedicated SSH key push-cache uses to copy to the cache host";
     keyFile = mkOption {
       type = types.str;
-      default = "${config.home.homeDirectory}/.ssh/push-cache_ed25519";
+      default = "${config.home.homeDirectory}/.ssh/cache-upload_ed25519";
       description = "Where push-cache looks for the key; keep it equal to its default";
     };
     passagePackage = lib.mkPackageOption pkgs "passage" {};
     passageEntry = mkOption {
       type = types.str;
-      default = "hosts/falcon/push-cache/ssh-key";
+      default = "hosts/falcon/push-cache/upload-ssh-key";
       description = "Passage entry holding the private key";
     };
   };
@@ -48,8 +48,6 @@ in {
   config = mkIf cfg.enable {
     home.packages = [init];
 
-    # Never fails the switch: a missing entry or an unavailable YubiKey only
-    # leaves push-cache on the default, touch-requiring key.
     home.activation.push-cache-key = lib.hm.dag.entryAfter ["writeBoundary"] ''
       if ! run ${lib.getExe init}; then
         warnEcho "push-cache key not installed; see push-cache-key-init --generate"
