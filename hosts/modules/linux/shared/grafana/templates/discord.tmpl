@@ -6,9 +6,9 @@
 
 {{ define "falcon.discord.logs_link" -}}
 {{- if eq .Status "firing" -}}
-@GRAFANA_URL@/explore?schemaVersion=1&orgId=1&panes={{ urlquery (printf "{\"a\":{\"datasource\":\"victorialogs\",\"queries\":[{\"refId\":\"A\",\"expr\":%q,\"datasource\":{\"type\":\"victoriametrics-logs-datasource\",\"uid\":\"victorialogs\"}}],\"range\":{\"from\":\"%d\",\"to\":\"now\"}}}" .Annotations.logs_query (.StartsAt.Add -1800000000000).UnixMilli) }}
+@GRAFANA_URL@/explore?schemaVersion=1&orgId=1&panes={{ urlquery (printf "{\"a\":{\"datasource\":%q,\"queries\":[{\"refId\":\"A\",\"expr\":%q,\"datasource\":{\"type\":\"victoriametrics-logs-datasource\",\"uid\":%q}}],\"range\":{\"from\":\"%d\",\"to\":\"now\"}}}" (or .Annotations.logs_datasource "victorialogs") .Annotations.logs_query (or .Annotations.logs_datasource "victorialogs") (.StartsAt.Add -1800000000000).UnixMilli) }}
 {{- else -}}
-@GRAFANA_URL@/explore?schemaVersion=1&orgId=1&panes={{ urlquery (printf "{\"a\":{\"datasource\":\"victorialogs\",\"queries\":[{\"refId\":\"A\",\"expr\":%q,\"datasource\":{\"type\":\"victoriametrics-logs-datasource\",\"uid\":\"victorialogs\"}}],\"range\":{\"from\":\"%d\",\"to\":\"%d\"}}}" .Annotations.logs_query (.StartsAt.Add -1800000000000).UnixMilli (.EndsAt.Add 300000000000).UnixMilli) }}
+@GRAFANA_URL@/explore?schemaVersion=1&orgId=1&panes={{ urlquery (printf "{\"a\":{\"datasource\":%q,\"queries\":[{\"refId\":\"A\",\"expr\":%q,\"datasource\":{\"type\":\"victoriametrics-logs-datasource\",\"uid\":%q}}],\"range\":{\"from\":\"%d\",\"to\":\"%d\"}}}" (or .Annotations.logs_datasource "victorialogs") .Annotations.logs_query (or .Annotations.logs_datasource "victorialogs") (.StartsAt.Add -1800000000000).UnixMilli (.EndsAt.Add 300000000000).UnixMilli) }}
 {{- end -}}
 {{- end }}
 

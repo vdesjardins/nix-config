@@ -9,6 +9,7 @@ rec {
   datasources = {
     metrics = "prometheus";
     logs = "victorialogs";
+    auditLogs = "victorialogs-audit";
     vmMetrics = "victoriametrics";
     traces = "VictoriaTraces";
     expression = "__expr__";
@@ -47,6 +48,7 @@ rec {
     jobs = "Falcon Jobs";
     pipeline = "Falcon Observability";
     external = "Falcon External";
+    security = "Falcon Security";
   };
 
   # Labels for every scrape target. Apply them in `static_configs.labels`:
@@ -71,6 +73,7 @@ rec {
     threshold,
     window ? 900,
     evaluator ? "gt",
+    datasourceUid ? datasources.logs,
   }: [
     {
       refId = "A";
@@ -78,7 +81,7 @@ rec {
         from = window;
         to = 0;
       };
-      datasourceUid = datasources.logs;
+      inherit datasourceUid;
       model = {
         refId = "A";
         inherit expr;

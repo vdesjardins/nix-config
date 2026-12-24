@@ -84,11 +84,26 @@
 
   disabled = evalHost [
     {
-      modules.grafanaDiscordNotifications.enable = false;
-      modules.grafanaExternalWatchdog.enable = false;
+      modules = {
+        grafanaDiscordNotifications.enable = false;
+        grafanaExternalWatchdog.enable = false;
+        grafanaAuditAlerts.enable = false;
+      };
     }
   ];
   noWatchdog = evalHost [{modules.grafanaExternalWatchdog.enable = false;}];
+  auditHost = evalHost [
+    {
+      modules.grafanaAuditAlerts = {
+        enable = true;
+        expectedHosts = ["alpha" "silent"];
+      };
+    }
+  ];
+  auditGroup = lib.findFirst (g: g.name == "audit-security") null auditHost.services.grafana.provision.alerting.rules.settings.groups;
+  auditDs = lib.findFirst (d: d.uid == ifaces.datasources.auditLogs) null auditHost.services.grafana.provision.datasources.settings.datasources;
+  falconAuditGroup = lib.findFirst (g: g.name == "audit-security") null flake.nixosConfigurations.falcon.config.services.grafana.provision.alerting.rules.settings.groups;
+  auditFragmentText = builtins.readFile ../fragments/audit.nix;
   alerting = base.services.grafana.provision.alerting;
   policy = builtins.head alerting.policies.settings.policies;
   routeFor = sev: builtins.head (builtins.filter (r: (builtins.head r.object_matchers) == ["severity" "=" sev]) policy.routes);
@@ -189,6 +204,44 @@ in {
 
     syslog-severity-maps-into-normalized-set =
       lib.all (v: lib.elem v ifaces.logSeverities) (lib.attrValues ifaces.syslogSeverity);
+
+    audit-disabled-by-default =
+      !(lib.any (d: d.uid == ifaces.datasources.auditLogs) base.services.grafana.provision.datasources.settings.datasources)
+      && !(lib.any (g: g.name == "audit-security") base.services.grafana.provision.alerting.rules.settings.groups);
+
+    audit-enabled-provisions-datasource-and-rules =
+      auditDs
+      != null
+      && auditDs.url == "http://127.0.0.1:9428"
+      && auditDs.jsonData.multitenancyHeaders
+      == {
+        AccountID = "1";
+        ProjectID = "0";
+      }
+      && auditGroup != null
+      && auditGroup.folder == ifaces.folders.security
+      && builtins.length auditGroup.rules == 8
+      && lib.all (r:
+        (builtins.elemAt r.data 0).datasourceUid
+        == ifaces.datasources.auditLogs
+        && (builtins.elemAt r.data 0).model.queryType == "stats"
+        && r.execErrState == "Error"
+        && r.labels.service == "auditd"
+        && lib.elem r.labels.severity ifaces.severities
+        && r.annotations.logs_datasource == ifaces.datasources.auditLogs
+        && r.annotations.logs_query != ""
+        && r.annotations.summary != "")
+      auditGroup.rules;
+
+    falcon-provisions-audit-alerts-for-both-hosts =
+      falconAuditGroup
+      != null
+      && lib.any (r: r.uid == "audit-silent-host-falcon") falconAuditGroup.rules
+      && lib.any (r: r.uid == "audit-silent-host-v") falconAuditGroup.rules;
+
+    audit-fragment-has-no-hardcoded-hostnames =
+      !(lib.hasInfix ''"falcon"'' auditFragmentText)
+      && !(lib.hasInfix ''"v"'' auditFragmentText);
   };
 
   checks = {
@@ -237,6 +290,24 @@ in {
       }
       ''
         bash ${./alert-query-probe.sh} | tee log
+        ! grep -q '^FAIL' log
+        touch $out
+      '';
+
+    audit-alert-probe = let
+      inherit (pkgs) grafana;
+      plugin = pkgs.grafanaPlugins.victoriametrics-logs-datasource;
+    in
+      pkgs.runCommand "grafana-audit-alert-probe"
+      {
+        nativeBuildInputs = [grafana pkgs.victorialogs pkgs.curl pkgs.jq pkgs.bash];
+        GRAFANA_HOME = "${grafana}/share/grafana";
+        VL_PLUGIN_DIR = "${plugin}";
+        PROV_DATASOURCES = asJson "audit-datasources" auditHost.services.grafana.provision.datasources.settings;
+        PROV_RULES = asJson "audit-rules" auditHost.services.grafana.provision.alerting.rules.settings;
+      }
+      ''
+        bash ${./audit-alert-probe.sh} | tee log
         ! grep -q '^FAIL' log
         touch $out
       '';
