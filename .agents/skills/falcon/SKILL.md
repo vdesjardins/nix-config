@@ -48,8 +48,9 @@ Host entry point: `hosts/modules/linux/configurations/falcon.nix`.
   `hosts/modules/linux/shared/grafana/lib/interfaces.nix`. Add no `vmalert` or
   Alertmanager.
 - Name alerts `<service>: <condition>`, with `service` the lowercase `SVC-*` id.
-- LogsQL alert queries need `queryType: stats`. An empty result creates no
-  instance, so detect missing data from VictoriaMetrics series.
+- LogsQL alert queries need `queryType: stats`. An empty grouped result
+  (`stats by (...)`) creates no instance, so detect missing data from
+  VictoriaMetrics series or per-target ungrouped `stats count()` queries.
 - Label alerts `host`, `service`, `severity` and give them a `summary`
   annotation. Only the notifications fragment provisions policies; never relay
   raw log lines, and keep `$` out of the Discord template.

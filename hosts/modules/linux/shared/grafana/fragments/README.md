@@ -5,6 +5,7 @@ fragment is a plain NixOS module owned by one monitoring track. It adds to
 list-typed options, which merge across fragments, so tracks never edit the
 same file:
 
+- `services.grafana.provision.datasources.settings.datasources`
 - `services.grafana.provision.alerting.rules.settings.groups`
 - `services.grafana.provision.alerting.contactPoints.settings.contactPoints`
 - `services.grafana.provision.alerting.policies.settings.policies`
