@@ -37,8 +37,8 @@ in {
       vhosts = falcon.services.nginx.virtualHosts;
     in
       vhosts."metrics.kube-stack.org".locations."/".proxyPass
-      == "http://127.0.0.1:8428"
-      && vhosts."logs.kube-stack.org".locations."/".proxyPass == "http://127.0.0.1:9428";
+      == "http://127.0.0.1:8428/"
+      && vhosts."logs.kube-stack.org".locations."/".proxyPass == "http://127.0.0.1:9428/";
     falcon-filter-lifecycle =
       falcon.networking.nftables.enable
       && !falcon.networking.nftables.flushRuleset

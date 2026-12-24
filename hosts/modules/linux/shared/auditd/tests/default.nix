@@ -102,6 +102,10 @@ in {
           enable = true;
           listenAddress = "127.0.0.1:9428";
         };
+        victoriametrics = {
+          enable = true;
+          listenAddress = "127.0.0.1:8428";
+        };
         nginx = {
           enable = true;
           virtualHosts = {
@@ -113,7 +117,16 @@ in {
                   port = 18080;
                 }
               ];
-              inherit (falcon.services.nginx.virtualHosts."logs.kube-stack.org") locations;
+              inherit (falcon.services.nginx.virtualHosts."logs.kube-stack.org") extraConfig locations;
+            };
+            metrics = {
+              listen = [
+                {
+                  addr = "127.0.0.1";
+                  port = 18081;
+                }
+              ];
+              inherit (falcon.services.nginx.virtualHosts."metrics.kube-stack.org") extraConfig locations;
             };
           };
         };
@@ -126,6 +139,23 @@ in {
       machine.wait_for_unit("alloy.service")
       machine.wait_for_unit("victorialogs.service")
       machine.wait_for_unit("nginx.service")
+      machine.wait_for_unit("victoriametrics.service")
+      machine.succeed("ip addr add 192.0.2.2/32 dev lo", "ip addr add 100.64.0.2/32 dev lo")
+      for port, ingest, blocked in [
+          (18080, "/insert/opentelemetry/v1/logs", ["/insert/loki/api/v1/push", "/delete/run_task"]),
+          (18081, "/opentelemetry/v1/metrics", ["/api/v1/write", "/prometheus/api/v1/admin/tsdb/delete_series"]),
+      ]:
+          proxy = f"http://127.0.0.1:{port}"
+          machine.wait_until_succeeds(f"curl -fsS {proxy}/health")
+          machine.succeed(
+              f"test $(curl -sS -o /dev/null -w '%{{http_code}}' --interface 192.0.2.2 "
+              f"-H 'X-Forwarded-For: 100.64.0.2' {proxy}/health) = 403",
+              f"curl -fsS --interface 100.64.0.2 -H 'Content-Type: application/x-protobuf' "
+              f"--data-binary @/dev/null {proxy}{ingest}",
+          )
+          for path in blocked:
+              machine.succeed(f"test $(curl -sS -o /dev/null -w '%{{http_code}}' -X POST {proxy}{path}) = 404")
+
       machine.wait_until_succeeds("curl -fsS http://127.0.0.1:12345/-/ready")
       machine.succeed("test $(stat -c '%a:%G' /var/log/audit) = 750:alloy-audit")
 
@@ -149,11 +179,11 @@ in {
       machine.succeed(
           "set -o pipefail; jq -cn --arg ts \"$(date +%s%N)\" "
           "'{streams:[{stream:{source:\"public-test\"},values:[[$ts,\"public ingestion\"]]}]}' "
-          "| curl -fsS -H 'Content-Type: application/json' -H 'X-Scope-OrgID: 1:0' "
-          "--data-binary @- http://127.0.0.1:18080/insert/loki/api/v1/push"
+          "| curl -fsS -H 'Content-Type: application/json' "
+          "--data-binary @- http://127.0.0.1:9428/insert/loki/api/v1/push"
       )
       machine.wait_until_succeeds(
-          "curl -fsSG http://127.0.0.1:18080/select/logsql/query "
+          "curl -fsSG -H 'X-Scope-OrgID: 1:0' http://127.0.0.1:18080/select/logsql/query "
           "--data-urlencode 'query=_time:5m source:public-test' | jq -es 'length == 1'"
       )
     '';
