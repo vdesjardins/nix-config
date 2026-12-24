@@ -5,8 +5,6 @@ description: Use when writing Nix, adding or updating a package, overlay or flak
 
 # Nix style and packaging
 
-Why: ADRs in [docs/adr](../../../docs/adr/) with `area: nix-style`.
-
 ## Style
 
 - Obey `.editorconfig` and the pre-commit hooks; run

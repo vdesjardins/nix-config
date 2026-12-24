@@ -5,7 +5,10 @@ description: Use when writing or running tests, flake checks, pre-commit hooks, 
 
 # Testing
 
-Why: ADRs in [docs/adr](../../../docs/adr/) with `area: testing`.
+Why (read the ADR before reversing its decision):
+
+- [Auto-discovered module test suites in flake checks](../../../docs/adr/0006-auto-discovered-module-tests.md)
+- [Two-layer module independence validation](../../../docs/adr/0007-two-layer-module-independence-validation.md)
 Suite contract and current suites: [checks/README.md](../../../checks/README.md).
 
 ## Rules

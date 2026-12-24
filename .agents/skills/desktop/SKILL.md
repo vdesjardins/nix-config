@@ -5,7 +5,12 @@ description: Use when changing window managers, keybindings, terminals, multiple
 
 # Desktop and terminal
 
-Why: ADRs in [docs/adr](../../../docs/adr/) with `area: desktop`.
+Why (read the ADR before reversing its decision):
+
+- [Unified pane keybindings across terminals and multiplexers](../../../docs/adr/0008-unified-pane-keybindings.md)
+- [Terminal Browser skill-only integration and inline 30 fps render defaults](../../../docs/adr/0009-terminal-browser-skill-and-render-defaults.md)
+- [Leaf writable Rex config copy and manual plan review](../../../docs/adr/0010-leaf-writable-rex-state-and-manual-plan-review.md)
+- [Firefox session-restore daemon process isolation and resigned extensions](../../../docs/adr/0011-firefox-session-restore-daemon-isolation.md)
 
 ## Pane keybindings
 

@@ -5,7 +5,13 @@ description: Use when changing AI agent modules, agent skills, MCP servers, the 
 
 # Agents, skills and MCP
 
-Why: ADRs in [docs/adr](../../../docs/adr/) with `area: agents-mcp`.
+Why (read the ADR before reversing its decision):
+
+- [Neutral AI agent registry for skills and MCP servers](../../../docs/adr/0001-neutral-ai-agent-registry.md)
+- [Build-time SkillSpector gate and targeted postPatch hardening](../../../docs/adr/0002-build-time-skillspector-and-postpatch.md)
+- [Custom read-only Home Assistant MCP server](../../../docs/adr/0003-custom-read-only-home-assistant-mcp.md)
+- [Default-deny Obsidian knowledge base MCP with direct agent writes](../../../docs/adr/0004-default-deny-knowledge-base-mcp.md)
+- [Dedicated unsynced Atuin database for AI prompt history picker](../../../docs/adr/0005-atuin-ai-prompt-history-picker.md)
 
 ## Registry
 
