@@ -37,6 +37,39 @@ approved folders.
    - Prefer `heading` or `start_line`/`end_line` for large notes to keep context
      focused.
 
+## Vault Note Format
+
+Follow these conventions for every note created or updated in `notes/`:
+
+- **One note per concept:** keep each file atomic — one concept, runbook,
+  reference topic, or historical record. Split multi-topic documents into
+  separate linked notes instead of writing monoliths.
+
+- **Flat YAML frontmatter:** start each note with simple key/value or list
+  frontmatter (avoid nested maps so both Obsidian Properties and the
+  `knowledge-base` MCP parser index every field):
+
+  ```yaml
+  ---
+  title: Short Human Title
+  type: concept # concept | runbook | reference | history
+  tags:
+    - topic-tag
+  aliases: [] # optional
+  source: repo-or-system # optional
+  updated: YYYY-MM-DD
+  ---
+  ```
+
+- **Wikilinks:** cross-reference related notes with Obsidian wikilinks
+  (`[[Other Note]]`, `[[Other Note#Heading]]`, `[[Other Note|display text]]`).
+  Use descriptive, stable filenames so wikilinks stay readable across folders.
+
+- **Scope:** store cross-project knowledge, runbooks, research, and
+  point-in-time history/audits in the vault. Keep repo-specific architectural
+  decisions (`docs/adr/`) and imperative coding rules (`AGENTS.md`,
+  `.agents/skills/`) in their repositories.
+
 ## How to Create or Edit a Note (Direct File Writes)
 
 When asked to generate, update, or organize knowledge base notes:
@@ -44,10 +77,8 @@ When asked to generate, update, or organize knowledge base notes:
 1. Call `kb_scope` to confirm `direct_writes_enabled` is `true` and get the
    exact `writable_paths` (e.g., `~/Documents/Obsidian/main/notes`).
 2. Write or edit plain `.md` files only inside `writable_paths` using your
-   normal file-writing tools.
-3. Follow vault and Android sync hygiene:
-   - Use relative Markdown links (`[Title](./other-note.md)`), matching
-     Obsidian's `useMarkdownLinks` + `relative` link settings.
+   normal file-writing tools, following the **Vault Note Format** above.
+3. Follow Android sync hygiene:
    - Never create symlinks or `.gitkeep` files inside the vault (the Android
      Obsidian Git plugin fails on symlinks and flags `.gitkeep`).
    - Do not commit or push vault Git changes unless explicitly asked, so edits
