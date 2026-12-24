@@ -153,7 +153,7 @@ loki.source.journal "dagu" {
 
 loki.write "victoriametrics" {
   endpoint {
-    url = "http://localhost:9428/insert/loki/api/v1/push"
+    url = "http://127.0.0.1:9428/insert/loki/api/v1/push"
   }
 }
 

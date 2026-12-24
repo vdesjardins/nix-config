@@ -10,13 +10,14 @@ in {
       acmeRoot = null;
 
       locations."/" = {
-        proxyPass = "http://localhost${config.services.victoriametrics.listenAddress}";
+        proxyPass = "http://${config.services.victoriametrics.listenAddress}";
       };
     };
   };
 
   services.victoriametrics = {
     enable = true;
+    listenAddress = "127.0.0.1:8428";
 
     retentionPeriod = "35d";
 
@@ -89,7 +90,7 @@ in {
           scrape_interval = "15s";
           static_configs = [
             {
-              targets = ["localhost:9116"];
+              targets = ["127.0.0.1:9116"];
               labels = {
                 type = "snmp-exporter";
               };
