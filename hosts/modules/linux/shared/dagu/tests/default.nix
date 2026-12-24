@@ -39,6 +39,8 @@
   daguNoAlloy = evalHost [../default.nix] {};
 
   alloyGroups = cfg: cfg.systemd.services.alloy.serviceConfig.SupplementaryGroups;
+  passthrough = lib.filterAttrs (name: _: lib.hasPrefix "DAGU_ENV_PASSTHROUGH" name || lib.hasPrefix "BEADS_" name) on.systemd.services.dagu.environment;
+
   alloyConfigText = cfg: builtins.readFile "${cfg.services.alloy.configPath}/dagu-logs.alloy";
 
   aclScript = pkgs.writeShellApplication {
@@ -67,6 +69,35 @@ in {
     alloy-independent-of-dagu = builtins.elem "systemd-journal" (alloyGroups alloyOnly) && !(builtins.elem "dagu-logs" (alloyGroups alloyOnly)) && !(alloyOnly.services.alloy.extraConfigFiles ? dagu-logs);
     dagu-independent-of-alloy = !(daguNoAlloy.systemd.services ? alloy) && daguNoAlloy.systemd.timers ? dagu-log-acl;
   };
+
+  # Runs the pinned Dagu so a change to its environment filtering is caught.
+  checks.step-env-runtime = pkgs.runCommand "test-dagu-step-env" (passthrough
+    // {nativeBuildInputs = [flake.packages.${system}.dagu];}) ''
+    set -euo pipefail
+    export HOME="$TMPDIR" DAGU_HOME="$TMPDIR/dagu" DAGU_DAGS="$TMPDIR/dagu/dags"
+    mkdir -p "$DAGU_DAGS"
+    cat > "$DAGU_DAGS/child.yaml" <<'DAG'
+    steps:
+      - name: show
+        run: echo "child=$BEADS_DOLT_SERVER_HOST:$BEADS_DOLT_SERVER_PORT" >> "$HOME/seen"
+    DAG
+    cat > "$DAGU_DAGS/parent.yaml" <<'DAG'
+    steps:
+      - name: show
+        run: echo "parent=$BEADS_DOLT_SERVER_HOST:$BEADS_DOLT_SERVER_PORT" >> "$HOME/seen"
+      - name: sub
+        depends: [show]
+        action: dag.run
+        with:
+          dag: child
+    DAG
+    dagu start "$DAGU_DAGS/parent.yaml"
+    cat "$HOME/seen"
+    expected="$BEADS_DOLT_SERVER_HOST:$BEADS_DOLT_SERVER_PORT"
+    grep -qx "parent=$expected" "$HOME/seen"
+    grep -qx "child=$expected" "$HOME/seen"
+    touch $out
+  '';
 
   checks.grant-log-acl-runtime = pkgs.runCommand "test-dagu-grant-log-acl" {nativeBuildInputs = [pkgs.acl];} ''
     set -euo pipefail
