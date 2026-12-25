@@ -1,4 +1,6 @@
-{config, ...}: {
+{config, ...}: let
+  primaryUserHome = config.users.users.${config.system.primaryUser}.home;
+in {
   networking.applicationFirewall = {
     enable = true;
     enableStealthMode = true;
@@ -93,7 +95,7 @@
       defaults write /Library/Preferences/com.apple.loginwindow AdminHostInfo HostName
 
       # screenshot
-      sudo -u ${config.system.primaryUser} defaults write com.apple.screencapture location -string "''${HOME}/Documents/Screenshots"
+      sudo -u ${config.system.primaryUser} defaults write com.apple.screencapture location -string "${primaryUserHome}/Documents/Screenshots"
       sudo -u ${config.system.primaryUser} defaults write com.apple.screencapture type -string "png"
       sudo -u ${config.system.primaryUser} defaults write com.apple.screencapture disable-shadow -bool true
 
@@ -110,7 +112,7 @@
         <key>InputSourceKind</key>
         <string>Keyboard Layout</string>
         <key>KeyboardLayout ID</key>
-        <integer>-25794</integer>
+        <integer>-16711</integer>
         <key>KeyboardLayout Name</key>
         <string>us-altgr-intl</string>
       </dict>" ''\\
@@ -135,7 +137,7 @@
       sudo -u ${config.system.primaryUser} defaults write com.apple.HIToolbox AppleGlobalTextInputProperties '{"TextInputGlobalPropertyPerContextInput" = 1; }'
       sudo -u ${config.system.primaryUser} defaults write com.apple.TextInputMenu visible 1
 
-      cp ${./keyboards/us-altgr-intl.keylayout} /Library/keyboard\ Layouts/us-altgr-intl.keylayout
+      cp ${./keyboards/us-altgr-intl.keylayout} '/Library/Keyboard Layouts/us-altgr-intl.keylayout'
 
       sudo -u ${config.system.primaryUser} /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
     '';
