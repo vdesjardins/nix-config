@@ -42,7 +42,11 @@ in {
       enable = mkOption {
         type = types.bool;
         default = true;
-        description = "Provide Ghidra and its JDK to REA as the analysis engine.";
+        description = ''
+          Provide Ghidra to REA as the engine that disassembles and decompiles
+          native binaries. REA also accepts Hopper, IDA or Kuna, which this
+          module does not install.
+        '';
       };
       package = mkOption {
         type = types.package;
@@ -52,7 +56,7 @@ in {
       jdk = mkOption {
         type = types.package;
         default = pkgs.jdk25;
-        description = "The full JDK Ghidra runs on; Ghidra 12.2 needs 25 or newer.";
+        description = "The JDK for Ghidra, a Java application; 12.2 needs a full JDK 25 or newer.";
       };
     };
   };
