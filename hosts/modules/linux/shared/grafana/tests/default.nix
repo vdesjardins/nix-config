@@ -148,6 +148,22 @@ in {
       && builtins.length esphomeGroup.rules == 2
       && lib.all (r: r.labels.service == "esphome" && r.labels.host == "falcon" && r.labels.severity == "warning" && r.annotations ? summary) esphomeGroup.rules;
 
+    esphome-entity-contract-alerts-once-per-host = let
+      rule = lib.findFirst (r: r.uid == "esphome-ha-entity-missing") null esphomeGroup.rules;
+      query = builtins.elemAt rule.data 0;
+      threshold = builtins.head (builtins.elemAt rule.data 1).model.conditions;
+    in
+      query.model.expr
+      == "sum by (host) (esphome_ha_entity_present == bool 0)"
+      && threshold.evaluator
+      == {
+        type = "gt";
+        params = [0];
+      }
+      && rule."for" == "5m"
+      && rule.noDataState == "OK"
+      && rule.execErrState == "Error";
+
     target-labels-pin-instance-and-host =
       labels.instance == "falcon" && labels.host == "falcon" && labels.service == "x";
 
@@ -184,7 +200,9 @@ in {
       && policy.group_interval == "5m"
       && policy.repeat_interval == "12h"
       && (routeFor "critical").repeat_interval == "4h"
-      && (routeFor "warning").repeat_interval == "12h";
+      && (routeFor "warning").group_wait == "1m"
+      && (routeFor "warning").group_interval == "10m"
+      && (routeFor "warning").repeat_interval == "24h";
 
     info-alerts-always-muted = (routeFor "info").mute_time_intervals == ["falcon-mute-all"];
 
@@ -240,11 +258,14 @@ in {
         && r.annotations.summary != "")
       auditGroup.rules;
 
-    falcon-provisions-audit-alerts-for-both-hosts =
-      falconAuditGroup
-      != null
-      && lib.any (r: r.uid == "audit-silent-host-falcon") falconAuditGroup.rules
-      && lib.any (r: r.uid == "audit-silent-host-v") falconAuditGroup.rules;
+    falcon-audit-silence-tolerates-workstation-downtime = let
+      ruleFor = host: lib.findFirst (r: r.uid == "audit-silent-host-${host}") null falconAuditGroup.rules;
+      windowFor = host: (builtins.head (ruleFor host).data).relativeTimeRange.from;
+    in
+      windowFor "falcon"
+      == 3600
+      && windowFor "v" == 86400
+      && (ruleFor "v")."for" == "5m";
 
     audit-fragment-has-no-hardcoded-hostnames =
       !(lib.hasInfix ''"falcon"'' auditFragmentText)

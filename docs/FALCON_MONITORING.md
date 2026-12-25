@@ -638,7 +638,7 @@ grouped by `host, service, alertname`. Timers:
 | --- | --- | --- | --- |
 | default | 30s | 5m | 12h |
 | `severity=critical` | 10s | 2m | 4h |
-| `severity=warning` | 1m | 10m | 12h |
+| `severity=warning` | 1m | 10m | 24h |
 | `severity=info` | muted always (visible in Grafana, never sent) | | |
 
 Resolved notifications are sent (`disableResolveMessage = false`). Warning and
@@ -838,7 +838,7 @@ ungrouped `stats count()` so zero events return `0` rather than an empty group.
 | `audit-kernel-module` | `auditd: kernel module loaded or unloaded` | `warning` | `> 0` `audit_key=kernel_module` syscalls in 15 m | Expected at boot and occasionally on USB hotplug, container start, or nftables reload; near-zero on steady-state `falcon`. |
 | `audit-config-or-stopped` | `auditd: config changed or daemon stopped` | `critical` | `> 0` `audit_key=audit_config`, `CONFIG_CHANGE`, `DAEMON_END`, `DAEMON_ABORT`, `DAEMON_CONFIG`, or `SERVICE_STOP` for `auditd` in 15 m | Fires on reboot (`audit-rules-nixos` loading rules and shutdown) and deploys that change audit rules; `DAEMON_ROTATE` is excluded. |
 | `audit-backlog-lost` | `auditd: backlog or daemon lost events` | `critical` | `> 0` `DAEMON_ERR`, `audit_lost=[1-9]`, `backlog limit exceeded`, `kauditd hold queue overflow`, or `dropping event` in 15 m | Zero normally; any hit indicates lost audit visibility and needs `backlogLimit` or disk-space investigation. |
-| `audit-silent-host-<h>` | `auditd: silent host (<h>)` | `warning` | `< 1` audit events from host `<h>` in 60 m (`for = 5m`) | Zero on always-on `falcon` (`external-heartbeat` and timers emit periodic records); may fire on workstation `v` while powered off or suspended — tune window in `nix-ap8.5`. |
+| `audit-silent-host-<h>` | `auditd: silent host (<h>)` | `warning` | `< 1` audit events in 60 m on `falcon`, 24 h on `v` (`for = 5m`) | The longer workstation window tolerates overnight shutdown or suspend; it still alerts after a full day without audit events. |
 
 **Known gap.** Kernel `audit_lost` / `backlog limit exceeded` messages are
 emitted via `printk` (kernel journal) rather than `/var/log/audit/audit.log`
