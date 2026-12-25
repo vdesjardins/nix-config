@@ -491,6 +491,27 @@
         "type": "github"
       }
     },
+    "gputaskman": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797748293,
+        "narHash": "sha256-zPiStMdhE2t6dmys1pIDJ570lfju5kWtFtJ0goekh4U=",
+        "owner": "shanselman",
+        "repo": "gputaskman",
+        "rev": "214eb9303f60e5474348d2c56edc645befc524ce",
+        "type": "github"
+      },
+      "original": {
+        "owner": "shanselman",
+        "ref": "v0.8.0",
+        "repo": "gputaskman",
+        "type": "github"
+      }
+    },
     "hex": {
       "inputs": {
         "home-manager": [
@@ -1233,6 +1254,7 @@
         "blink-cmp": "blink-cmp",
         "fff": "fff",
         "ghostty": "ghostty",
+        "gputaskman": "gputaskman",
         "hex": "hex",
         "home-manager": "home-manager_2",
         "hunk": "hunk",

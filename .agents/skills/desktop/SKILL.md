@@ -40,4 +40,5 @@ right.
 | Atuin `Ctrl+R` picker | Only agents with a plugin API can bind it; work Mac never syncs | [README](../../../home/modules/modules/shell/tools/atuin/README.md) |
 | Leaf | Rex config is a writable state copy; no automatic plan hooks | [README](../../../home/modules/modules/shell/tools/leaf/README.md) |
 | Terminal Browser | Its JSON config is read-only: change settings in Nix; agent skill off by default | [README](../../../home/modules/modules/shell/tools/terminal-browser/README.md) |
+| `gtm` GPU monitor | Enable only on hosts whose GPU runs real workloads | [README](../../../home/modules/modules/shell/tools/gputaskman/README.md) |
 | Firefox window identity | Bump the manifest version for every change; AMO signs a version once | [README](../../../packages/desktop-session-restore-firefox-extension/README.md) |
