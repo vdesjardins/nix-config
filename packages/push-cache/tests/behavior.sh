@@ -23,19 +23,16 @@ if FAIL_SIGN=1 push-cache .#thing; then exit 1; fi
 [[ ! -e $STATE/copied ]]
 if FAIL_COPY=1 push-cache .#thing; then exit 1; fi
 
-export XDG_RUNTIME_DIR=$PWD/runtime SSH_AUTH_SOCK=$PWD/ambient-agent.sock
-mkdir -p "$XDG_RUNTIME_DIR/cache-upload-agent"
-socket=$XDG_RUNTIME_DIR/cache-upload-agent/agent.sock
-ssh-agent -D -a "$socket" >/dev/null &
-agent_pid=$!
-trap 'kill "$agent_pid"' EXIT
-for _ in {1..100}; do
-	[[ ! -S $socket ]] || break
-	sleep 0.05
-done
-push-cache --best-effort .#thing
-grep -Fq -- "-o IdentityAgent=$socket" "$STATE/copy-sshopts"
+rm "$STATE/build-args"
+MANAGED_AGENT=1 LOCKED_KEY=1 push-cache --best-effort .#thing 2>log
+[[ -e $STATE/unlock-requested && ! -e $STATE/build-args ]]
+grep -Fxq failure "$STATE/agent-reports"
+grep -Fq 'requested unlock' log
+
+MANAGED_AGENT=1 push-cache --best-effort .#thing
+grep -Fq -- "-o IdentityAgent=$STATE/agent.sock" "$STATE/copy-sshopts"
 grep -q 'BatchMode=yes' "$STATE/copy-sshopts"
+grep -Fxq success "$STATE/agent-reports"
 
 for failure in FAIL_COPY FAIL_BUILD FAIL_SIGN; do
 	env "$failure=1" push-cache --best-effort .#thing 2>log
