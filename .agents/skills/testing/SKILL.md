@@ -5,7 +5,7 @@ description: Use when writing or running tests, flake checks, pre-commit hooks, 
 
 # Testing
 
-Why (read the ADR before reversing its decision):
+Follow these ADRs; to change a decision, supersede its ADR:
 
 - [Auto-discovered module test suites in flake checks](../../../docs/adr/0006-auto-discovered-module-tests.md)
 - [Two-layer module independence validation](../../../docs/adr/0007-two-layer-module-independence-validation.md)
@@ -23,7 +23,8 @@ Suite contract and current suites: [checks/README.md](../../../checks/README.md)
   host mutation.
 - Register static checks as pre-commit hooks; CI already runs `prek run -a`.
 - Test independence with `checks/module-independence-eval.nix`, and test enabled
-  behavior separately: a module that contributes nothing also passes.
+  behavior separately: a module that contributes nothing also passes. The
+  `module-test-harness` hook enforces the harness; never add to its exceptions.
 - Test skill assets in the installed layout (Nix store file and directory
   symlinks), following `checks/skillspector/tests`.
 - Set `PYTHONDONTWRITEBYTECODE=1` when running a skill's Python tests.

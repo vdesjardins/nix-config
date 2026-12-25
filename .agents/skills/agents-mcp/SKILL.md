@@ -5,7 +5,7 @@ description: Use when changing AI agent modules, agent skills, MCP servers, the 
 
 # Agents, skills and MCP
 
-Why (read the ADR before reversing its decision):
+Follow these ADRs; to change a decision, supersede its ADR:
 
 - [Neutral AI agent registry for skills and MCP servers](../../../docs/adr/0001-neutral-ai-agent-registry.md)
 - [Build-time SkillSpector gate and targeted postPatch hardening](../../../docs/adr/0002-build-time-skillspector-and-postpatch.md)

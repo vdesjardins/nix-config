@@ -26,7 +26,8 @@ not prove runtime integration works; report what was actually tested.
 New modules and custom scripts/CLIs must include automated tests in
 `<module>/tests/default.nix` (automatically discovered by the flake; see
 `checks/README.md`), covering both Nix module assertions (enable/disable
-independence) and runtime or unit behavior.
+independence) and runtime or unit behavior. Home Manager module suites must
+test independence with `checks/module-independence-eval.nix`.
 
 When changing skill assets or skill validation, test the installed layout with
 Home Manager/Nix-store file and directory symlinks as well as regular source
@@ -101,6 +102,9 @@ Read the matching skill before changing an area:
   `.agents/skills/desktop/SKILL.md`
 - The falcon server: `.agents/skills/falcon/SKILL.md`
 - Updaters, Dagu workflows, CI: `.agents/skills/automation/SKILL.md`
+
+ADRs linked from a skill are binding. Before reporting a change as done, check
+the diff against each matching skill and its ADRs, and say which you checked.
 
 The `project-skills` hook fails when a skill names a path that no longer exists
 or a module README is linked from no skill.
