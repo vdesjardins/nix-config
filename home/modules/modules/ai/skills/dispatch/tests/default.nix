@@ -63,7 +63,10 @@ in {
     mkdir -p "$TMPDIR/installed"
     ln -s "${skillSource}" "$TMPDIR/installed/dispatch"
     test -f "$TMPDIR/installed/dispatch/SKILL.md"
-    test -x "$TMPDIR/installed/dispatch/scripts/dispatch_worktree.py"
+    ln -s "${skillSource}/scripts/dispatch_worktree.py" "$TMPDIR/installed/dispatch-helper"
+    for helper in "$TMPDIR/installed/dispatch/scripts/dispatch_worktree.py" "$TMPDIR/installed/dispatch-helper"; do
+      "$helper" --help | grep -q -- '--agent'
+    done
 
     touch "$out"
   '';
