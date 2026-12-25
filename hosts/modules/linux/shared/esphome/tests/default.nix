@@ -215,6 +215,27 @@ in {
                       "__REALTIME_TIMESTAMP": "1798140060000000",
                       "MESSAGE": "Device epaper-panel (epaper-panel.yaml): online → unknown (via mdns)",
                   }),
+                  # Falcon journalctl -o json encodes these colorized messages as byte arrays.
+                  json.dumps({
+                      "__REALTIME_TIMESTAMP": "1798212604584000",
+                      "MESSAGE": list(
+                          "\x1b[32m2026-12-25 10:30:04.584 INFO (MainThread) "
+                          "[esphome_device_builder.controllers.devices.state_callbacks] "
+                          "Device epaper-panel (epaper-panel.yaml): unknown → online (via mdns)\x1b[0m\n"
+                          .encode("utf-8")
+                      ),
+                  }),
+                  json.dumps({
+                      "__REALTIME_TIMESTAMP": "1798212629454000",
+                      "MESSAGE": list(
+                          "\x1b[32m2026-12-25 10:30:29.454 INFO (MainThread) "
+                          "[esphome_device_builder.controllers.devices.state_callbacks] "
+                          "Device epaper-panel (epaper-panel.yaml): online → unknown (via mdns)\x1b[0m\n"
+                          .encode("utf-8")
+                      ),
+                  }),
+                  json.dumps({"__REALTIME_TIMESTAMP": "1798212700000000", "MESSAGE": [256]}),
+                  json.dumps({"__REALTIME_TIMESTAMP": "1798212700000000", "MESSAGE": [255]}),
                   json.dumps({
                       "__REALTIME_TIMESTAMP": "1798141000000000",
                       "MESSAGE": "Device epaper-panel (epaper-panel.yaml): unknown -> online (via mdns)",
@@ -257,7 +278,7 @@ in {
               ha_registry_path=registry,
           )
 
-          assert 'esphome_device_last_seen_timestamp_seconds{device="epaper-panel"} 1798141000.000' in out, out
+          assert 'esphome_device_last_seen_timestamp_seconds{device="epaper-panel"} 1798212604.584' in out, out
           assert 'esphome_device_seen_recently{device="epaper-panel"} 1' in out, out
           assert 'esphome_device_last_seen_timestamp_seconds{device="missing-panel"} 0.000' in out, out
           assert 'esphome_device_seen_recently{device="missing-panel"} 0' in out, out
