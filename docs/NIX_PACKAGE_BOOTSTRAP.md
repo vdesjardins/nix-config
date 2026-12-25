@@ -29,9 +29,13 @@ Check these sources in order and record the result before writing a derivation:
    for this purpose; an old lockfile is not a reason to skip checking upstream.
    Confirm authorization for the update, limit it to the necessary input and its
    required dependency changes, and report other packages affected by that input.
-5. Create a local derivation only when those sources do not meet the requirement
-   or there is a concrete reason not to use them. Explain that reason. If a local
-   package becomes unnecessary after an input update, remove it and use the input.
+5. An upstream flake that fails only against our nixpkgs is still the source: add
+   it with `follows` and fix it with `overrideAttrs`
+   ([ADR 0020](adr/0020-upstream-flakes-over-local-derivations.md)).
+6. Create a local derivation only when those sources do not meet the requirement
+   or there is a concrete reason not to use them. Explain that reason and ask
+   first. If a local package becomes unnecessary after an input update, remove it
+   and use the input.
 
 ## Hashes and Validation
 

@@ -14,13 +14,22 @@ description: Use when writing Nix, adding or updating a package, overlay or flak
 
 ## Choose a source before packaging
 
+Decision:
+[Override an upstream flake instead of repackaging it](../../../docs/adr/0020-upstream-flakes-over-local-derivations.md).
+
 Check in order, and record the result:
 
 1. Pinned nixpkgs and existing flake inputs, including required features.
 2. The upstream repository's `flake.nix`, `default.nix` and Nix instructions.
+   Read the repository itself; a published release archive can omit them.
 3. The newer revision of an existing input whose package is too old.
 4. Prefer a targeted input update (ask first) over a local derivation.
-5. Otherwise write a derivation and say why. Remove it once an input suffices.
+5. Upstream flake: build it both with its own lock and with
+   `--override-input nixpkgs` set to our revision. If only ours fails, add the
+   input with `follows` and fix it with `overrideAttrs` (ask before adding it).
+6. Otherwise, ask before writing a derivation, stating what each check found. A
+   ticket that says "package it" does not skip these steps. Remove the
+   derivation once an input suffices.
 
 ## Local packages
 
