@@ -8,26 +8,28 @@
   inherit (lib) mkEnableOption mkPackageOption mkIf getExe;
 
   cfg = config.modules.ai.mcp.exa;
+  command = pkgs.writeShellScript "exa-mcp-server" ''
+    exec ${getExe my-packages.passage-env} \
+      EXA_API_KEY=${lib.escapeShellArg cfg.exaApiKeyPassageEntry} \
+      -- ${getExe cfg.package} "$@"
+  '';
 in {
   options.modules.ai.mcp.exa = {
     enable = mkEnableOption "exa MCP server";
 
     package = mkPackageOption my-packages "exa-mcp-server" {};
 
-    exaApiKey = lib.mkOption {
+    exaApiKeyPassageEntry = lib.mkOption {
       type = lib.types.str;
-      default = "$(${pkgs.passage}/bin/passage apis/exa/${config.home.username}/default 2>/dev/null || echo 'not-set')";
-      description = "Exa API key (https://dashboard.exa.ai/api-keys)";
+      default = "apis/exa/${config.home.username}/default";
+      description = "Passage entry holding the Exa API key (https://dashboard.exa.ai/api-keys).";
     };
   };
 
   config = mkIf cfg.enable {
     modules.ai.registry.mcpServers.exa = {
-      command = getExe cfg.package;
-      env = ["EXA_API_KEY"];
+      command = "${command}";
       enabled = false;
     };
-
-    home.sessionVariables.EXA_API_KEY = cfg.exaApiKey;
   };
 }
