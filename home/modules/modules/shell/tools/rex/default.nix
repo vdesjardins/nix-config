@@ -103,6 +103,22 @@
   reloadConfigId = toString runtimeConfigSource;
   closeEmptySessions = pkgs.stdenv.hostPlatform.isLinux && cfg.server.enable && cfg.closeEmptySessions.enable;
 
+  # rex.service starts as a systemd user unit. With lingering enabled, it can
+  # start before a login shell or desktop session imports Home Manager's
+  # session variables. Non-shell panes, such as `rex split --shell=none` or
+  # Lua command actions, inherit the service environment instead of sourcing
+  # hm-session-vars.sh. Forward EDITOR and VISUAL from home.sessionVariables.
+  forwardedSessionVars =
+    lib.mapAttrs (_: value: lib.mkDefault (toString value)) (
+      lib.filterAttrs (
+        name: value:
+          lib.elem name ["EDITOR" "VISUAL"]
+          && value != null
+          && toString value != ""
+      )
+      config.home.sessionVariables
+    );
+
   posixRexBinInit = ''
     if [ -n "$REX_BIN_DIR" ]; then
       export PATH="$REX_BIN_DIR:$PATH"
@@ -305,7 +321,10 @@ in {
     services.rex = lib.mkIf (cfg.server.enable && pkgs.stdenv.hostPlatform.isLinux) {
       enable = true;
       inherit (cfg) package;
-      environment = lib.mkIf useWritableConfig {REX_CONFIG = writableConfigPath;};
+      environment = lib.mkMerge [
+        forwardedSessionVars
+        (lib.mkIf useWritableConfig {REX_CONFIG = writableConfigPath;})
+      ];
       tailscale = {
         inherit
           (cfg.server.tailscale)

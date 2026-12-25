@@ -23,6 +23,8 @@
   };
   withNaming = extend {modules.shell.tools.rex.agents.sessionNaming = lib.mkForce true;};
   withoutCodex = extend {modules.ai.agents.codex.enable = lib.mkForce false;};
+  withCustomEditor = extend {home.sessionVariables.EDITOR = lib.mkForce "hx";};
+  withExplicitRexEditor = extend {services.rex.environment.EDITOR = "vi";};
 
   skillOf = c: c.modules.ai.registry.skills.rex.source;
   rexCommands = groups: builtins.filter (lib.hasInfix "rex __internal") (map (h: h.command) (lib.concatMap (g: g.hooks) groups));
@@ -74,6 +76,20 @@ in {
       closerOf withoutRex == null && closerOf withoutServer == null;
     rexEnabled = cfg.programs.rex.enable && cfg.services.rex.enable;
     rexUserServiceConfigured = cfg.systemd.user.services ? rex;
+    rexServiceForwardsEditorEnv =
+      cfg.services.rex.environment.EDITOR
+      == cfg.home.sessionVariables.EDITOR
+      && cfg.services.rex.environment.VISUAL == cfg.home.sessionVariables.VISUAL
+      && lib.elem "\"EDITOR=${cfg.home.sessionVariables.EDITOR}\"" cfg.systemd.user.services.rex.Service.Environment
+      && lib.elem "\"VISUAL=${cfg.home.sessionVariables.VISUAL}\"" cfg.systemd.user.services.rex.Service.Environment;
+    rexServiceTracksSessionEditorOverride =
+      withCustomEditor.services.rex.environment.EDITOR
+      == "hx"
+      && lib.elem "\"EDITOR=hx\"" withCustomEditor.systemd.user.services.rex.Service.Environment;
+    rexServiceAllowsExplicitEditorOverride =
+      withExplicitRexEditor.services.rex.environment.EDITOR
+      == "vi"
+      && lib.elem "\"EDITOR=vi\"" withExplicitRexEditor.systemd.user.services.rex.Service.Environment;
     rexBeadLabelsServiceConfigured = cfg.systemd.user.services ? rex-bead-labels;
     disablingRexBeadLabelsRemovesService =
       withoutBeadLabels.systemd.user.services ? rex
