@@ -328,6 +328,38 @@ class TestNiriBackend(unittest.TestCase):
             ["move-floating-window", "--id", "13", "-x", "100", "-y", "50"], actions
         )
 
+    def test_tiled_layout_returns_focus_to_the_window_that_had_it(self) -> None:
+        commands: list[list[str]] = []
+
+        def fake_run(cmd: list[str]) -> str:
+            commands.append(cmd[1:])
+            if cmd[1:4] == ["msg", "-j", "workspaces"]:
+                return json.dumps(
+                    [{"id": 5, "idx": 1, "output": "Virtual-1", "active_window_id": 99}]
+                )
+            if cmd[1:4] == ["msg", "-j", "windows"]:
+                return json.dumps(
+                    [{"id": i, "app_id": "foot", "workspace_id": 5} for i in (10, 99)]
+                )
+            return ""
+
+        backend = NiriBackend(niri_bin="niri", run_fn=fake_run)
+        target = WindowState(
+            window_id=1,
+            app_id="foot",
+            title="t",
+            output="Virtual-1",
+            workspace_name=None,
+            workspace_idx=1,
+            column_idx=1,
+        )
+        backend.apply_workspace_layout("Virtual-1", "1", [(10, target)])
+
+        focused = [
+            c[2:] for c in commands if c[:3] == ["msg", "action", "focus-window"]
+        ]
+        self.assertEqual(focused[-1], ["focus-window", "--id", "99"])
+
     def test_ensure_workspaces_creates_named_workspace_on_mapped_output(self) -> None:
         commands: list[list[str]] = []
 
@@ -379,6 +411,7 @@ class FakeNiri:
         self.focused = focused
         self.windows: dict[int, int] = {}
         self.focused_workspaces: list[int] = []
+        self.move_focus_flags: list[bool] = []
 
     def ws_id(self, output: str, name: str | None) -> int:
         return next(i for i, n in self.outputs[output] if n == name)
@@ -407,6 +440,13 @@ class FakeNiri:
             i for entries in self.outputs.values() for i, n in entries if n == reference
         )
 
+    def _move_window(self, window_id: int, ws_id: int, focus: bool) -> None:
+        self.windows[window_id] = ws_id
+        self.move_focus_flags.append(focus)
+        if focus:
+            self.focused = self._find(ws_id)[0]
+            self.focused_workspaces.append(ws_id)
+
     def _move_workspace(self, ws_id: int, target: str) -> None:
         source = self._find(ws_id)[0]
         entry = next(e for e in self.outputs[source] if e[0] == ws_id)
@@ -416,7 +456,10 @@ class FakeNiri:
     def request(self, action: dict) -> None:
         [(kind, args)] = action.items()
         if kind == "MoveWindowToWorkspace":
-            self.windows[args["window_id"]] = args["reference"]["Id"]
+            # niri follows the window unless told otherwise.
+            self._move_window(
+                args["window_id"], args["reference"]["Id"], args.get("focus", True)
+            )
         elif kind == "FocusWorkspace":
             ws_id = args["reference"]["Id"]
             self.focused = self._find(ws_id)[0]
@@ -452,7 +495,10 @@ class FakeNiri:
                 self.windows[wid] = self.outputs[rest[2]][0][0]
         elif action == "move-window-to-workspace":
             wid = int(rest[1])
-            self.windows[wid] = self._resolve(rest[-1], self.location(wid)[0])
+            focus = "--focus" not in rest or rest[rest.index("--focus") + 1] == "true"
+            self._move_window(
+                wid, self._resolve(rest[-1], self.location(wid)[0]), focus
+            )
         elif action == "focus-workspace":
             ws_id = self._resolve(rest[0], self.focused)
             self.focused = self._find(ws_id)[0]
@@ -511,6 +557,9 @@ class TestNiriWorkspaceReferences(unittest.TestCase):
                             1, target, output, target.workspace_ref
                         )
                         self.assertEqual(niri.location(1), (output, name))
+                        self.assertEqual(niri.move_focus_flags, [False])
+                        self.assertEqual(niri.focused, focused)
+                        self.assertEqual(niri.focused_workspaces, [])
 
     def test_restore_focus_scopes_an_index_to_its_output(self) -> None:
         niri = numbered_desktop(LANDSCAPE)
