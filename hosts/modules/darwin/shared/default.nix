@@ -2,6 +2,7 @@
   imports = [
     ../../shared.nix
     ../../desktop.nix
+    ../../nix.nix
     ./system.nix
     ./homebrew.nix
     ./karabiner.nix
