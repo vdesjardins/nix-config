@@ -3,7 +3,10 @@
 case $1 in
 build)
 	echo "$*" >>"$STATE/build-args"
-	[[ -z ${FAIL_BUILD:-} ]] || exit 1
+	if [[ -n ${FAIL_BUILD:-} ]]; then
+		printf 'error: builder failed\n' >&2
+		exit 1
+	fi
 	echo '[{"drvPath":"/nix/store/aaa-top.drv","outputs":{}}]'
 	;;
 path-info)
@@ -20,7 +23,10 @@ store)
 	case $2 in
 	sign)
 		[[ $3 == --key-file && $4 == "$PUSH_CACHE_SIGNING_KEY" && $5 == --stdin ]] || exit 64
-		[[ -z ${FAIL_SIGN:-} ]] || exit 1
+		if [[ -n ${FAIL_SIGN:-} ]]; then
+			echo 'error: invalid key fake-key-material' >&2
+			exit 1
+		fi
 		echo sign >>"$STATE/operations"
 		cat >"$STATE/signed"
 		;;

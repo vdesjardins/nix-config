@@ -7,6 +7,9 @@ socket)
 	;;
 ready) [[ ${LOCKED_KEY:-0} != 1 ]] ;;
 request) touch "$STATE/unlock-requested" ;;
-report) printf '%s\n' "$3" >>"$STATE/agent-reports" ;;
+report)
+	printf '%s\n' "$3" >>"$STATE/agent-reports"
+	printf '%s\n' "$4" >>"$STATE/agent-messages"
+	;;
 *) exit 2 ;;
 esac
