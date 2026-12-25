@@ -156,10 +156,20 @@
           else if builtins.isAttrs actionVal && (actionVal ? _args) && builtins.isList actionVal._args
           then map toString actionVal._args
           else [];
-        cliArgs =
+        # KDL properties are `--name value` options on the CLI.
+        flagArgs = lib.concatLists (lib.mapAttrsToList (name: value: [
+          "--${name}"
+          (
+            if builtins.isBool value
+            then lib.boolToString value
+            else toString value
+          )
+        ]) (actionVal._props or {}));
+        positionalArgs =
           if rawArgs != [] && lib.hasPrefix "-" (builtins.head rawArgs)
           then ["--"] ++ rawArgs
           else rawArgs;
+        cliArgs = flagArgs ++ positionalArgs;
       in {
         exec = [niriBin "msg" "action" actionName] ++ cliArgs;
       };
