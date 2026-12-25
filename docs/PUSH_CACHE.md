@@ -97,5 +97,14 @@ build and copy. To skip it once, run `SKIP=push-cache git push`.
 Run `automation-ssh status cache-upload` to see whether the key is loaded
 and the last recorded upload success or failure.
 
+A failure notification names the stage (`setup`, `build`, `closure`, `sign` or
+`upload`) and the last error. The full output is in
+`~/.local/state/push-cache/last-failure.log`; it stays after later successes.
+Signing errors appear only in that log, as they can quote key material.
+
+`setup: ... signing key not found` means steps 2 and 3 above are not done on
+this builder. `push-cache-key-init` creates only the SSH key, so a builder set up
+before signed uploads were required still needs them.
+
 Enter `nix develop` once in each worktree to register the hook. `jj git push`
 does not run Git hooks.
