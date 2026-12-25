@@ -37,6 +37,7 @@
     "ai/agents/herdr"
     "ai/agents/herdr-app"
     "ai/mcp/knowledge-base"
+    "ai/mcp/rea"
     "ai/plugins/hunk"
     "ai/skills/agent-browser"
     "ai/skills/coding-agent-search"

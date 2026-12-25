@@ -9,6 +9,18 @@
     then "inf10906@FCV4TW0H2P"
     else "vince@v";
   home = flake.homeConfigurations.${homeName};
+  harness = import (flake.outPath + "/checks/module-independence-eval.nix") {inherit flake system;};
+  independence = harness.checkModule {
+    name = "rea";
+    module = ../default.nix;
+    optionPath = ["modules" "ai" "mcp" "rea"];
+    explicitDeps = [(flake.outPath + "/home/modules/modules/ai/registry")];
+    extraEnableConfig.modules.ai.mcp.rea.skills.enable = true;
+    extraProjection = c: {
+      servers = builtins.attrNames c.modules.ai.registry.mcpServers;
+      skills = builtins.attrNames c.modules.ai.registry.skills;
+    };
+  };
   extend = settings: (home.extendModules {modules = [settings];}).config;
 
   cfg = extend {
@@ -17,6 +29,7 @@
     });
   };
   disabled = extend {modules.ai.mcp.rea.enable = lib.mkForce false;};
+  noSkill = extend {modules.ai.mcp.rea.skills.enable = lib.mkForce false;};
   noGhidra = extend {modules.ai.mcp.rea.ghidra.enable = lib.mkForce false;};
 
   hasPackage = c: builtins.any (p: lib.hasPrefix "rea-" (p.name or "")) c.home.packages;
@@ -28,6 +41,11 @@ in {
   systems = ["x86_64-linux" "aarch64-darwin"];
 
   assertions = {
+    independent = independence.ok || throw (builtins.toJSON independence);
+    skillRegistered = cfg.modules.ai.registry.skills ? reverse-engineer-anything;
+    skillsDisableIndependently =
+      !(noSkill.modules.ai.registry.skills ? reverse-engineer-anything)
+      && noSkill.modules.ai.registry.mcpServers ? rea;
     roleEnabled = cfg.modules.ai.mcp.rea.enable;
     packageInstalled = hasPackage cfg;
     stdioServer = server.args == ["mcp"];
@@ -35,10 +53,21 @@ in {
     eagerAgentsSkipped = !(lib.any enabledFor eagerAgents);
     moduleDisablesCleanly =
       !(hasPackage disabled)
-      && !(disabled.modules.ai.registry.mcpServers ? rea);
+      && !(disabled.modules.ai.registry.mcpServers ? rea)
+      && !(disabled.modules.ai.registry.skills ? reverse-engineer-anything);
     unrelatedServerSurvives = disabled.modules.ai.registry.mcpServers ? context7;
     ghidraIsOptional = hasPackage noGhidra && noGhidra.modules.ai.registry.mcpServers ? rea;
   };
+
+  # Scans the skill as Home Manager installs it, through store symlinks.
+  checks.skill = let
+    report = lib.findFirst (p: (p.name or "") == "skillspector-report") (throw "no skillspector report") cfg.home.packages;
+  in
+    pkgs.runCommand "rea-skill-tests" {} ''
+      grep -F 'reverse-engineer-anything' ${report}/share/skillspector/report.txt
+      ! grep -F 'reverse-engineer-anything' ${report}/share/skillspector/report.txt | grep -F DO_NOT_INSTALL
+      touch $out
+    '';
 
   checks.runtime =
     pkgs.runCommand "rea-runtime-tests" {
