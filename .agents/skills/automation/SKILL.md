@@ -5,7 +5,7 @@ description: Use when changing the flake release updater, the nix-update Dagu wo
 
 # Automation
 
-Why (read the ADR before reversing its decision):
+Follow these ADRs; to change a decision, supersede its ADR:
 
 - [CST-only fail-closed flake release updater inside the Dagu nix-update DAG](../../../docs/adr/0017-flake-release-updater-cst-and-fail-closed-policy.md)
 

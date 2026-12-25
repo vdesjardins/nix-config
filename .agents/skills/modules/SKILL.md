@@ -5,7 +5,7 @@ description: Use when adding or changing a Home Manager or NixOS module, role, u
 
 # Modules
 
-Why (read the ADR before reversing its decision):
+Follow these ADRs; to change a decision, supersede its ADR:
 
 - [Two-layer Home Manager module independence validation](../../../docs/adr/0007-two-layer-module-independence-validation.md)
 - [Target-host passage secret provisioning at activation time](../../../docs/adr/0019-passage-activation-time-secret-provisioning.md)

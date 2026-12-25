@@ -298,6 +298,9 @@
                 require_serial = true;
                 entry = "${pkgs.${system}.python3}/bin/python3 ${./checks/isolated-modules.py} ${system}";
               };
+              module-test-harness = import ./checks/module-test-harness.nix {
+                pkgs = pkgs.${system};
+              };
               project-skills = import ./checks/project-skills.nix {
                 pkgs = pkgs.${system};
               };

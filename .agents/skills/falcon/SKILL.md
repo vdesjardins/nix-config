@@ -5,7 +5,7 @@ description: Use when changing the falcon server - its services, monitoring, ale
 
 # Falcon
 
-Why (read the ADR before reversing its decision):
+Follow these ADRs; to change a decision, supersede its ADR:
 
 - [Falcon alerting in Grafana without vmalert or Alertmanager](../../../docs/adr/0012-falcon-grafana-alerting-without-vmalert.md)
 - [Falcon loopback availability probes and target-key protocol exporter](../../../docs/adr/0013-falcon-loopback-availability-probes.md)

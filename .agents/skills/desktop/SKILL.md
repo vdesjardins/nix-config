@@ -5,7 +5,7 @@ description: Use when changing window managers, keybindings, terminals, multiple
 
 # Desktop and terminal
 
-Why (read the ADR before reversing its decision):
+Follow these ADRs; to change a decision, supersede its ADR:
 
 - [Unified pane keybindings across terminals and multiplexers](../../../docs/adr/0008-unified-pane-keybindings.md)
 - [Terminal Browser skill-only integration and inline 30 fps render defaults](../../../docs/adr/0009-terminal-browser-skill-and-render-defaults.md)

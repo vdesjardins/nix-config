@@ -46,6 +46,10 @@ fixed-output fetchers, not network calls from the tests themselves.
 
 ## Differential Home Manager independence check
 
+Home Manager module suites must use this check; the `module-test-harness` hook
+enforces it, except for the older suites in
+`checks/module-test-harness-exceptions.txt`.
+
 Import `checks/module-independence-eval.nix` with the suite's `flake` and
 `system` (Linux or Darwin). For example, from `<module>/tests/default.nix`:
 
