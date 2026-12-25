@@ -37,7 +37,6 @@ home/modules/modules/shell/tools/atuin/tests/default.nix
 home/modules/modules/shell/tools/btop/tests/default.nix
 home/modules/modules/shell/tools/leaf/tests/default.nix
 home/modules/modules/shell/tools/openssl/tests/default.nix
-home/modules/modules/shell/tools/push-cache-key/tests/default.nix
 home/modules/modules/shell/tools/rex/tests/default.nix
 home/modules/modules/shell/tools/spotifyd/tests/default.nix
 home/modules/modules/shell/tools/ssh/tests/default.nix
