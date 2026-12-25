@@ -84,6 +84,7 @@ in {
   modules = {
     atuinServer.enable = true;
     esphome.enable = true;
+    grafanaEsphomeAlerts.enable = true;
     availabilityProbes.enable = true;
 
     auditd = {
@@ -114,6 +115,7 @@ in {
         "grafana.service"
         "harmonia.service"
         "nginx.service"
+        "podman-esphome.service"
         "podman-frigate.service"
         "podman-home-assistant.service"
         "podman-mosquitto.service"
