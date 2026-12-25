@@ -57,6 +57,17 @@ in {
       touch $out
     '';
 
+  checks.workspace-moves-keep-focus = pkgs.runCommand "niri-workspace-moves-keep-focus" {} ''
+    config=${base.config.xdg.configFile."niri/config.kdl".source}
+    ${lib.getExe pkgs.niri} validate -c "$config"
+    moves=$(grep -E '^[[:space:]]*move-(column|window)-to-workspace' "$config")
+    test "$(wc -l <<< "$moves")" -eq 13
+    if grep -v 'focus=false' <<< "$moves"; then
+      exit 1
+    fi
+    touch $out
+  '';
+
   assertions = {
     verticalMonitorDefaultsToWorkspaceTen =
       lib.hasInfix

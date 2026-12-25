@@ -58,6 +58,12 @@
   in
     lib.optionalAttrs (mergedProps != {}) {_props = mergedProps;} // bind.action;
 
+  # Move without following the window to its new workspace.
+  inBackground = workspace: {
+    _args = [workspace];
+    _props.focus = false;
+  };
+
   terminal = "ghostty";
   fileManager = "ghostty --class=org.my.yazi -e yazi";
   browser = "firefox";
@@ -408,52 +414,52 @@ in {
       "Mod+Shift+1" = {
         title = "Move Column to Workspace 1";
         category = "Workspaces";
-        action.move-column-to-workspace = "1";
+        action.move-column-to-workspace = inBackground "1";
       };
       "Mod+Shift+2" = {
         title = "Move Column to Workspace 2";
         category = "Workspaces";
-        action.move-column-to-workspace = "2";
+        action.move-column-to-workspace = inBackground "2";
       };
       "Mod+Shift+3" = {
         title = "Move Column to Workspace 3";
         category = "Workspaces";
-        action.move-column-to-workspace = "3";
+        action.move-column-to-workspace = inBackground "3";
       };
       "Mod+Shift+4" = {
         title = "Move Column to Workspace 4";
         category = "Workspaces";
-        action.move-column-to-workspace = "4";
+        action.move-column-to-workspace = inBackground "4";
       };
       "Mod+Shift+5" = {
         title = "Move Column to Workspace 5";
         category = "Workspaces";
-        action.move-column-to-workspace = "5";
+        action.move-column-to-workspace = inBackground "5";
       };
       "Mod+Shift+6" = {
         title = "Move Column to Workspace 6";
         category = "Workspaces";
-        action.move-column-to-workspace = "6";
+        action.move-column-to-workspace = inBackground "6";
       };
       "Mod+Shift+7" = {
         title = "Move Column to Workspace 7";
         category = "Workspaces";
-        action.move-column-to-workspace = "7";
+        action.move-column-to-workspace = inBackground "7";
       };
       "Mod+Shift+8" = {
         title = "Move Column to Workspace 8";
         category = "Workspaces";
-        action.move-column-to-workspace = "8";
+        action.move-column-to-workspace = inBackground "8";
       };
       "Mod+Shift+9" = {
         title = "Move Column to Workspace 9";
         category = "Workspaces";
-        action.move-column-to-workspace = "9";
+        action.move-column-to-workspace = inBackground "9";
       };
       "Mod+Shift+0" = {
         title = "Move Column to Workspace 10";
         category = "Workspaces";
-        action.move-column-to-workspace = "10";
+        action.move-column-to-workspace = inBackground "10";
       };
       "Mod+Tab" = {
         title = "Focus Previous Workspace";
@@ -477,13 +483,13 @@ in {
         title = "Move Column to Workspace Down";
         category = "Workspaces";
         keywords = ["move" "next" "down" "workspace"];
-        action.move-column-to-workspace-down = {};
+        action.move-column-to-workspace-down._props.focus = false;
       };
       "Mod+Ctrl+Page_Up" = {
         title = "Move Column to Workspace Up";
         category = "Workspaces";
         keywords = ["move" "previous" "up" "workspace"];
-        action.move-column-to-workspace-up = {};
+        action.move-column-to-workspace-up._props.focus = false;
       };
 
       "Mod+Return" = {
@@ -506,7 +512,7 @@ in {
       "Mod+Ctrl+Shift+Grave" = {
         title = "Move Column to Scratchpad";
         category = "Scratchpad";
-        action.move-column-to-workspace = "scratchpad";
+        action.move-column-to-workspace = inBackground "scratchpad";
       };
       "Mod+Shift+F" = {
         title = "Open File Manager";

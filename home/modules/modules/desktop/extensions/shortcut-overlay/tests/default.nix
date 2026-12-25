@@ -375,6 +375,12 @@ in {
       dec_width_exec = by_key["Mod+Alt+H"]["exec"]
       assert dec_width_exec[0].endswith("/bin/niri") and dec_width_exec[1:] == ["msg", "action", "set-column-width", "--", "-10"]
 
+      # KDL properties survive as CLI options
+      move_exec = by_key["Mod+Shift+1"]["exec"]
+      assert move_exec[1:] == ["msg", "action", "move-column-to-workspace", "--focus", "false", "1"]
+      down_exec = by_key["Mod+Ctrl+Page_Down"]["exec"]
+      assert down_exec[1:] == ["msg", "action", "move-column-to-workspace-down", "--focus", "false"]
+
       # Raw fallback bind also compiles action
       raw_exec = by_key["Mod+F9"]["exec"]
       assert raw_exec[0].endswith("/bin/niri") and raw_exec[1:] == ["msg", "action", "toggle-overview"]
