@@ -13,6 +13,7 @@
     };
     shell.tools = {
       atuin.sync.enable = true;
+      gputaskman.enable = true;
       leaf.enable = true;
       terminal-browser = {
         enable = true;
