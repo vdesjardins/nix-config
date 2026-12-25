@@ -180,6 +180,13 @@ in {
         bodyRegex = "ready";
       })
 
+      (backend {
+        service = "esphome";
+        url = "http://127.0.0.1:6052/devices";
+        tier = "C2";
+        bodyRegex = "epaper-panel";
+      })
+
       {
         ssh-backend = {
           service = "ssh";

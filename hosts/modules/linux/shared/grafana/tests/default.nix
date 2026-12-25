@@ -104,6 +104,8 @@
   auditDs = lib.findFirst (d: d.uid == ifaces.datasources.auditLogs) null auditHost.services.grafana.provision.datasources.settings.datasources;
   falconAuditGroup = lib.findFirst (g: g.name == "audit-security") null flake.nixosConfigurations.falcon.config.services.grafana.provision.alerting.rules.settings.groups;
   auditFragmentText = builtins.readFile ../fragments/audit.nix;
+  withEsphomeAlerts = evalHost [{modules.grafanaEsphomeAlerts.enable = true;}];
+  esphomeGroup = builtins.head (builtins.filter (g: g.name == "esphome") withEsphomeAlerts.services.grafana.provision.alerting.rules.settings.groups);
   alerting = base.services.grafana.provision.alerting;
   policy = builtins.head alerting.policies.settings.policies;
   routeFor = sev: builtins.head (builtins.filter (r: (builtins.head r.object_matchers) == ["severity" "=" sev]) policy.routes);
@@ -140,6 +142,11 @@ in {
       (builtins.head (builtins.head base.services.grafana.provision.alerting.rules.settings.groups).rules).labels.severity
       == "info"
       && noWatchdog.services.grafana.provision.alerting.rules.settings == null;
+
+    esphome-alerts-opt-in-and-follow-contract =
+      !(lib.any (g: g.name == "esphome") base.services.grafana.provision.alerting.rules.settings.groups)
+      && builtins.length esphomeGroup.rules == 2
+      && lib.all (r: r.labels.service == "esphome" && r.labels.host == "falcon" && r.labels.severity == "warning" && r.annotations ? summary) esphomeGroup.rules;
 
     target-labels-pin-instance-and-host =
       labels.instance == "falcon" && labels.host == "falcon" && labels.service == "x";
