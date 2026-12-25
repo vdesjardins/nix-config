@@ -156,6 +156,9 @@ in {
       REX_CONFIG=${cfg.xdg.configFile."rex/init.lua".source} ${lib.getExe cfg.programs.rex.package} config check >/dev/null
       grep -q 'rex.bind("ctrl+space>b", "client.focus_history.reverse", { scope = "session" })' ${cfg.xdg.configFile."rex/init.lua".source}
       grep -q 'rex.bind("ctrl+space>shift+b", "client.focus_history.reverse", { scope = "tab" })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("ctrl+space>\[", "pane.copy_mode")' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("shift+pageup", "client.scroll.page_up")' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("shift+pagedown", "client.scroll.page_down")' ${cfg.xdg.configFile."rex/init.lua".source}
       grep -q 'rex.bind("ctrl+space>z", "pane.zoom")' ${cfg.xdg.configFile."rex/init.lua".source}
       grep -q 'rex.bind("ctrl+space>v", "pane.split", { direction = "right" })' ${cfg.xdg.configFile."rex/init.lua".source}
       grep -q 'rex.bind("alt+h", "pane.resize", { direction = "left", amount = 1 })' ${cfg.xdg.configFile."rex/init.lua".source}
