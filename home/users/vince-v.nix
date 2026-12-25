@@ -14,6 +14,7 @@
     shell.tools = {
       atuin.sync.enable = true;
       gputaskman.enable = true;
+      push-cache-key.signingKey.name = "cache-upload-v";
       leaf.enable = true;
       terminal-browser = {
         enable = true;
