@@ -39,3 +39,35 @@ merged value: delete that field from the live JSON to return it to app defaults.
 Disabling the module stops managing it but preserves writable user settings.
 
 The TUI configuration and existing terminal sessions are left intact.
+
+## dev-mac remote access
+
+The `vince@dev-mac` Home Manager generation installs the pinned Darwin Rex CLI,
+Herdr desktop app, and core. Its GUI launch agents keep Rex running and open
+Herdr at login. A logged-in macOS desktop is required; neither agent runs at the
+FileVault unlock screen or after logout.
+
+From v, with the existing `dev-mac` SSH host and its verified host key:
+
+```sh
+rex hosts add dev-mac ssh://dev-mac # once per Rex home
+rex hosts check
+rex -S dev-mac session ls
+ssh dev-mac herdr-app status
+ssh dev-mac herdr-app ls
+```
+
+The Rex host entry also lets an SSH-capable Rex GUI open remote sessions. Herdr's
+CLI drives the window on the Mac, not a mirrored window on v. To see its current
+frame without enabling screen sharing, run `ssh dev-mac herdr-app shot
+/tmp/dev-mac-herdr.png`, then copy the image with `scp` and delete it when done.
+The frame can contain sensitive terminal output.
+
+**Trust boundary:** Rex uses its owner-only Unix socket (mode `0600`); Herdr
+uses its local window IPC. Neither listens on a network port. Only the existing
+native OpenSSH service is reachable over the tailnet: `ts-40a` grants
+`tag:ai-host` → `tag:dev-mac` TCP 22, and `sshd` also restricts the source
+addresses and requires the provisioned public key. Do not add direct Rex/Herdr
+ports, Funnel, or broader SSH grants. Treat access as full shell access as
+`vince`, including access to terminal input/output and the account's files.
+Home Manager does not change the SSH listener or Tailnet policy.
