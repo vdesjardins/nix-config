@@ -8,20 +8,15 @@ in {
   system.primaryUser = username;
 
   homebrew.casks = [
-    "Rectangle"
     "alt-tab"
     "bitwarden"
-    "docker"
     "firefox"
-    "flameshot"
+    "ghostty"
     "google-chrome"
     "google-drive"
     "maccy"
     "middleclick"
     "stats"
-    "ukelele"
-    "vmware-fusion"
-    "ghostty"
   ];
 
   networking.hostName = hostname;
@@ -42,13 +37,10 @@ in {
   users.users.${username}.openssh.authorizedKeys.keys = [
     "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBGEcAQHWUu856GH30Mzf3RuudwYxduwpK/07v4a2YIloCgqR1rU08neMkgv+X7QPpn5OxUHxUrOp4AHcofSQ8Bs= YubiKey #8623089 PIV Slot 9a"
   ];
-  modules.services.spotifyd.enable = true;
-  modules.services.spotifyd.deviceName = hostname;
 
   imports = [
     ../../tailscale.nix
     ../shared
-    ../shared/spotifyd.nix
     (../users + "/${username}.nix")
   ];
 
