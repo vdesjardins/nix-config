@@ -2,7 +2,6 @@
   config,
   lib,
   pkgs,
-  inputs,
   ...
 }: let
   inherit (lib.modules) mkIf;
@@ -11,7 +10,6 @@
   inherit (pkgs.stdenv.hostPlatform) isLinux;
 
   cfg = config.modules.desktop.terminal.ghostty;
-  ghosttyPkg = inputs.ghostty.packages.${pkgs.stdenv.hostPlatform.system}.default;
 in {
   options.modules.desktop.terminal.ghostty = {
     enable = mkEnableOption "ghostty";
@@ -40,7 +38,7 @@ in {
       default =
         if isLinux
         then pkgs.ghostty
-        else ghosttyPkg;
+        else pkgs.ghostty-bin;
     };
   };
 
