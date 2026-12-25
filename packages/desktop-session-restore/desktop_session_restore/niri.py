@@ -484,6 +484,10 @@ class NiriBackend(CompositorBackend):
             for _, col_items in sorted(columns.items(), key=lambda kv: kv[0])
         ]
 
+        # niri only reorders the focused column, so remember which window had
+        # focus on this workspace and give it back afterwards.
+        previous_focus = self._active_window_id(tiled[0][0])
+
         # First, expel any window that is currently stacked in a multi-window column
         # so column-index moves operate cleanly on single-window columns.
         live_by_id = {str(w.window_id): w for w in self.get_windows()}
@@ -532,6 +536,25 @@ class NiriBackend(CompositorBackend):
                         self._action(
                             "set-window-height", "--id", str(sub_id), str(height_px)
                         )
+
+        if previous_focus is not None:
+            self._action("focus-window", "--id", str(previous_focus))
+
+    def _active_window_id(self, window_id: int | str) -> int | None:
+        """Return the active window of the workspace holding `window_id`."""
+        windows = self._msg_json("windows") or []
+        workspace_id = next(
+            (w.get("workspace_id") for w in windows if str(w["id"]) == str(window_id)),
+            None,
+        )
+        return next(
+            (
+                ws.get("active_window_id")
+                for ws in self._msg_json("workspaces") or []
+                if ws["id"] == workspace_id
+            ),
+            None,
+        )
 
     def restore_focus(
         self,

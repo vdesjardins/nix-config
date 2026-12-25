@@ -35,13 +35,13 @@ def windows() -> dict:
     return {w.title: w for w in backend.get_windows()}
 
 
-def spawn(titles) -> list[subprocess.Popen]:
+def spawn(titles, *options: str) -> list[subprocess.Popen]:
     procs = []
-    for count, title in enumerate(titles, start=1):
+    for count, title in enumerate(titles, start=len(windows()) + 1):
         # A window holding the console pipe open would keep the guest running.
         procs.append(
             subprocess.Popen(
-                ["foot", "-T", title, "-o", "locked-title=yes"],
+                ["foot", "-T", title, "-o", "locked-title=yes", *options],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
@@ -99,6 +99,10 @@ def main() -> bool:
     if not check("saved"):
         return False
 
+    # Another app sharing a workspace with a restored window: the user stays on it.
+    spawn(["bystander"], "--app-id=bystander")
+    place("bystander", LANDSCAPE, "5")
+
     ok = True
     # The restarted app opens on whichever monitor has focus.
     for start in (VERTICAL, LANDSCAPE):
@@ -110,11 +114,14 @@ def main() -> bool:
         daemon.capture_and_save_checkpoint(detect_app_exit=True)
         action("focus-monitor", start)
         procs = spawn(TARGETS)
+        bystander = windows()["bystander"].window_id
+        action("focus-window", "--id", str(bystander))
         before = focus_state()
         daemon.handle_app_restart("foot")
         time.sleep(1)
         ok &= check(f"restart-from-{start}")
-        kept = focus_state() == before
+        focused = [w["id"] for w in backend._msg_json("windows") if w["is_focused"]]
+        kept = focus_state() == before and focused == [bystander]
         print(f"{'ok ' if kept else 'BAD'} restart-from-{start} focus kept")
         ok &= kept
         # Put everything back so the next round starts from a correct layout.
