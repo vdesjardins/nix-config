@@ -1,6 +1,7 @@
 {
   programs.gnupg.agent = {
     enable = true;
-    enableSSHSupport = true;
+    # Conflicts with Home Manager's yubikey-agent setting SSH_AUTH_SOCK.
+    enableSSHSupport = false;
   };
 }
