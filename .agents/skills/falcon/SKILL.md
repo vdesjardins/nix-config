@@ -25,6 +25,9 @@ Host entry point: `hosts/modules/linux/configurations/falcon.nix`.
 - The general NixOS firewall is off: bind new listeners to loopback. A remote
   listener needs its port in the nftables filter in `falcon.nix`, and its service
   bound to `nftables.service`.
+- Tailnet clients of a filtered port use `falcon.cerberus-pollux.ts.net`: bare
+  `falcon` can resolve through LLMNR to the LAN address, which the filter drops.
+  Tagged clients also need a grant for the port in the `tailscale-config` policy.
 - Audit records arrive in VictoriaLogs tenant `AccountID 1`: keep the public log
   virtual host pinned to tenant `0`.
 - Keep VictoriaMetrics, VictoriaLogs and the SNMP exporter on loopback, and

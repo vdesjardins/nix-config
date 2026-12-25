@@ -229,7 +229,7 @@ def rewrite_config(
             f'endpoint = "http://127.0.0.1:{metrics_port}/opentelemetry"',
         ),
         (
-            'endpoint = "http://falcon:10428/insert/opentelemetry"',
+            'endpoint = "http://falcon.cerberus-pollux.ts.net:10428/insert/opentelemetry"',
             f'endpoint = "http://127.0.0.1:{traces_port}/insert/opentelemetry"',
         ),
         (
