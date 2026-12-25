@@ -141,6 +141,8 @@
             font-italic = "monospace";
             color-scheme = "Builtin Solarized Dark";
           };
+          "ai/mcp/grafana".grafanaUrl = "https://grafana.example.invalid";
+          "ai/mcp/home-assistant".url = "https://ha.example.invalid";
           "desktop/tools/keepassxc".git.remoteUrl = "https://example.invalid/vault.git";
           "services/sqlite-backups" = {
             passagePrefix = "test/backups";

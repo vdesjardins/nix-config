@@ -65,8 +65,15 @@
     modules = [
       {
         modules = {
-          ai.agents = lib.genAttrs agents (_: {enable = lib.mkForce true;});
-          ai.mcp = lib.genAttrs ["exa" "fff" "grep-app"] (_: {enable = lib.mkForce true;});
+          ai = {
+            agents = lib.genAttrs agents (_: {enable = lib.mkForce true;});
+            mcp = lib.genAttrs ["exa" "fff" "grep-app"] (_: {enable = lib.mkForce true;});
+            registry.mcpServers.needs-env = {
+              command = "needs-env-mcp";
+              env = ["SAMPLE_KEY"];
+              enabled = false;
+            };
+          };
           desktop.editors.nixvim.enable = lib.mkForce true;
         };
       }
@@ -89,7 +96,7 @@
     };
   });
   withoutRegistry = entries (extend {modules.ai.registry.enable = false;});
-  exa = lib.getExe cfg.modules.ai.mcp.exa.package;
+  exa = cfg.modules.ai.registry.mcpServers.exa.command;
 in {
   assertions = {
     emptyByDefault = resolve (evaluate {}) "pi" == {} && failures (evaluate {}) == [];
@@ -107,25 +114,23 @@ in {
         enabled = false;
       }
       && servers.claude-code.grep-app.type == "http";
-    codexSchema = servers.codex.exa.env_vars == ["EXA_API_KEY"] && servers.codex.grep-app ? url;
-    antigravitySchema = servers.antigravity.exa.disabled && servers.antigravity.grep-app ? serverUrl && !(servers.antigravity.exa ? env);
-    piSchema = servers.pi.exa.env.EXA_API_KEY == "\${EXA_API_KEY}" && !servers.pi.fff.enabled;
-    zalySchema = servers.zaly.exa.env.EXA_API_KEY == "\${EXA_API_KEY}" && servers.zaly.fff.enabled;
+    codexSchema = servers.codex.needs-env.env_vars == ["SAMPLE_KEY"] && !(servers.codex.exa ? env_vars) && servers.codex.grep-app ? url;
+    antigravitySchema = servers.antigravity.exa.disabled && servers.antigravity.grep-app ? serverUrl && !(servers.antigravity.needs-env ? env);
+    piSchema = servers.pi.needs-env.env.SAMPLE_KEY == "\${SAMPLE_KEY}" && !(servers.pi.exa ? env) && !servers.pi.fff.enabled;
+    zalySchema = servers.zaly.needs-env.env.SAMPLE_KEY == "\${SAMPLE_KEY}" && servers.zaly.fff.enabled;
     opencodeSchema =
       servers.opencode.exa
       == {
         type = "local";
         command = [exa];
         disabled = true;
-        environment.EXA_API_KEY = "{env:EXA_API_KEY}";
       }
+      && servers.opencode.needs-env.environment.SAMPLE_KEY == "{env:SAMPLE_KEY}"
       && servers.opencode.grep-app.type == "remote";
     nixvimSchema =
       servers.nixvim.exa
-      == {
-        command = exa;
-        env.EXA_API_KEY = "";
-      };
+      == {command = exa;}
+      && servers.nixvim.needs-env.env.SAMPLE_KEY == "";
 
     disablingServerRemovesItEverywhere = lib.all (s: !(s ? exa) && s ? grep-app) (lib.attrValues withoutExa);
     disabledConsumersReceiveNothing = lib.all (s: !(s ? exa) && !(s ? grep-app)) (lib.attrValues withoutAgents);

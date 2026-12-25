@@ -26,15 +26,15 @@
       modules = [{modules.ai.mcp.home-assistant.enable = lib.mkForce false;}];
     }).config;
   package = enabled.modules.ai.mcp.home-assistant.package;
+  wrapper = enabled.modules.ai.agents.pi.mcpServers.home-assistant.command;
 in {
   systems = ["x86_64-linux" "aarch64-darwin"];
   assertions = {
     registered = enabled.modules.ai.agents.pi.mcpServers ? home-assistant;
-    commandIsPackage = enabled.modules.ai.agents.pi.mcpServers.home-assistant.command == lib.getExe package;
-    urlExported = enabled.home.sessionVariables.HASS_URL == "https://ha.example.test";
-    tokenFromPassage = lib.hasInfix "passage apis/home-assistant" enabled.home.sessionVariables.HASS_TOKEN;
+    commandIsWrapper = lib.hasSuffix "-mcp-home-assistant" enabled.modules.ai.agents.pi.mcpServers.home-assistant.command;
+    noAgentEnvironment = !(enabled.modules.ai.agents.pi.mcpServers.home-assistant ? env);
+    nothingExportedToSession = !(enabled.home.sessionVariables ? HASS_URL) && !(enabled.home.sessionVariables ? HASS_TOKEN);
     disableRemovesServer = !(disabled.modules.ai.agents.pi.mcpServers ? home-assistant);
-    disableRemovesVariables = !(disabled.home.sessionVariables ? HASS_URL) && !(disabled.home.sessionVariables ? HASS_TOKEN);
     unrelatedServerSurvives = disabled.modules.ai.agents.pi.mcpServers ? context7;
   };
   checks.mcp =
@@ -42,6 +42,9 @@ in {
       nativeBuildInputs = [pkgs.python3];
     } ''
       python ${./test-mcp.py} ${lib.getExe package}
+      grep -q "passage-env" ${wrapper}
+      grep -q "HASS_TOKEN=apis/home-assistant/" ${wrapper}
+      grep -q "HASS_URL=https://ha.example.test" ${wrapper}
       touch $out
     '';
 }

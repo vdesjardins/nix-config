@@ -46,6 +46,9 @@ per-agent links or entries in a provider.
   `modules.ai.mcp.<name>`, role option `roles.ai.tools.mcp.<name>` in
   `home/modules/roles/ai/tools.nix`.
 - Decide the role default and the registry `enabled` separately.
+- A server that needs a secret gets a launcher around `passage-env`
+  (`packages/passage-env`) as its `command`. Never put a secret in
+  `home.sessionVariables`, and leave its name out of the registry `env`.
 - Verify transports and authentication against each agent's pinned version.
 - Inspect generated config without printing secrets, and state which clients
   were not tested.
