@@ -6,7 +6,8 @@
   ...
 }: let
   rex = inputs.rex.packages.${pkgs.stdenv.hostPlatform.system}.rex;
-  herdrApp = config.modules.ai.agents.herdr-app.package;
+  herdrCore = config.modules.ai.agents.herdr-app.corePackage;
+  userPath = "${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 in {
   home = {
     username = "vince";
@@ -26,15 +27,17 @@ in {
     config = {
       # Remote clients reach the default owner-only socket via OpenSSH, not TCP.
       ProgramArguments = [(lib.getExe' rex "rex") "server" "run" "--socket-mode" "0600"];
-      EnvironmentVariables.PATH = "${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+      EnvironmentVariables.PATH = userPath;
       KeepAlive = true;
     };
   };
 
-  launchd.agents.herdr-app = {
+  launchd.agents.herdr-core = {
     enable = true;
     config = {
-      ProgramArguments = ["/usr/bin/open" "-a" "${herdrApp}/Applications/Herdr.app"];
+      # The supported starter hands off to Herdr's own macOS launchd job.
+      ProgramArguments = [(lib.getExe' herdrCore "hc") "server" "start"];
+      EnvironmentVariables.PATH = userPath;
       RunAtLoad = true;
     };
   };
