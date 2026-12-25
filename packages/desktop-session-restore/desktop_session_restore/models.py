@@ -120,6 +120,7 @@ class WindowState:
     pid: int | None = None
     column_idx: int | None = None
     row_idx: int | None = None
+    column_display: str | None = None
     tile_width: float | None = None
     tile_height: float | None = None
     window_width: int | None = None
@@ -155,6 +156,7 @@ class WindowState:
                 int(data["column_idx"]) if data.get("column_idx") is not None else None
             ),
             row_idx=int(data["row_idx"]) if data.get("row_idx") is not None else None,
+            column_display=data.get("column_display"),
             tile_width=(
                 float(data["tile_width"])
                 if data.get("tile_width") is not None

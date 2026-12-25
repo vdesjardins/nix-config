@@ -416,6 +416,64 @@ class TestDaemon(unittest.TestCase):
             self.assertEqual(len(notified_reports), 1)
             self.assertTrue(notified_reports[0].has_problems)
 
+    def test_failed_launch_does_not_stall_wait_for_other_windows(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Snapshot(
+                compositor="niri",
+                topology_key="Virtual-1",
+                timestamp=100.0,
+                outputs=[OutputInfo(name="Virtual-1", is_focused=True)],
+                workspaces=[
+                    WorkspaceState(
+                        id=1,
+                        idx=1,
+                        output="Virtual-1",
+                        name="W1",
+                        is_active=True,
+                        is_focused=True,
+                    )
+                ],
+                windows=[
+                    _win(1, "foot", "ok-term", "Virtual-1", "W1", col=1),
+                    _win(2, "missing-app", "gone", "Virtual-1", "W1", col=2),
+                ],
+            )
+            backend = FakeBackend(
+                outputs=[OutputInfo(name="Virtual-1", is_focused=True)],
+                windows=[],
+            )
+            now = [0.0]
+
+            def fake_launch(win: WindowState) -> int | None:
+                if win.app_id == "missing-app":
+                    return None
+                backend.windows.append(
+                    _win(50, win.app_id, win.title, "Virtual-1", "W2", pid=5001)
+                )
+                return 5001
+
+            def fake_sleep(dt: float) -> None:
+                now[0] += dt
+
+            cfg = Config(state_dir=Path(tmp), launch_timeout_seconds=15.0)
+            daemon = SessionRestoreDaemon(
+                backend,
+                SessionStore(Path(tmp), "niri"),
+                cfg,
+                launch_fn=fake_launch,
+                notify_fn=lambda _r: True,
+                sleep_fn=fake_sleep,
+                clock_fn=lambda: now[0],
+            )
+            report = daemon.restore_snapshot(target, launch_missing=True)
+            self.assertLess(now[0], 1.0)
+            self.assertEqual(backend.placed, [(50, "Virtual-1", "W1")])
+            self.assertEqual(report.restored_count, 1)
+            self.assertEqual(
+                [(o.app_id, o.reason) for o in report.problem_outcomes],
+                [("missing-app", "window_not_found")],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
