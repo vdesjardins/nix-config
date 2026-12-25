@@ -6,6 +6,7 @@
 }: let
   cfg = config.modules.esphome;
   inherit (config.networking) hostName;
+  ifaces = import ../grafana/lib/interfaces.nix;
 
   deviceConfigs = lib.fileset.toSource {
     root = ./devices;
@@ -19,19 +20,27 @@
     (map (lib.removeSuffix ".yaml"))
   ];
 
+  entityRefsFile = "${cfg.dataDir}/entity-refs.json";
+
   syncConfig = pkgs.writeShellApplication {
     name = "esphome-sync-config";
     runtimeInputs = with pkgs; [
       coreutils
+      jq
       passage
     ];
     text = ''
       export ESPHOME_SRC=${lib.escapeShellArg deviceConfigs}
       export ESPHOME_DEST=${lib.escapeShellArg "${cfg.dataDir}/config"}
+      export ESPHOME_ENTITY_REFS=${lib.escapeShellArg entityRefsFile}
       export ESPHOME_SECRETS_ENTRIES=${lib.escapeShellArg (lib.concatStringsSep "\n" cfg.secretsPassageEntries)}
       ${builtins.readFile ./sync-config.sh}
     '';
   };
+
+  healthExporter = pkgs.writers.writePython3Bin "esphome-health-exporter" {
+    flakeIgnore = ["E501" "E203" "W503"];
+  } (builtins.readFile ./health_exporter.py);
 in {
   options.modules.esphome = {
     enable = lib.mkEnableOption "the ESPHome dashboard container, which builds and updates ESPHome devices";
@@ -71,15 +80,27 @@ in {
       default = ["${cfg.secretsPassagePrefix}/common"] ++ map (name: "${cfg.secretsPassagePrefix}/devices/${name}") deviceNames;
       description = "The passage entries concatenated into secrets.yaml, derived from the device configs.";
     };
+
+    healthExporter = {
+      enable =
+        lib.mkEnableOption "loopback Prometheus exporter for ESPHome device last-seen and HA entity refs"
+        // {default = true;};
+
+      port = lib.mkOption {
+        type = lib.types.port;
+        default = 9119;
+        description = "Loopback port of the ESPHome health exporter.";
+      };
+
+      haEntityRegistry = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = "/data/home-assistant/config/.storage/core.entity_registry";
+        description = "Path to Home Assistant's core.entity_registry JSON used to verify *_entity refs. Null disables the check.";
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable {
-    systemd.tmpfiles.rules = [
-      "d ${cfg.dataDir} 0755 root root -"
-      "d ${cfg.dataDir}/config 0755 root root -"
-      "d ${cfg.dataDir}/cache 0755 root root -"
-    ];
-
     virtualisation.oci-containers.containers.esphome = {
       inherit (cfg) image;
 
@@ -106,6 +127,75 @@ in {
       ];
     };
 
-    systemd.services.podman-esphome.serviceConfig.ExecStartPre = ["+${lib.getExe syncConfig}"];
+    systemd = {
+      tmpfiles.rules = [
+        "d ${cfg.dataDir} 0755 root root -"
+        "d ${cfg.dataDir}/config 0755 root root -"
+        "d ${cfg.dataDir}/cache 0755 root root -"
+      ];
+
+      services = {
+        podman-esphome.serviceConfig.ExecStartPre = ["+${lib.getExe syncConfig}"];
+
+        esphome-health-exporter = lib.mkIf cfg.healthExporter.enable {
+          description = "Loopback Prometheus exporter for ESPHome device freshness and HA entity refs";
+          wantedBy = ["multi-user.target"];
+          after = ["network.target"];
+          path = [config.systemd.package];
+          serviceConfig = {
+            ExecStart = lib.concatStringsSep " " ([
+                (lib.getExe healthExporter)
+                "--listen"
+                "127.0.0.1"
+                "--port"
+                (toString cfg.healthExporter.port)
+                "--devices"
+                (lib.escapeShellArg (lib.concatStringsSep "," deviceNames))
+                "--journal-unit"
+                "podman-esphome.service"
+                "--entity-refs"
+                (lib.escapeShellArg entityRefsFile)
+              ]
+              ++ lib.optionals (cfg.healthExporter.haEntityRegistry != null) [
+                "--ha-registry"
+                (lib.escapeShellArg cfg.healthExporter.haEntityRegistry)
+              ]);
+            Restart = "on-failure";
+            RestartSec = "5s";
+            DynamicUser = true;
+            SupplementaryGroups = ["systemd-journal"];
+            NoNewPrivileges = true;
+            PrivateTmp = true;
+            PrivateDevices = true;
+            ProtectSystem = "strict";
+            ProtectHome = true;
+            ProtectKernelTunables = true;
+            ProtectControlGroups = true;
+            RestrictAddressFamilies = ["AF_INET" "AF_INET6" "AF_UNIX"];
+            CapabilityBoundingSet = "";
+            SystemCallArchitectures = "native";
+            ReadOnlyPaths =
+              ["-${entityRefsFile}"]
+              ++ lib.optional (cfg.healthExporter.haEntityRegistry != null) "-${cfg.healthExporter.haEntityRegistry}";
+          };
+        };
+      };
+    };
+
+    services.victoriametrics.prometheusConfig.scrape_configs = lib.mkIf cfg.healthExporter.enable [
+      {
+        job_name = "esphome-health";
+        scrape_interval = "60s";
+        static_configs = [
+          {
+            targets = ["127.0.0.1:${toString cfg.healthExporter.port}"];
+            labels = ifaces.targetLabels {
+              service = "esphome";
+              type = "esphome";
+            };
+          }
+        ];
+      }
+    ];
   };
 }

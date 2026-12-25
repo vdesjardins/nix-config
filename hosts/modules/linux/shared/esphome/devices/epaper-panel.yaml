@@ -103,6 +103,8 @@ script:
           } else {
             g_skipped_redraws++;
           }
+          id(data_complete).publish_state(complete);
+          id(skipped_redraws).publish_state(g_skipped_redraws);
           ESP_LOGI("refresh", "complete=%d changed=%d skipped=%u redraw=%d", complete, changed,
                    (unsigned) g_skipped_redraws, id(need_redraw));
       - if:
@@ -115,6 +117,9 @@ script:
                 condition:
                   lambda: return !id(panel).is_updating();
                 timeout: 40s
+          else:
+            # Flush diagnostic sensor updates to Home Assistant before sleeping.
+            - delay: 1s
       # Timer wakes sleep at once. After a reset or power-on the panel stays
       # awake until run_duration ends, leaving a window for over-the-air updates.
       - if:
@@ -137,11 +142,23 @@ time:
   - platform: homeassistant
     id: ha_time
 
+binary_sensor:
+  - platform: template
+    id: data_complete
+    name: Data complete
+    entity_category: diagnostic
+
 sensor:
   - platform: wifi_signal
     id: wifi_rssi
     name: WiFi signal
     update_interval: 60s
+  - platform: template
+    id: skipped_redraws
+    name: Skipped redraws
+    entity_category: diagnostic
+    accuracy_decimals: 0
+    state_class: measurement
   - platform: homeassistant
     id: outside_temp
     entity_id: !secret epaper_panel_outside_entity

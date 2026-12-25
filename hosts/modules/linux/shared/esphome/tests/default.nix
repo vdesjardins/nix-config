@@ -26,33 +26,43 @@
 
   disabledCfg = evalHost {modules.esphome.enable = false;};
   enabledCfg = evalHost {modules.esphome.enable = true;};
+  noExporterCfg = evalHost {
+    modules.esphome = {
+      enable = true;
+      healthExporter.enable = false;
+    };
+  };
   customCfg = evalHost {
     modules.esphome = {
       enable = true;
       dataDir = "/srv/esphome";
       port = 7000;
       secretsPassagePrefix = "hosts/other/esphome";
+      healthExporter.port = 9199;
     };
   };
 
   container = enabledCfg.virtualisation.oci-containers.containers.esphome;
   customContainer = customCfg.virtualisation.oci-containers.containers.esphome;
+  scrapeJobs = cfg: cfg.services.victoriametrics.prometheusConfig.scrape_configs or [];
+  hasHealthJob = cfg: lib.any (j: j.job_name == "esphome-health") (scrapeJobs cfg);
 
   # The module's script with a fake passage, so the test needs no key or network.
   fakePassage = pkgs.writeShellScriptBin "passage" ''
     case "$1" in
-      good/common) printf 'wifi_ssid: "test"\n' ;;
-      good/device) printf 'dev_api_key: "k"\n' ;;
+      good/common) printf 'wifi_ssid: "test"\nwifi_password: "secret"\n' ;;
+      good/device) printf 'dev_api_key: "k"\nepaper_panel_ac1_entity: "climate.masters_ac"\nepaper_panel_outside_entity: weather.forecast_home # comment\n' ;;
       dup/device) printf 'wifi_ssid: "other"\n' ;;
       *) exit 1 ;;
     esac
   '';
   syncTest = pkgs.writeShellApplication {
     name = "esphome-sync-test";
-    runtimeInputs = [pkgs.coreutils fakePassage];
+    runtimeInputs = [pkgs.coreutils pkgs.jq fakePassage];
     text = ''
       export ESPHOME_SRC="$SRC"
       export ESPHOME_DEST="$DEST"
+      export ESPHOME_ENTITY_REFS="''${REFS:-}"
       export ESPHOME_SECRETS_ENTRIES="$ENTRIES"
       ${builtins.readFile ../sync-config.sh}
     '';
@@ -63,8 +73,28 @@ in {
   assertions = {
     disabled-leaves-no-container =
       !(disabledCfg.virtualisation.oci-containers.containers ? esphome)
-      && !(disabledCfg.systemd.services ? podman-esphome);
+      && !(disabledCfg.systemd.services ? podman-esphome)
+      && !(disabledCfg.systemd.services ? esphome-health-exporter)
+      && !(hasHealthJob disabledCfg);
     disabled-leaves-no-tmpfiles = !(lib.any (rule: lib.hasInfix "esphome" rule) disabledCfg.systemd.tmpfiles.rules);
+
+    health-exporter-disable-removes-service-and-job =
+      !(noExporterCfg.systemd.services ? esphome-health-exporter)
+      && !(hasHealthJob noExporterCfg);
+
+    enabled-defines-loopback-health-exporter =
+      enabledCfg.systemd.services ? esphome-health-exporter
+      && lib.hasInfix "--listen 127.0.0.1 --port 9119" enabledCfg.systemd.services.esphome-health-exporter.serviceConfig.ExecStart
+      && enabledCfg.systemd.services.esphome-health-exporter.serviceConfig.DynamicUser == true
+      && hasHealthJob enabledCfg;
+
+    custom-health-exporter-port-is-honoured =
+      lib.hasInfix "--port 9199" customCfg.systemd.services.esphome-health-exporter.serviceConfig.ExecStart;
+
+    epaper-panel-exposes-diagnostic-sensors = let
+      yaml = builtins.readFile ../devices/epaper-panel.yaml;
+    in
+      lib.hasInfix "id: data_complete" yaml && lib.hasInfix "id: skipped_redraws" yaml;
 
     enabled-defines-container = enabledCfg.virtualisation.oci-containers.containers ? esphome;
     enabled-pins-image-tag = lib.hasPrefix "ghcr.io/esphome/esphome:20" container.image;
@@ -115,14 +145,21 @@ in {
       chmod 0444 "$src"/*
       echo cached > "$dest/.esphome/build/keep"
 
-      # 1. Installs the configs and merges the entries into secrets.yaml, mode 0600.
-      SRC=$src DEST=$dest ENTRIES=$'good/common\ngood/device' esphome-sync-test
+      # 1. Installs the configs and merges the entries into secrets.yaml, mode 0600,
+      #    and exports non-secret *_entity refs to entity-refs.json, mode 0644.
+      refs=$TMPDIR/entity-refs.json
+      SRC=$src DEST=$dest REFS=$refs ENTRIES=$'good/common\ngood/device' esphome-sync-test
       test -f "$dest/device.yaml"
       test -f "$dest/state.h"
       grep -q 'wifi_ssid: "test"' "$dest/secrets.yaml"
       grep -q 'dev_api_key: "k"' "$dest/secrets.yaml"
       test "$(stat -c %a "$dest/secrets.yaml")" = 600
       test "$(stat -c %a "$dest/device.yaml")" = 644
+      test "$(stat -c %a "$refs")" = 644
+      grep -q '"epaper_panel_ac1_entity": "climate.masters_ac"' "$refs"
+      grep -q '"epaper_panel_outside_entity": "weather.forecast_home"' "$refs"
+      ! grep -q 'wifi_password' "$refs"
+      ! grep -q 'dev_api_key' "$refs"
 
       # 2. Never touches build output.
       test "$(cat "$dest/.esphome/build/keep")" = cached
@@ -146,6 +183,104 @@ in {
       rm "$dest/secrets.yaml"
       SRC=$src DEST=$dest ENTRIES=bad/device esphome-sync-test 2>/dev/null
       test ! -e "$dest/secrets.yaml"
+      touch $out
+    '';
+
+  checks.health-exporter =
+    pkgs.runCommand "esphome-health-exporter-test" {
+      nativeBuildInputs = [pkgs.python3];
+    } ''
+      export PYTHONDONTWRITEBYTECODE=1
+      python3 - ${../health_exporter.py} <<'PY'
+      import importlib.util
+      import json
+      import sys
+      import tempfile
+      from pathlib import Path
+
+      spec = importlib.util.spec_from_file_location("health_exporter", sys.argv[1])
+      mod = importlib.util.module_from_spec(spec)
+      spec.loader.exec_module(mod)
+
+      with tempfile.TemporaryDirectory() as tmpdir:
+          tmp = Path(tmpdir)
+          journal = tmp / "journal.jsonl"
+          journal.write_text(
+              "\n".join([
+                  json.dumps({
+                      "__REALTIME_TIMESTAMP": "1798140000000000",
+                      "MESSAGE": "Device epaper-panel (epaper-panel.yaml): unknown → online (via mdns)",
+                  }),
+                  json.dumps({
+                      "__REALTIME_TIMESTAMP": "1798140060000000",
+                      "MESSAGE": "Device epaper-panel (epaper-panel.yaml): online → unknown (via mdns)",
+                  }),
+                  json.dumps({
+                      "__REALTIME_TIMESTAMP": "1798141000000000",
+                      "MESSAGE": "Device epaper-panel (epaper-panel.yaml): unknown -> online (via mdns)",
+                  }),
+              ]) + "\n",
+              encoding="utf-8",
+          )
+
+          refs = tmp / "entity-refs.json"
+          refs.write_text(
+              json.dumps({
+                  "epaper_panel_outside_entity": "weather.forecast_home",
+                  "epaper_panel_ac1_entity": "climate.masters_ac",
+                  "epaper_panel_ac2_entity": "climate.c0393756ac71",
+                  "epaper_panel_ac3_entity": "climate.disabled_ac",
+              }),
+              encoding="utf-8",
+          )
+
+          registry = tmp / "core.entity_registry"
+          registry.write_text(
+              json.dumps({
+                  "data": {
+                      "entities": [
+                          {"entity_id": "weather.forecast_home", "disabled_by": None},
+                          {"entity_id": "climate.masters_ac", "disabled_by": None},
+                          {"entity_id": "climate.disabled_ac", "disabled_by": "user"},
+                      ]
+                  }
+              }),
+              encoding="utf-8",
+          )
+
+          out = mod.render_metrics(
+              devices=["epaper-panel", "missing-panel"],
+              journal_unit="podman-esphome.service",
+              lookback_seconds=86400,
+              journal_file=journal,
+              entity_refs_path=refs,
+              ha_registry_path=registry,
+          )
+
+          assert 'esphome_device_last_seen_timestamp_seconds{device="epaper-panel"} 1798141000.000' in out, out
+          assert 'esphome_device_seen_recently{device="epaper-panel"} 1' in out, out
+          assert 'esphome_device_last_seen_timestamp_seconds{device="missing-panel"} 0.000' in out, out
+          assert 'esphome_device_seen_recently{device="missing-panel"} 0' in out, out
+          assert 'esphome_ha_registry_readable 1' in out, out
+          assert 'esphome_ha_entity_present{secret_key="epaper_panel_outside_entity"} 1' in out, out
+          assert 'esphome_ha_entity_present{secret_key="epaper_panel_ac1_entity"} 1' in out, out
+          assert 'esphome_ha_entity_present{secret_key="epaper_panel_ac2_entity"} 0' in out, out
+          assert 'esphome_ha_entity_present{secret_key="epaper_panel_ac3_entity"} 0' in out, out
+
+          # Missing registry fails closed cleanly without emitting false positives.
+          out_missing = mod.render_metrics(
+              devices=["epaper-panel"],
+              journal_unit="podman-esphome.service",
+              lookback_seconds=86400,
+              journal_file=journal,
+              entity_refs_path=refs,
+              ha_registry_path=tmp / "nope.json",
+          )
+          assert 'esphome_ha_registry_readable 0' in out_missing, out_missing
+          assert 'esphome_ha_entity_present' not in out_missing, out_missing
+
+      print("OK")
+      PY
       touch $out
     '';
 }

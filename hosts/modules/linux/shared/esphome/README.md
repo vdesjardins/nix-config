@@ -30,7 +30,13 @@ For `epaper-panel` the device entry holds `epaper_panel_api_encryption_key`,
 `epaper_panel_ip`, `epaper_panel_outside_entity` (a `weather.*` entity),
 `epaper_panel_ac1_entity` to `epaper_panel_ac5_entity` (`climate.*` entities)
 and `epaper_panel_ac1_label` to `epaper_panel_ac5_label` (short names, about
-14 characters at most).
+14 characters at most). Renaming any of those entities in Home Assistant
+requires updating the passage entry, restarting `podman-esphome`, and
+re-uploading the firmware OTA; otherwise `complete` stays false and the panel
+skips redraws. The loopback health exporter (`127.0.0.1:9119`, scraped by
+VictoriaMetrics) tracks mDNS last-seen times and checks `*_entity` references
+against Home Assistant's entity registry so stale wakes or renamed entities
+trigger Grafana alerts.
 
 A new device is a new `devices/<name>.yaml` plus a new
 `hosts/<host>/esphome/devices/<name>` entry, with keys prefixed by `<name>_`.
