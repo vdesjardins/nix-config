@@ -43,9 +43,11 @@ The TUI configuration and existing terminal sessions are left intact.
 ## dev-mac remote access
 
 The `vince@dev-mac` Home Manager generation installs the pinned Darwin Rex CLI,
-Herdr desktop app, and core. Its GUI launch agents keep Rex running and open
-Herdr at login. A logged-in macOS desktop is required; neither agent runs at the
-FileVault unlock screen or after logout.
+Herdr desktop app, and core. Its login agents keep Rex running and start Herdr
+core via `hc server start`; Herdr manages the core's process lifecycle. The
+Herdr window is not started automatically. Open it from Finder when needed, or
+request that macOS open it via SSH. The login agents require a macOS GUI session
+and do not run at the FileVault unlock screen or after logout.
 
 From v, with the existing `dev-mac` SSH host and its verified host key:
 
@@ -53,6 +55,8 @@ From v, with the existing `dev-mac` SSH host and its verified host key:
 rex hosts add dev-mac ssh://dev-mac # once per Rex home
 rex hosts check
 rex -S dev-mac session ls
+ssh dev-mac hc server status
+ssh dev-mac herdr-app  # open or raise the window, only when needed
 ssh dev-mac herdr-app status
 ssh dev-mac herdr-app ls
 ```
