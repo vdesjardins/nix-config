@@ -154,6 +154,8 @@ in {
     rexBinaryAndConfig = pkgs.runCommand "rex-binary-and-config-check" {} ''
       ${lib.getExe cfg.programs.rex.package} version >/dev/null
       REX_CONFIG=${cfg.xdg.configFile."rex/init.lua".source} ${lib.getExe cfg.programs.rex.package} config check >/dev/null
+      grep -q 'rex.bind("ctrl+space>b", "client.focus_history.reverse", { scope = "session" })' ${cfg.xdg.configFile."rex/init.lua".source}
+      grep -q 'rex.bind("ctrl+space>shift+b", "client.focus_history.reverse", { scope = "tab" })' ${cfg.xdg.configFile."rex/init.lua".source}
       grep -q 'rex.bind("ctrl+space>z", "pane.zoom")' ${cfg.xdg.configFile."rex/init.lua".source}
       grep -q 'rex.bind("ctrl+space>v", "pane.split", { direction = "right" })' ${cfg.xdg.configFile."rex/init.lua".source}
       grep -q 'rex.bind("alt+h", "pane.resize", { direction = "left", amount = 1 })' ${cfg.xdg.configFile."rex/init.lua".source}
