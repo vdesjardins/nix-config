@@ -11,6 +11,8 @@
     -- Equivalent Ctrl-Space bindings migrated from tmux / herdr-app.
     rex.bind("ctrl+space>d", "client.window.close")
     rex.bind("ctrl+space>u", "client.window.new")
+    rex.bind("ctrl+space>b", "client.focus_history.reverse", { scope = "session" })
+    rex.bind("ctrl+space>shift+b", "client.focus_history.reverse", { scope = "tab" })
     rex.bind("ctrl+space>w", "client.palette.toggle")
     rex.bind("ctrl+space>t", "client.sidebar.toggle")
     rex.bind("ctrl+space>shift+s", "client.palette.toggle")
