@@ -86,6 +86,220 @@ def check(label: str) -> bool:
     return ok
 
 
+def test_workspace_stacking_and_order() -> bool:
+    """Save and restore mixed single, 3-stacked, 2-tabbed, and floating windows."""
+    daemon = SessionRestoreDaemon(
+        backend,
+        SessionStore(Path(tempfile.mkdtemp()), "niri"),
+        Config(),
+        notify_fn=lambda report: True,
+    )
+    action("focus-monitor", LANDSCAPE)
+    action("focus-workspace", "1")
+    titles = ["c1", "c2r1", "c2r2", "c2r3", "c3r1", "c3r2", "flt"]
+    procs = spawn(titles)
+
+    w = windows()
+    action("focus-window", "--id", str(w["c1"].window_id))
+    action("move-column-to-index", "1")
+    action("set-column-width", "300")
+
+    action("focus-window", "--id", str(w["c2r1"].window_id))
+    action("move-column-to-index", "2")
+    for sub in ("c2r2", "c2r3"):
+        action("focus-window", "--id", str(w[sub].window_id))
+        action("move-column-to-index", "3")
+        action("consume-or-expel-window-left", "--id", str(w[sub].window_id))
+    action("focus-window", "--id", str(w["c2r1"].window_id))
+    action("set-column-width", "450")
+
+    action("focus-window", "--id", str(w["c3r1"].window_id))
+    action("move-column-to-index", "3")
+    action("focus-window", "--id", str(w["c3r2"].window_id))
+    action("move-column-to-index", "4")
+    action("consume-or-expel-window-left", "--id", str(w["c3r2"].window_id))
+    action("focus-window", "--id", str(w["c3r1"].window_id))
+    action("set-column-width", "400")
+    action("set-column-display", "tabbed")
+
+    action("move-window-to-floating", "--id", str(w["flt"].window_id))
+    action("set-window-width", "--id", str(w["flt"].window_id), "350")
+    action("set-window-height", "--id", str(w["flt"].window_id), "250")
+    time.sleep(0.3)
+
+    snap = daemon.capture_and_save_checkpoint(force=True)
+    assert snap is not None
+
+    for proc in procs:
+        proc.terminate()
+        proc.wait()
+    time.sleep(0.5)
+
+    # Reopen in scrambled order on workspace "3", with two wrongly stacked.
+    action("focus-workspace", "3")
+    procs = spawn(["c2r3", "flt", "c3r2", "c1", "c2r1", "c3r1", "c2r2"])
+    w2 = windows()
+    action("focus-window", "--id", str(w2["c3r2"].window_id))
+    action("consume-or-expel-window-left", "--id", str(w2["c3r2"].window_id))
+    time.sleep(0.3)
+
+    daemon.restore_snapshot(
+        snap, mode="manual", launch_missing=False, restore_saved_focus=False
+    )
+    time.sleep(0.5)
+
+    live = windows()
+    ok = True
+    expected_pos = {
+        "c1": (1, 1, False),
+        "c2r1": (2, 1, False),
+        "c2r2": (2, 2, False),
+        "c2r3": (2, 3, False),
+        "c3r1": (3, 1, False),
+        "c3r2": (3, 2, False),
+        "flt": (None, None, True),
+    }
+    for title, (col, row, flt) in expected_pos.items():
+        win = live[title]
+        got = (win.workspace_name, win.column_idx, win.row_idx, win.is_floating)
+        want = ("1", col, row, flt)
+        verdict = "ok " if got == want else "BAD"
+        ok &= verdict == "ok "
+        print(f"{verdict} layout {title}: want {want} got {got}")
+
+    # Verify tabbed column was restored as tabbed (both tiles keep full height,
+    # rather than squishing c3r1 to a tiny strip in normal mode).
+    tab_heights = (live["c3r1"].tile_height or 0.0, live["c3r2"].tile_height or 0.0)
+    tab_ok = min(tab_heights) > 600.0
+    print(f"{'ok ' if tab_ok else 'BAD'} layout tabbed heights: {tab_heights}")
+    ok &= tab_ok
+
+    for proc in procs:
+        proc.terminate()
+        proc.wait()
+    time.sleep(0.5)
+
+    # Bystander interleaving: stacked app restarts between two bystanders while
+    # the bottom tile starts to the left of both bystanders.
+    action("focus-monitor", LANDSCAPE)
+    action("focus-workspace", "2")
+    bystanders = spawn(["keep-left", "keep-right"], "--app-id=bystander")
+    stacked = spawn(["stack-top", "stack-bot"])
+    w3 = windows()
+    action("focus-window", "--id", str(w3["keep-left"].window_id))
+    action("move-column-to-index", "1")
+    action("focus-window", "--id", str(w3["stack-top"].window_id))
+    action("move-column-to-index", "2")
+    action("focus-window", "--id", str(w3["stack-bot"].window_id))
+    action("move-column-to-index", "3")
+    action("consume-or-expel-window-left", "--id", str(w3["stack-bot"].window_id))
+    action("focus-window", "--id", str(w3["keep-right"].window_id))
+    action("move-column-to-index", "3")
+    time.sleep(0.3)
+
+    daemon.capture_and_save_checkpoint(force=True)
+    for proc in stacked:
+        proc.terminate()
+        proc.wait()
+    time.sleep(0.5)
+    daemon.capture_and_save_checkpoint(detect_app_exit=True)
+
+    stacked = spawn(["stack-bot", "stack-top"])
+    w4 = windows()
+    # Put stack-bot to the LEFT of keep-left to exercise leftward-sub handling.
+    action("focus-window", "--id", str(w4["stack-bot"].window_id))
+    action("move-column-to-index", "1")
+    keep_left_id = w4["keep-left"].window_id
+    action("focus-window", "--id", str(keep_left_id))
+    before = focus_state()
+
+    daemon.handle_app_restart("foot")
+    time.sleep(0.5)
+
+    live4 = windows()
+    interleave_want = {
+        "keep-left": (1, 1),
+        "stack-top": (2, 1),
+        "stack-bot": (2, 2),
+        "keep-right": (3, 1),
+    }
+    for title, (col, row) in interleave_want.items():
+        win = live4[title]
+        got = (win.column_idx, win.row_idx)
+        verdict = "ok " if got == (col, row) else "BAD"
+        ok &= verdict == "ok "
+        print(f"{verdict} interleave {title}: want {(col, row)} got {got}")
+
+    focused = [w["id"] for w in backend._msg_json("windows") if w["is_focused"]]
+    kept = focus_state() == before and focused == [keep_left_id]
+    print(f"{'ok ' if kept else 'BAD'} interleave focus kept")
+    ok &= kept
+
+    for proc in [*stacked, *bystanders]:
+        proc.terminate()
+        proc.wait()
+    time.sleep(0.5)
+
+    # Cross-app stacking on single-app restart: bystander stays open on ws 7
+    # while the restarted app re-stacks into bystander's column.
+    action("focus-monitor", VERTICAL)
+    action("focus-workspace", "1")
+    peer_proc = spawn(["peer-app"], "--app-id=bystander")
+    restarter = spawn(["restarter-tile"])
+    w5 = windows()
+    action("focus-window", "--id", str(w5["peer-app"].window_id))
+    action("move-column-to-index", "1")
+    action("focus-window", "--id", str(w5["restarter-tile"].window_id))
+    action("move-column-to-index", "2")
+    action("consume-or-expel-window-left", "--id", str(w5["restarter-tile"].window_id))
+    time.sleep(0.3)
+
+    daemon.capture_and_save_checkpoint(force=True)
+    for proc in restarter:
+        proc.terminate()
+        proc.wait()
+    time.sleep(0.5)
+    daemon.capture_and_save_checkpoint(detect_app_exit=True)
+
+    # Reopen on LANDSCAPE while user stays focused on LANDSCAPE.
+    action("focus-monitor", LANDSCAPE)
+    action("focus-workspace", "1")
+    stay_proc = spawn(["stay-here"], "--app-id=bystander")
+    restarter = spawn(["restarter-tile"])
+    stay_id = windows()["stay-here"].window_id
+    action("focus-window", "--id", str(stay_id))
+    before_peer = focus_state()
+
+    daemon.handle_app_restart("foot")
+    time.sleep(0.5)
+
+    live5 = windows()
+    peer_w = live5["peer-app"]
+    restarter_w = live5["restarter-tile"]
+    stacked_with_peer = (
+        peer_w.workspace_name == "7"
+        and restarter_w.workspace_name == "7"
+        and peer_w.column_idx == restarter_w.column_idx == 1
+        and (peer_w.row_idx, restarter_w.row_idx) == (1, 2)
+    )
+    print(
+        f"{'ok ' if stacked_with_peer else 'BAD'} cross-app peer stack: "
+        f"peer={(peer_w.workspace_name, peer_w.column_idx, peer_w.row_idx)} "
+        f"restarter={(restarter_w.workspace_name, restarter_w.column_idx, restarter_w.row_idx)}"
+    )
+    ok &= stacked_with_peer
+    focused5 = [w["id"] for w in backend._msg_json("windows") if w["is_focused"]]
+    kept5 = focus_state() == before_peer and focused5 == [stay_id]
+    print(f"{'ok ' if kept5 else 'BAD'} cross-app peer stack focus kept")
+    ok &= kept5
+
+    for proc in [*restarter, *peer_proc, *stay_proc]:
+        proc.terminate()
+        proc.wait()
+    time.sleep(0.5)
+    return ok
+
+
 def main() -> bool:
     daemon = SessionRestoreDaemon(
         backend,
@@ -100,7 +314,7 @@ def main() -> bool:
         return False
 
     # Another app sharing a workspace with a restored window: the user stays on it.
-    spawn(["bystander"], "--app-id=bystander")
+    bystander_procs = spawn(["bystander"], "--app-id=bystander")
     place("bystander", LANDSCAPE, "5")
 
     ok = True
@@ -135,6 +349,11 @@ def main() -> bool:
         verdict = "ok " if got == destination else "BAD"
         print(f"{verdict} workspace 9 moved to {destination}: on {got}")
         ok &= got == destination
+    for proc in [*procs, *bystander_procs]:
+        proc.terminate()
+        proc.wait()
+    time.sleep(0.5)
+    ok &= test_workspace_stacking_and_order()
     return ok
 
 

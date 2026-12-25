@@ -355,7 +355,6 @@ class SessionRestoreDaemon:
             for app_key, app_saved in saved_by_app.items():
                 initial_app_live = live_by_app_initial.get(app_key, [])
                 already_count = len(initial_app_live)
-                expected_counts[app_key] = len(app_saved)
                 if already_count >= len(app_saved):
                     continue
 
@@ -368,6 +367,7 @@ class SessionRestoreDaemon:
                         pid = self._launch_fn(app_saved[0])
                         if pid is not None:
                             pid_map_by_app.setdefault(app_key, {})[pid] = 0
+                            expected_counts[app_key] = len(app_saved)
                     continue
 
                 # Multi-process app: pre-match already-open windows so we launch only
@@ -393,12 +393,16 @@ class SessionRestoreDaemon:
                     if idx not in already_matched_indices
                 ]
                 prepare([app_saved[i] for i in unmatched_indices[:deficit]])
+                launched_count = 0
                 for s_idx in unmatched_indices[:deficit]:
                     pid = self._launch_fn(app_saved[s_idx])
                     if pid is not None:
                         pid_map_by_app.setdefault(app_key, {})[pid] = s_idx
+                        launched_count += 1
+                if launched_count > 0:
+                    expected_counts[app_key] = already_count + launched_count
 
-            if pid_map_by_app:
+            if expected_counts:
                 self._wait_for_windows(expected_counts)
             self.backend.finish_launch()
 
@@ -411,7 +415,8 @@ class SessionRestoreDaemon:
 
         # Fail-closed matching per app_id, best-effort across the desktop.
         placements_by_workspace: dict[
-            tuple[str, str], list[tuple[int | str, WindowState]]
+            tuple[str, str | None, int | None],
+            tuple[str, list[tuple[int | str, WindowState]]],
         ] = {}
 
         for app_key, app_saved in saved_by_app.items():
@@ -428,15 +433,20 @@ class SessionRestoreDaemon:
             for live_id, target_win in match_result.matched.items():
                 mapped_out = output_map.get(target_win.output, target_win.output)
                 ws_ref = target_win.workspace_ref
+                ws_bucket = (
+                    mapped_out,
+                    target_win.workspace_name,
+                    None if target_win.workspace_name else target_win.workspace_idx,
+                )
                 is_fallback = target_win.output in fallback_outputs
                 was_already_open = live_id in initial_live_ids
                 try:
                     self.backend.apply_window_placement(
                         live_id, target_win, mapped_out, ws_ref
                     )
-                    placements_by_workspace.setdefault((mapped_out, ws_ref), []).append(
-                        (live_id, target_win)
-                    )
+                    placements_by_workspace.setdefault(ws_bucket, (ws_ref, []))[
+                        1
+                    ].append((live_id, target_win))
                     report.outcomes.append(
                         WindowRestoreOutcome(
                             app_id=target_win.app_id,
@@ -484,7 +494,7 @@ class SessionRestoreDaemon:
                 )
 
         # Apply per-workspace column/stack order, widths, and floating geometry.
-        for (mapped_out, ws_ref), placements in placements_by_workspace.items():
+        for (mapped_out, _, _), (ws_ref, placements) in placements_by_workspace.items():
             try:
                 self.backend.apply_workspace_layout(mapped_out, ws_ref, placements)
             except Exception as exc:

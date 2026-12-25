@@ -87,10 +87,16 @@ def parse_niri_workspaces(
 def parse_niri_windows(
     windows_json: list[dict[str, Any]],
     workspaces: Sequence[WorkspaceState],
+    outputs: Sequence[OutputInfo] | None = None,
 ) -> list[WindowState]:
     """Parse `niri msg -j windows` JSON joined with workspaces."""
     ws_by_id = {ws.id: ws for ws in workspaces}
+    output_height_by_name = {
+        out.name: out.height for out in (outputs or ()) if out.height > 0
+    }
     windows: list[WindowState] = []
+    # Track tiled windows per (workspace_id, column_idx) to infer tabbed columns.
+    tiled_by_column: dict[tuple[int | str | None, int], list[WindowState]] = {}
     for win in windows_json:
         if not isinstance(win, dict):
             continue
@@ -100,6 +106,10 @@ def parse_niri_windows(
         pos = layout.get("pos_in_scrolling_layout")
         col_idx = int(pos[0]) if isinstance(pos, list) and len(pos) >= 2 else None
         row_idx = int(pos[1]) if isinstance(pos, list) and len(pos) >= 2 else None
+        col_display_raw = layout.get("column_display")
+        col_display = (
+            str(col_display_raw).lower() if col_display_raw is not None else None
+        )
         tile_size = layout.get("tile_size")
         tile_w = (
             float(tile_size[0])
@@ -134,27 +144,68 @@ def parse_niri_windows(
             else None
         )
 
-        windows.append(
-            WindowState(
-                window_id=int(win["id"]),
-                app_id=str(win.get("app_id") or ""),
-                title=str(win.get("title") or ""),
-                output=ws.output if ws else "",
-                workspace_name=ws.name if ws else None,
-                workspace_idx=ws.idx if ws else 1,
-                is_floating=bool(win.get("is_floating", False)),
-                is_focused=bool(win.get("is_focused", False)),
-                pid=int(win["pid"]) if win.get("pid") is not None else None,
-                column_idx=col_idx,
-                row_idx=row_idx,
-                tile_width=tile_w,
-                tile_height=tile_h,
-                window_width=win_w,
-                window_height=win_h,
-                floating_x=float_x,
-                floating_y=float_y,
-            )
+        wstate = WindowState(
+            window_id=int(win["id"]),
+            app_id=str(win.get("app_id") or ""),
+            title=str(win.get("title") or ""),
+            output=ws.output if ws else "",
+            workspace_name=ws.name if ws else None,
+            workspace_idx=ws.idx if ws else 1,
+            is_floating=bool(win.get("is_floating", False)),
+            is_focused=bool(win.get("is_focused", False)),
+            pid=int(win["pid"]) if win.get("pid") is not None else None,
+            column_idx=col_idx,
+            row_idx=row_idx,
+            column_display=col_display,
+            tile_width=tile_w,
+            tile_height=tile_h,
+            window_width=win_w,
+            window_height=win_h,
+            floating_x=float_x,
+            floating_y=float_y,
         )
+        windows.append(wstate)
+        if not wstate.is_floating and col_idx is not None:
+            tiled_by_column.setdefault((ws_id, col_idx), []).append(wstate)
+
+    # niri 26.04 does not report column display mode in `niri msg -j windows`.
+    # In a tabbed column, every tile gets the full column height, so for >= 2
+    # tiles their heights sum to more than the output height (impossible in a
+    # normal vertical stack). Also record sibling window ids in each multi-window
+    # column so an in-session single-app restart can re-stack with still-open peers.
+    for col_windows in tiled_by_column.values():
+        if len(col_windows) < 2:
+            continue
+        ordered_col = sorted(
+            col_windows,
+            key=lambda w: (
+                w.row_idx if w.row_idx is not None else 999,
+                str(w.window_id),
+            ),
+        )
+        for win in ordered_col:
+            win.extra["column_peers"] = [
+                {
+                    "window_id": other.window_id,
+                    "app_id": other.app_id,
+                    "row_idx": other.row_idx,
+                }
+                for other in ordered_col
+                if other.window_id != win.window_id
+            ]
+        if any(w.column_display is not None for w in col_windows):
+            continue
+        out_h = output_height_by_name.get(col_windows[0].output, 0)
+        if out_h <= 0:
+            continue
+        heights = [w.tile_height for w in col_windows]
+        if (
+            all(h is not None and h > 0 for h in heights)
+            and sum(h for h in heights if h is not None) > out_h
+        ):
+            for w in col_windows:
+                w.column_display = "tabbed"
+
     return windows
 
 
@@ -256,11 +307,22 @@ class NiriBackend(CompositorBackend):
         if "Err" in reply:
             raise RuntimeError(f"niri rejected {action}: {reply['Err']}")
 
-    def _workspace_id(self, reference: str, output: str | None) -> int:
+    def _workspace_id(
+        self,
+        reference: str,
+        output: str | None,
+        *,
+        prefer_index: bool = False,
+    ) -> int:
         """Resolve a saved workspace name, or index on `output`, to a niri id."""
         workspaces = self.get_workspaces()
         on_output = [w for w in workspaces if w.output == output]
-        match = next((w for w in on_output if w.name == reference), None)
+        match: WorkspaceState | None = None
+        if prefer_index and reference.isdigit() and on_output:
+            idx = min(int(reference), max(w.idx for w in on_output))
+            match = next((w for w in on_output if w.idx == idx), None)
+        if match is None:
+            match = next((w for w in on_output if w.name == reference), None)
         if match is None and reference.isdigit() and on_output:
             # An unnamed workspace; its index may exceed what exists now.
             idx = min(int(reference), max(w.idx for w in on_output))
@@ -296,7 +358,9 @@ class NiriBackend(CompositorBackend):
     def capture_snapshot(self) -> Snapshot:
         outputs = self.get_outputs()
         workspaces = self.get_workspaces()
-        windows = parse_niri_windows(self._msg_json("windows") or [], workspaces)
+        windows = parse_niri_windows(
+            self._msg_json("windows") or [], workspaces, outputs=outputs
+        )
         focused_ws = next((w for w in workspaces if w.is_focused), None)
         focused_out = (
             focused_ws.output
@@ -419,6 +483,7 @@ class NiriBackend(CompositorBackend):
                 "Id": self._workspace_id(
                     target.workspace_name or target_workspace,
                     target_output or live.output,
+                    prefer_index=(target.workspace_name is None),
                 )
             },
             focus=False,
@@ -439,7 +504,7 @@ class NiriBackend(CompositorBackend):
         floating = [(wid, tgt) for wid, tgt in placements if tgt.is_floating]
 
         if tiled:
-            self._apply_tiled_layout(tiled)
+            self._apply_tiled_layout(tiled, target_output=target_output)
 
         for wid, tgt in floating:
             wid_str = str(wid)
@@ -463,98 +528,322 @@ class NiriBackend(CompositorBackend):
     def _apply_tiled_layout(
         self,
         tiled: list[tuple[int | str, WindowState]],
+        *,
+        target_output: str = "",
     ) -> None:
         # Group by saved column index, preserving ascending column and row order.
-        columns: dict[int, list[tuple[int | str, WindowState]]] = {}
-        fallback_col = 1000
+        columns: dict[tuple[int, int], list[tuple[int | str, WindowState]]] = {}
+        fallback_col = 0
         for wid, tgt in tiled:
-            col_key = tgt.column_idx if tgt.column_idx is not None else fallback_col
-            if tgt.column_idx is None:
+            if tgt.column_idx is not None:
+                col_key = (0, tgt.column_idx)
+            else:
+                col_key = (1, fallback_col)
                 fallback_col += 1
             columns.setdefault(col_key, []).append((wid, tgt))
 
-        sorted_columns = [
-            sorted(
-                col_items,
-                key=lambda item: (
-                    item[1].row_idx if item[1].row_idx is not None else 999,
-                    str(item[0]),
+        sorted_column_entries: list[
+            tuple[int | None, list[tuple[int | str, WindowState]]]
+        ] = [
+            (
+                col_key[1] if col_key[0] == 0 else None,
+                sorted(
+                    col_items,
+                    key=lambda item: (
+                        item[1].row_idx if item[1].row_idx is not None else 999,
+                        str(item[0]),
+                    ),
                 ),
             )
-            for _, col_items in sorted(columns.items(), key=lambda kv: kv[0])
+            for col_key, col_items in sorted(columns.items(), key=lambda kv: kv[0])
         ]
 
-        # niri only reorders the focused column, so remember which window had
-        # focus on this workspace and give it back afterwards.
-        previous_focus = self._active_window_id(tiled[0][0])
-
-        # First, expel any window that is currently stacked in a multi-window column
-        # so column-index moves operate cleanly on single-window columns.
-        live_by_id = {str(w.window_id): w for w in self.get_windows()}
-        for col_items in sorted_columns:
-            for wid, _ in col_items:
-                lwin = live_by_id.get(str(wid))
-                if lwin and lwin.row_idx is not None and lwin.row_idx > 1:
-                    self._action("consume-or-expel-window-right", "--id", str(wid))
-
-        # Place columns left-to-right and rebuild stacks within each column.
-        for col_pos, col_items in enumerate(sorted_columns, start=1):
-            top_id, top_tgt = col_items[0]
-            top_str = str(top_id)
-            self._action("focus-window", "--id", top_str)
-            self._action("move-column-to-index", str(col_pos))
-
-            for sub_id, _ in col_items[1:]:
-                sub_str = str(sub_id)
-                self._action("focus-window", "--id", sub_str)
-                self._action("move-column-to-index", str(col_pos + 1))
-                self._action("consume-or-expel-window-left", "--id", sub_str)
-
-            # Apply saved column width (preferring exact tile_width over window_width).
-            width_px = (
-                int(round(top_tgt.tile_width))
-                if top_tgt.tile_width and top_tgt.tile_width > 0
-                else (
-                    top_tgt.window_width
-                    if top_tgt.window_width and top_tgt.window_width > 0
-                    else None
-                )
-            )
-            if width_px is not None:
-                self._action("focus-window", "--id", top_str)
-                self._action("set-column-width", str(width_px))
-
-            # If column has stacked windows, apply saved per-window heights.
-            if len(col_items) > 1:
-                for sub_id, sub_tgt in col_items:
-                    height_px = (
-                        int(round(sub_tgt.tile_height))
-                        if sub_tgt.tile_height and sub_tgt.tile_height > 0
-                        else sub_tgt.window_height
-                    )
-                    if height_px and height_px > 0:
-                        self._action(
-                            "set-window-height", "--id", str(sub_id), str(height_px)
-                        )
-
-        if previous_focus is not None:
-            self._action("focus-window", "--id", str(previous_focus))
-
-    def _active_window_id(self, window_id: int | str) -> int | None:
-        """Return the active window of the workspace holding `window_id`."""
-        windows = self._msg_json("windows") or []
-        workspace_id = next(
-            (w.get("workspace_id") for w in windows if str(w["id"]) == str(window_id)),
-            None,
-        )
-        return next(
+        raw_windows = self._msg_json("windows") or []
+        raw_workspaces = self._msg_json("workspaces") or []
+        target_ws_id = next(
             (
-                ws.get("active_window_id")
-                for ws in self._msg_json("workspaces") or []
-                if ws["id"] == workspace_id
+                w.get("workspace_id")
+                for w in raw_windows
+                if str(w["id"]) == str(tiled[0][0])
             ),
             None,
         )
+        previous_focus = next(
+            (
+                ws.get("active_window_id")
+                for ws in raw_workspaces
+                if ws["id"] == target_ws_id
+            ),
+            None,
+        )
+
+        # Build an in-memory model of live tiled columns on this workspace so we
+        # can skip no-op moves and avoid `focus-window` (which switches workspaces
+        # and flickers) whenever `--id` actions suffice.
+        managed_ids = {str(wid) for wid, _ in tiled}
+        live_by_col: dict[int, list[tuple[int, str]]] = {}
+        live_width_by_id: dict[str, float] = {}
+        for win in raw_windows:
+            if win.get("workspace_id") != target_ws_id or win.get("is_floating"):
+                continue
+            wid_str = str(win["id"])
+            layout = win.get("layout") or {}
+            pos = layout.get("pos_in_scrolling_layout")
+            tile_size = layout.get("tile_size")
+            if isinstance(tile_size, list) and len(tile_size) >= 2:
+                live_width_by_id[wid_str] = float(tile_size[0])
+            if isinstance(pos, list) and len(pos) >= 2:
+                live_by_col.setdefault(int(pos[0]), []).append((int(pos[1]), wid_str))
+
+        live_cols: list[list[str]] = [
+            [wid_str for _, wid_str in sorted(entries, key=lambda e: e[0])]
+            for _, entries in sorted(live_by_col.items(), key=lambda kv: kv[0])
+        ]
+        # Ensure every managed window is tracked even in minimal unit-test mocks
+        # that omit `pos_in_scrolling_layout`.
+        tracked_ids = {wid_str for col in live_cols for wid_str in col}
+        for _, col_items in sorted_column_entries:
+            for wid, _ in col_items:
+                wid_str = str(wid)
+                if wid_str not in tracked_ids:
+                    live_cols.append([wid_str])
+                    tracked_ids.add(wid_str)
+
+        def col_of(wid_str: str) -> int:
+            for idx, col in enumerate(live_cols):
+                if wid_str in col:
+                    return idx
+            raise RuntimeError(f"Window {wid_str} not found on target workspace")
+
+        touched_focus = False
+
+        def move_col_to_index(wid_str: str, target_zero_based: int) -> None:
+            nonlocal touched_focus
+            cur = col_of(wid_str)
+            clamped = min(max(target_zero_based, 0), len(live_cols) - 1)
+            if cur == clamped:
+                return
+            self._action("focus-window", "--id", wid_str)
+            self._action("move-column-to-index", str(clamped + 1))
+            touched_focus = True
+            col = live_cols.pop(cur)
+            live_cols.insert(clamped, col)
+
+        def move_col_to_last(wid_str: str) -> None:
+            nonlocal touched_focus
+            cur = col_of(wid_str)
+            if cur == len(live_cols) - 1:
+                return
+            self._action("focus-window", "--id", wid_str)
+            self._action("move-column-to-last")
+            touched_focus = True
+            live_cols.append(live_cols.pop(cur))
+
+        def consume_left(wid_str: str) -> None:
+            cur = col_of(wid_str)
+            self._action("consume-or-expel-window-left", "--id", wid_str)
+            if cur > 0 and len(live_cols[cur]) == 1:
+                live_cols[cur - 1].append(wid_str)
+                live_cols.pop(cur)
+
+        # Step 1: Expel any managed window currently in a multi-window column so
+        # every managed window starts in its own single-window column.
+        for _, col_items in sorted_column_entries:
+            for wid, _ in col_items:
+                wid_str = str(wid)
+                cur = col_of(wid_str)
+                if len(live_cols[cur]) > 1:
+                    self._action("consume-or-expel-window-right", "--id", wid_str)
+                    live_cols[cur].remove(wid_str)
+                    live_cols.insert(cur + 1, [wid_str])
+
+        output_height = 0
+        if target_output:
+            try:
+                outputs = self.get_outputs()
+                output_height = next(
+                    (o.height for o in outputs if o.name == target_output), 0
+                )
+            except (subprocess.SubprocessError, OSError, RuntimeError, ValueError):
+                output_height = 0
+
+        def apply_width(wid_str: str, tgt: WindowState) -> None:
+            width_px = (
+                int(round(tgt.tile_width))
+                if tgt.tile_width and tgt.tile_width > 0
+                else (
+                    tgt.window_width
+                    if tgt.window_width and tgt.window_width > 0
+                    else None
+                )
+            )
+            if width_px is None:
+                return
+            cur_w = live_width_by_id.get(wid_str)
+            if cur_w is not None and abs(cur_w - width_px) <= 1.0:
+                return
+            # `set-window-width --id` resizes the window's column without
+            # focusing the window or switching workspaces.
+            self._action("set-window-width", "--id", wid_str, str(width_px))
+
+        def apply_stack_display_and_heights(
+            col_items: list[tuple[int | str, WindowState]],
+            *,
+            total_tiles: int,
+        ) -> None:
+            nonlocal touched_focus
+            if total_tiles <= 1:
+                return
+            is_tabbed = any(
+                sub_tgt.column_display == "tabbed" for _, sub_tgt in col_items
+            )
+            if is_tabbed:
+                self._action("focus-window", "--id", str(col_items[0][0]))
+                self._action("set-column-display", "tabbed")
+                touched_focus = True
+                return
+            heights: list[tuple[int | str, int]] = []
+            for sub_id, sub_tgt in col_items:
+                height_px = (
+                    int(round(sub_tgt.tile_height))
+                    if sub_tgt.tile_height and sub_tgt.tile_height > 0
+                    else (sub_tgt.window_height or 0)
+                )
+                if height_px > 0:
+                    heights.append((sub_id, height_px))
+            total_h = sum(h for _, h in heights)
+            use_proportion = (
+                output_height > 0
+                and len(heights) == total_tiles
+                and total_h > output_height
+            )
+            for sub_id, height_px in heights:
+                val = (
+                    f"{max(1, round(100 * height_px / total_h))}%"
+                    if use_proportion
+                    else str(height_px)
+                )
+                self._action("set-window-height", "--id", str(sub_id), val)
+
+        # Step 2: Separate columns that belong to a still-live unmanaged peer
+        # (e.g. single-app restart of a window that was stacked with another app)
+        # from standalone managed columns.
+        unmanaged_live_ids = {
+            wid_str
+            for col in live_cols
+            for wid_str in col
+            if wid_str not in managed_ids
+        }
+        peer_merges: list[
+            tuple[str, dict[str, int], list[tuple[int | str, WindowState]]]
+        ] = []
+        standalone_entries: list[
+            tuple[int | None, list[tuple[int | str, WindowState]]]
+        ] = []
+        for saved_col, col_items in sorted_column_entries:
+            peer_anchor: str | None = None
+            peer_rows: dict[str, int] = {}
+            for _, tgt in col_items:
+                for peer in tgt.extra.get("column_peers") or ():
+                    if not isinstance(peer, dict):
+                        continue
+                    pid_str = str(peer.get("window_id"))
+                    if pid_str in unmanaged_live_ids:
+                        if peer_anchor is None:
+                            peer_anchor = pid_str
+                        if peer.get("row_idx") is not None:
+                            peer_rows[pid_str] = int(peer["row_idx"])
+            if peer_anchor is not None:
+                peer_merges.append((peer_anchor, peer_rows, col_items))
+            else:
+                standalone_entries.append((saved_col, col_items))
+
+        # Step 3: Merge peer-attached windows back into their live peer column.
+        for peer_anchor, peer_rows, col_items in peer_merges:
+            for wid, _ in col_items:
+                wid_str = str(wid)
+                peer_col = col_of(peer_anchor)
+                cur_col = col_of(wid_str)
+                if cur_col != peer_col + 1:
+                    target_idx = peer_col if cur_col < peer_col else peer_col + 1
+                    move_col_to_index(wid_str, target_idx)
+                consume_left(wid_str)
+
+            # Reorder tiles vertically only if any managed tile belongs above a peer.
+            peer_col = col_of(peer_anchor)
+            desired_row: dict[str, int] = dict(peer_rows)
+            for wid, tgt in col_items:
+                if tgt.row_idx is not None:
+                    desired_row[str(wid)] = tgt.row_idx
+            col_list = live_cols[peer_col]
+            for idx in range(1, len(col_list)):
+                wid_str = col_list[idx]
+                row_val = desired_row.get(wid_str)
+                if row_val is None:
+                    continue
+                pos = idx
+                while pos > 0:
+                    above_val = desired_row.get(col_list[pos - 1])
+                    if above_val is not None and above_val <= row_val:
+                        break
+                    self._action("focus-window", "--id", wid_str)
+                    self._action("move-window-up")
+                    touched_focus = True
+                    col_list[pos - 1], col_list[pos] = col_list[pos], col_list[pos - 1]
+                    pos -= 1
+
+            apply_width(str(col_items[0][0]), col_items[0][1])
+            apply_stack_display_and_heights(col_items, total_tiles=len(col_list))
+
+        # Step 4: Place standalone managed columns.
+        if standalone_entries:
+            num_unmanaged = sum(
+                1 for col in live_cols if any(w not in managed_ids for w in col)
+            )
+            # Compute target 0-based indices for standalone columns.
+            target_indices: list[int] = []
+            prev_idx = -1
+            for i, (saved_col, _) in enumerate(standalone_entries, start=1):
+                if num_unmanaged == 0:
+                    target_indices.append(i - 1)
+                elif saved_col is not None:
+                    t_idx = max(prev_idx + 1, min(saved_col - 1, num_unmanaged + i - 1))
+                    target_indices.append(t_idx)
+                    prev_idx = t_idx
+                else:
+                    t_idx = num_unmanaged + i - 1
+                    target_indices.append(t_idx)
+                    prev_idx = t_idx
+
+            # Fast path: when every standalone column is single-window and
+            # already sitting at its target index, avoid moving anything.
+            already_ordered = all(
+                len(col_items) == 1 and col_of(str(col_items[0][0])) == t_idx
+                for (_, col_items), t_idx in zip(
+                    standalone_entries, target_indices, strict=True
+                )
+            )
+            if not already_ordered:
+                for _, col_items in standalone_entries:
+                    top_str = str(col_items[0][0])
+                    move_col_to_last(top_str)
+                    for sub_id, _ in col_items[1:]:
+                        sub_str = str(sub_id)
+                        move_col_to_last(sub_str)
+                        consume_left(sub_str)
+
+                if num_unmanaged > 0:
+                    for (_, col_items), t_idx in zip(
+                        standalone_entries, target_indices, strict=True
+                    ):
+                        move_col_to_index(str(col_items[0][0]), t_idx)
+
+            for _, col_items in standalone_entries:
+                apply_width(str(col_items[0][0]), col_items[0][1])
+                apply_stack_display_and_heights(col_items, total_tiles=len(col_items))
+
+        if touched_focus and previous_focus is not None:
+            self._action("focus-window", "--id", str(previous_focus))
 
     def restore_focus(
         self,
@@ -567,22 +856,47 @@ class NiriBackend(CompositorBackend):
             self._request("FocusWorkspace", reference={"Id": workspace_id})
 
         errors = (subprocess.SubprocessError, OSError, RuntimeError, ValueError)
+        try:
+            live_workspaces = self.get_workspaces()
+        except errors:
+            live_workspaces = []
+        active_id_by_output = {
+            ws.output: int(ws.id) for ws in live_workspaces if ws.is_active
+        }
+        focused_live_ws = next((ws for ws in live_workspaces if ws.is_focused), None)
+
+        switched = False
         for output, ws_ref in active_workspaces_by_output.items():
             if not output or not ws_ref:
                 continue
             try:
-                focus_workspace(ws_ref, output)
+                target_id = self._workspace_id(ws_ref, output)
+                if active_id_by_output.get(output) == target_id:
+                    continue
+                self._request("FocusWorkspace", reference={"Id": target_id})
+                switched = True
             except errors as exc:
                 logger.debug(
                     "Failed focusing workspace %s on %s: %s", ws_ref, output, exc
                 )
-        if focused_output:
+        if focused_output and (
+            switched
+            or focused_live_ws is None
+            or focused_live_ws.output != focused_output
+        ):
             try:
                 self._action("focus-monitor", focused_output)
+                switched = True
             except errors as exc:
                 logger.debug("Failed focusing monitor %s: %s", focused_output, exc)
         if focused_workspace:
             try:
-                focus_workspace(focused_workspace, focused_output)
+                target_id = self._workspace_id(focused_workspace, focused_output)
+                if (
+                    switched
+                    or focused_live_ws is None
+                    or int(focused_live_ws.id) != target_id
+                ):
+                    focus_workspace(focused_workspace, focused_output)
             except errors as exc:
                 logger.debug("Failed focusing workspace %s: %s", focused_workspace, exc)
