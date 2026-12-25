@@ -41,7 +41,15 @@ def parse_journal_lines(
             entry = json.loads(raw)
         except json.JSONDecodeError:
             continue
+        if not isinstance(entry, dict):
+            continue
         message = entry.get("MESSAGE")
+        # journalctl JSON uses byte arrays for non-printable fields (e.g. ANSI colors).
+        if isinstance(message, list):
+            try:
+                message = bytes(message).decode("utf-8")
+            except (TypeError, ValueError):
+                continue
         if not isinstance(message, str):
             continue
         match = ONLINE_RE.search(message)
