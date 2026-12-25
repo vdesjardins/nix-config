@@ -1,14 +1,43 @@
-{lib, ...}: {
+{
+  config,
+  inputs,
+  lib,
+  pkgs,
+  ...
+}: let
+  rex = inputs.rex.packages.${pkgs.stdenv.hostPlatform.system}.rex;
+  herdrApp = config.modules.ai.agents.herdr-app.package;
+in {
   home = {
     username = "vince";
     homeDirectory = "/Users/vince";
     stateVersion = "23.11";
   };
 
-  modules.shell.tools.atuin.sync.enable = true;
+  home.packages = [rex];
+  modules = {
+    ai.agents.herdr-app.enable = true;
+    shell.tools.atuin.sync.enable = true;
+    desktop.terminal.alacritty.enable = lib.mkForce false;
+  };
 
-  # Thin client: ghostty is the only terminal; heavy development runs on v.
-  modules.desktop.terminal.alacritty.enable = lib.mkForce false;
+  launchd.agents.rex = {
+    enable = true;
+    config = {
+      # Remote clients reach the default owner-only socket via OpenSSH, not TCP.
+      ProgramArguments = [(lib.getExe' rex "rex") "server" "run" "--socket-mode" "0600"];
+      EnvironmentVariables.PATH = "${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+      KeepAlive = true;
+    };
+  };
+
+  launchd.agents.herdr-app = {
+    enable = true;
+    config = {
+      ProgramArguments = ["/usr/bin/open" "-a" "${herdrApp}/Applications/Herdr.app"];
+      RunAtLoad = true;
+    };
+  };
 
   roles = {
     common.enable = true;
