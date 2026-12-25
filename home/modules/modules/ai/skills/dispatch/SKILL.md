@@ -77,6 +77,8 @@ safe quoting, JSON stdout, and fail-closed exit codes:
   detected; the helper never auto-approves `.envrc`)
 - `4` — External command failure (`git pull --ff-only`, `git worktree add`,
   `direnv`, `rex`, or `herdr-app`)
+- `6` — Automatic dispatch deferred: every candidate quota pool is known below
+  the configured minimum. Do not retry with an explicit agent automatically.
 
 1. **Preview (optional) and run the helper**
    Pass `--dry-run` first when you want to verify the resolved multiplexer,
@@ -153,6 +155,40 @@ safe quoting, JSON stdout, and fail-closed exit codes:
    - Agent started and task dispatched
    - Whether the ticket was claimed; if `claimed` is false, state the
      `claim_reason` (and any `fetch_warning`) so the user can claim it by hand
+
+## Automatic agent selection
+
+Use `--agent auto` only when the caller opts in. In `dispatch/projects.json`
+(the same file used for tracker routing), add an ordered candidate list:
+
+```json
+{"auto_agent":{"candidates":["pi","codex","claude"],"minimum_remaining_percent":20}}
+```
+
+Omitting `mode` starts in **shadow**: `auto_agent` in the result reports the
+recommended `selected` agent and `reason`, but dispatch still launches `pi`.
+Review shadow decisions in the actual launch environment before setting
+`"mode":"enforce"`. Enforcement launches the recommendation or returns exit
+`6` before creating a worktree or claiming the ticket. The result contains
+only agent/pool names, quota status and percentages, not Tokscale records.
+
+Rank pools by their lowest applicable fresh window; any fresh window below
+the minimum excludes its pool, even if another window is missing. Incomplete
+pools without a known low window are fallback candidates. Pi and Codex share
+one pool. Ties rotate among pools and then among agents in the chosen pool;
+only successful enforced launches advance rotation, not previews or failures.
+Quota is observed in the helper's environment. Use an explicit agent if the
+multiplexer or worktree's `.envrc` changes the quota account or provider.
+
+`--agent-arg` requires an explicit agent. To pin a candidate's model, set
+`auto_agent.models` (e.g., `{"claude":"Sonnet","agy":"Gemini Neon (Medium)"}`);
+enforcement passes those models at launch. Without a pinned model, `agy` is
+unknown, as is Claude when it reports model-specific caps. The helper does
+not read agent credential files.
+
+Chief of Staff's `dispatch-next` should choose the task and pass `--agent auto`;
+it should not implement quota selection or retry on quota deferral. Existing
+scheduling gates still apply before dispatch.
 
 ## Example
 

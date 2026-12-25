@@ -72,6 +72,112 @@ def _write_fake_bin(bin_dir: Path, name: str, script_body: str) -> Path:
     return path
 
 
+class TestAutoDispatch(unittest.TestCase):
+    def test_shadow_enforcement_and_rotation(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo, _ = _make_git_repo_with_remote(root)
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            config = root / "projects.json"
+            state = root / "state" / "dispatch" / "rotation.json"
+            env = {
+                **os.environ,
+                "HOME": td,
+                "XDG_STATE_HOME": str(root / "state"),
+                "HERDR_APP_HOME": str(root / "herdr-config"),
+                "DISPATCH_CONFIG": str(config),
+                "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            }
+
+            def configure(mode):
+                config.write_text(
+                    json.dumps(
+                        {
+                            "auto_agent": {
+                                "mode": mode,
+                                "candidates": ["codex", "pi", "claude"],
+                            }
+                        }
+                    )
+                )
+
+            def quota(weekly):
+                rows = [
+                    {
+                        "provider": provider,
+                        "account": {"id": "private-identity"},
+                        "metrics": [
+                            {
+                                "label": label,
+                                "remaining_percent": percent,
+                                "resets_at": None,
+                            }
+                            for label, percent in [(short, 95), ("Weekly", weekly)]
+                        ],
+                    }
+                    for provider, short in [("Claude", "Session"), ("Codex", "5h")]
+                ]
+                _write_fake_bin(bin_dir, "tokscale", f"print({json.dumps(rows)!r})")
+
+            def invoke(name, *extra, code=0):
+                proc = subprocess.run(
+                    [
+                        sys.executable,
+                        str(SCRIPT_PATH),
+                        "--repo",
+                        str(repo),
+                        "--task",
+                        "test auto",
+                        "--name",
+                        name,
+                        "--multiplexer",
+                        "rex",
+                        "--skip-pull",
+                        "--agent",
+                        "auto",
+                        *extra,
+                    ],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(proc.returncode, code, proc.stderr or proc.stdout)
+                self.assertNotIn("private-identity", proc.stdout + proc.stderr)
+                return json.loads(proc.stdout)
+
+            configure("shadow")
+            quota(10)
+            _write_fake_bin(bin_dir, "rex", "print('{}')")
+            result = invoke("shadow")
+            self.assertEqual(result["auto_agent"]["reason"], "all_known_low")
+            self.assertIn("pi", result["command"])
+            self.assertEqual(result["auto_agent"]["launch_agent"], "pi")
+            self.assertFalse(state.exists())
+
+            configure("enforce")
+            result = invoke("deferred", code=6)
+            self.assertFalse(Path(result["worktree_path"]).exists())
+            self.assertFalse(state.exists())
+
+            quota(60)
+            self.assertEqual(
+                invoke("preview", "--dry-run")["auto_agent"]["selected"], "codex"
+            )
+            self.assertFalse(state.exists())
+            _write_fake_bin(bin_dir, "rex", "raise SystemExit(1)")
+            invoke("failed", code=4)
+            self.assertFalse(state.exists())
+            _write_fake_bin(bin_dir, "rex", "print('{}')")
+            self.assertEqual(invoke("first")["auto_agent"]["selected"], "codex")
+            self.assertEqual(invoke("second")["auto_agent"]["selected"], "claude")
+            self.assertEqual(
+                invoke("third", "--dry-run")["auto_agent"]["selected"], "pi"
+            )
+            self.assertEqual(invoke("third")["auto_agent"]["selected"], "pi")
+
+
 class TestUnitHelpers(unittest.TestCase):
     def test_sanitize_slug(self) -> None:
         self.assertEqual(dw.sanitize_slug("gh-42"), "gh-42")
@@ -152,7 +258,7 @@ class TestUnitHelpers(unittest.TestCase):
 class TestEndToEndDispatch(unittest.TestCase):
     def _run_cli(self, cli_args: list[str], env: dict[str, str]) -> tuple[int, dict]:
         proc = subprocess.run(
-            [sys.executable, str(SCRIPT_PATH), *cli_args],
+            [sys.executable, "-B", str(SCRIPT_PATH), *cli_args],
             env=env,
             text=True,
             capture_output=True,
@@ -423,7 +529,7 @@ if sys.argv[2] == "view":
 
     def _run(self, args: list[str], env: dict[str, str]) -> tuple[int, dict]:
         proc = subprocess.run(
-            [sys.executable, str(SCRIPT_PATH), *args],
+            [sys.executable, "-B", str(SCRIPT_PATH), *args],
             env=env,
             text=True,
             capture_output=True,

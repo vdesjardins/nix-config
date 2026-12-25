@@ -10,6 +10,7 @@ Exit codes:
   2 - Usage, validation, or configuration error
   3 - Human approval gate required (e.g., untrusted .envrc)
   4 - External command / runtime failure (git, direnv, rex, herdr-app)
+  6 - Automatic dispatch deferred (all quota pools known-low)
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from scripts.dispatch_quota import AutoPolicy, observe  # noqa: E402
 from trackers import (  # noqa: E402
     Tracker,
     TrackerError,
@@ -36,6 +38,7 @@ EXIT_OK = 0
 EXIT_USAGE = 2
 EXIT_APPROVAL_REQUIRED = 3
 EXIT_RUNTIME = 4
+EXIT_QUOTA_DEFERRED = 6
 
 
 class DispatchError(Exception):
@@ -360,7 +363,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--agent",
         default="pi",
-        help="Coding agent executable to launch (default: pi).",
+        help="Coding agent executable to launch, or auto for Tokscale selection (default: pi).",
     )
     parser.add_argument(
         "--agent-arg",
@@ -487,6 +490,40 @@ def dispatch(
             result["fetch_warning"] = str(exc)
     task = build_prompt(tracker, ticket_ref, ticket_info, extra_task)
 
+    agent = args.agent
+    agent_args = list(args.agent_args)
+    policy = None
+    if agent == "auto":
+        if agent_args:
+            raise DispatchError(
+                "--agent-arg requires an explicit agent.", EXIT_USAGE, result
+            )
+        try:
+            policy = AutoPolicy.from_config(
+                load_config(env), os.environ if env is None else env
+            )
+        except (TrackerError, ValueError) as exc:
+            message = (
+                "Cannot load dispatch configuration."
+                if isinstance(exc, TrackerError)
+                else str(exc)
+            )
+            raise DispatchError(message, EXIT_USAGE, result) from exc
+        decision = observe(policy, env)
+        result["auto_agent"] = decision
+        if policy.mode == "shadow":
+            agent = "pi"
+        elif decision["selected"] is None:
+            raise DispatchError(
+                "All candidate quota pools are below the minimum.",
+                EXIT_QUOTA_DEFERRED,
+                result,
+            )
+        else:
+            agent = decision["selected"]
+            agent_args = policy.launch_args(agent)
+        decision["launch_agent"] = agent
+
     if args.dry_run:
         envrc_candidate = worktree_path / ".envrc"
         if not envrc_candidate.is_file():
@@ -505,8 +542,8 @@ def dispatch(
             multiplexer=multiplexer,
             name=branch,
             worktree_path=worktree_path,
-            agent=args.agent,
-            agent_args=list(args.agent_args),
+            agent=agent,
+            agent_args=agent_args,
             task=task,
             focus=bool(args.focus),
             use_direnv=use_direnv,
@@ -623,8 +660,8 @@ def dispatch(
         multiplexer=multiplexer,
         name=branch,
         worktree_path=worktree_path,
-        agent=args.agent,
-        agent_args=list(args.agent_args),
+        agent=agent,
+        agent_args=agent_args,
         task=task,
         focus=bool(args.focus),
         use_direnv=use_direnv,
@@ -639,6 +676,14 @@ def dispatch(
             EXIT_RUNTIME,
             result,
         )
+
+    if policy is not None and policy.mode == "enforce":
+        try:
+            policy.record_launch(agent)
+        except OSError:
+            result["rotation_warning"] = (
+                "Launch succeeded, but dispatch rotation could not be saved."
+            )
 
     stdout_text = launch_proc.stdout.strip()
     if stdout_text:
