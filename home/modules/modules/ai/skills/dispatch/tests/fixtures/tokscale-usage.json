@@ -1,0 +1,685 @@
+{
+  "cases": [
+    {
+      "name": "claude",
+      "target": {
+        "agent": "claude",
+        "model": "Sonnet"
+      },
+      "rows": [
+        {
+          "provider": "Codex",
+          "email": "user-a@example.invalid",
+          "metrics": [
+            {
+              "label": "5h",
+              "used_percent": 10,
+              "remaining_percent": 90,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 85,
+              "remaining_percent": 15,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ],
+          "account": {
+            "id": "acct-fixture-a",
+            "is_active": true
+          }
+        },
+        {
+          "provider": "Claude",
+          "freshness": {
+            "fetched_at": 1893456000,
+            "stale": false
+          },
+          "metrics": [
+            {
+              "label": "Session",
+              "used_percent": 40,
+              "remaining_percent": 60,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 60,
+              "remaining_percent": 40,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ]
+        }
+      ],
+      "match": {
+        "row": 1,
+        "labels": ["Session", "Weekly"]
+      }
+    },
+    {
+      "name": "claude-model-cap",
+      "target": {
+        "agent": "claude",
+        "model": "Sonnet"
+      },
+      "rows": [
+        {
+          "provider": "Claude",
+          "freshness": {
+            "fetched_at": 1893456000,
+            "stale": false
+          },
+          "metrics": [
+            {
+              "label": "Session",
+              "used_percent": 40,
+              "remaining_percent": 60,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 60,
+              "remaining_percent": 40,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Sonnet",
+              "used_percent": 95,
+              "remaining_percent": 5,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Opus",
+              "used_percent": 30,
+              "remaining_percent": 70,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ]
+        }
+      ],
+      "match": {
+        "row": 0,
+        "labels": ["Session", "Weekly", "Sonnet"]
+      }
+    },
+    {
+      "name": "claude-stale",
+      "target": {
+        "agent": "claude",
+        "model": "Sonnet"
+      },
+      "rows": [
+        {
+          "provider": "Claude",
+          "freshness": {
+            "fetched_at": 1893456000,
+            "stale": true
+          },
+          "metrics": [
+            {
+              "label": "Session",
+              "used_percent": 40,
+              "remaining_percent": 60,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 60,
+              "remaining_percent": 40,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ]
+        }
+      ],
+      "match": null
+    },
+    {
+      "name": "claude-missing-window",
+      "target": {
+        "agent": "claude",
+        "model": "Sonnet"
+      },
+      "rows": [
+        {
+          "provider": "Claude",
+          "freshness": {
+            "fetched_at": 1893456000,
+            "stale": false
+          },
+          "metrics": [
+            {
+              "label": "Weekly",
+              "used_percent": 60,
+              "remaining_percent": 40,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ]
+        }
+      ],
+      "match": null
+    },
+    {
+      "name": "claude-row-absent",
+      "target": {
+        "agent": "claude",
+        "model": "Sonnet"
+      },
+      "rows": [
+        {
+          "provider": "Codex",
+          "email": "user-a@example.invalid",
+          "metrics": [
+            {
+              "label": "5h",
+              "used_percent": 10,
+              "remaining_percent": 90,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 85,
+              "remaining_percent": 15,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ],
+          "account": {
+            "id": "acct-fixture-a",
+            "is_active": true
+          }
+        }
+      ],
+      "match": null
+    },
+    {
+      "name": "pi",
+      "target": {
+        "agent": "pi"
+      },
+      "rows": [
+        {
+          "provider": "Claude",
+          "freshness": {
+            "fetched_at": 1893456000,
+            "stale": false
+          },
+          "metrics": [
+            {
+              "label": "Session",
+              "used_percent": 40,
+              "remaining_percent": 60,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 60,
+              "remaining_percent": 40,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ]
+        },
+        {
+          "provider": "Codex",
+          "email": "user-a@example.invalid",
+          "metrics": [
+            {
+              "label": "5h",
+              "used_percent": 10,
+              "remaining_percent": 90,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 85,
+              "remaining_percent": 15,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ],
+          "account": {
+            "id": "acct-fixture-a",
+            "is_active": true
+          }
+        }
+      ],
+      "match": {
+        "row": 1,
+        "labels": ["5h", "Weekly"]
+      }
+    },
+    {
+      "name": "codex",
+      "target": {
+        "agent": "codex"
+      },
+      "rows": [
+        {
+          "provider": "Codex",
+          "email": "user-a@example.invalid",
+          "metrics": [
+            {
+              "label": "5h",
+              "used_percent": 10,
+              "remaining_percent": 90,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 85,
+              "remaining_percent": 15,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ],
+          "account": {
+            "id": "acct-fixture-a",
+            "is_active": true
+          }
+        }
+      ],
+      "match": {
+        "row": 0,
+        "labels": ["5h", "Weekly"]
+      }
+    },
+    {
+      "name": "pi-row-without-account",
+      "target": {
+        "agent": "pi"
+      },
+      "rows": [
+        {
+          "provider": "Codex",
+          "email": "user-a@example.invalid",
+          "metrics": [
+            {
+              "label": "5h",
+              "used_percent": 10,
+              "remaining_percent": 90,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 85,
+              "remaining_percent": 15,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ]
+        }
+      ],
+      "match": {
+        "row": 0,
+        "labels": ["5h", "Weekly"]
+      }
+    },
+    {
+      "name": "pi-row-absent",
+      "target": {
+        "agent": "pi"
+      },
+      "rows": [
+        {
+          "provider": "Claude",
+          "freshness": {
+            "fetched_at": 1893456000,
+            "stale": false
+          },
+          "metrics": [
+            {
+              "label": "Session",
+              "used_percent": 40,
+              "remaining_percent": 60,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 60,
+              "remaining_percent": 40,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ]
+        }
+      ],
+      "match": null
+    },
+    {
+      "name": "pi-opencode-login",
+      "target": {
+        "agent": "pi"
+      },
+      "rows": [
+        {
+          "provider": "Codex",
+          "email": "user-a@example.invalid",
+          "metrics": [
+            {
+              "label": "5h",
+              "used_percent": 10,
+              "remaining_percent": 90,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 85,
+              "remaining_percent": 15,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ],
+          "credential_source": "opencode"
+        }
+      ],
+      "match": null
+    },
+    {
+      "name": "pi-multiple-rows",
+      "target": {
+        "agent": "pi"
+      },
+      "rows": [
+        {
+          "provider": "Codex",
+          "email": "user-a@example.invalid",
+          "metrics": [
+            {
+              "label": "5h",
+              "used_percent": 10,
+              "remaining_percent": 90,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 85,
+              "remaining_percent": 15,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ],
+          "account": {
+            "id": "acct-fixture-a",
+            "is_active": true
+          }
+        },
+        {
+          "provider": "Codex",
+          "email": "user-b@example.invalid",
+          "metrics": [
+            {
+              "label": "5h",
+              "used_percent": 10,
+              "remaining_percent": 90,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 85,
+              "remaining_percent": 15,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ],
+          "account": {
+            "id": "acct-fixture-b",
+            "is_active": true
+          }
+        }
+      ],
+      "match": null
+    },
+    {
+      "name": "pi-prefixed-limit-ignored",
+      "target": {
+        "agent": "pi"
+      },
+      "rows": [
+        {
+          "provider": "Codex",
+          "email": "user-a@example.invalid",
+          "metrics": [
+            {
+              "label": "5h",
+              "used_percent": 10,
+              "remaining_percent": 90,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 85,
+              "remaining_percent": 15,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Example week",
+              "used_percent": 99,
+              "remaining_percent": 1,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ],
+          "account": {
+            "id": "acct-fixture-a",
+            "is_active": true
+          }
+        }
+      ],
+      "match": {
+        "row": 0,
+        "labels": ["5h", "Weekly"]
+      }
+    },
+    {
+      "name": "agy-gemini",
+      "target": {
+        "agent": "agy",
+        "model": "Gemini Neon (Medium)"
+      },
+      "rows": [
+        {
+          "provider": "Antigravity",
+          "account": {
+            "id": "claude-and-gpt-models",
+            "label": "Claude and GPT models",
+            "is_active": true
+          },
+          "metrics": [
+            {
+              "label": "weekly",
+              "used_percent": 0,
+              "remaining_percent": 100,
+              "resets_at": null
+            },
+            {
+              "label": "5h",
+              "used_percent": 0,
+              "remaining_percent": 100,
+              "resets_at": null
+            }
+          ]
+        },
+        {
+          "provider": "Antigravity",
+          "account": {
+            "id": "gemini-models",
+            "label": "Gemini Models",
+            "is_active": true
+          },
+          "metrics": [
+            {
+              "label": "weekly",
+              "used_percent": 92,
+              "remaining_percent": 8,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "5h",
+              "used_percent": 0,
+              "remaining_percent": 100,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ]
+        }
+      ],
+      "match": {
+        "row": 1,
+        "labels": ["weekly", "5h"]
+      }
+    },
+    {
+      "name": "agy-third-party-null-reset",
+      "target": {
+        "agent": "agy",
+        "model": "Claude Sonnet 5.5 (High)"
+      },
+      "rows": [
+        {
+          "provider": "Antigravity",
+          "account": {
+            "id": "claude-and-gpt-models",
+            "label": "Claude and GPT models",
+            "is_active": true
+          },
+          "metrics": [
+            {
+              "label": "weekly",
+              "used_percent": 0,
+              "remaining_percent": 100,
+              "resets_at": null
+            },
+            {
+              "label": "5h",
+              "used_percent": 0,
+              "remaining_percent": 100,
+              "resets_at": null
+            }
+          ]
+        },
+        {
+          "provider": "Antigravity",
+          "account": {
+            "id": "gemini-models",
+            "label": "Gemini Models",
+            "is_active": true
+          },
+          "metrics": [
+            {
+              "label": "weekly",
+              "used_percent": 92,
+              "remaining_percent": 8,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "5h",
+              "used_percent": 0,
+              "remaining_percent": 100,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ]
+        }
+      ],
+      "match": {
+        "row": 0,
+        "labels": ["weekly", "5h"]
+      }
+    },
+    {
+      "name": "agy-unlisted-model",
+      "target": {
+        "agent": "agy",
+        "model": "Example Model (Low)"
+      },
+      "rows": [
+        {
+          "provider": "Antigravity",
+          "account": {
+            "id": "claude-and-gpt-models",
+            "label": "Claude and GPT models",
+            "is_active": true
+          },
+          "metrics": [
+            {
+              "label": "weekly",
+              "used_percent": 0,
+              "remaining_percent": 100,
+              "resets_at": null
+            },
+            {
+              "label": "5h",
+              "used_percent": 0,
+              "remaining_percent": 100,
+              "resets_at": null
+            }
+          ]
+        },
+        {
+          "provider": "Antigravity",
+          "account": {
+            "id": "gemini-models",
+            "label": "Gemini Models",
+            "is_active": true
+          },
+          "metrics": [
+            {
+              "label": "weekly",
+              "used_percent": 92,
+              "remaining_percent": 8,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "5h",
+              "used_percent": 0,
+              "remaining_percent": 100,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ]
+        }
+      ],
+      "match": null
+    },
+    {
+      "name": "agy-rows-absent",
+      "target": {
+        "agent": "agy",
+        "model": "Gemini Neon (Medium)"
+      },
+      "rows": [
+        {
+          "provider": "Claude",
+          "freshness": {
+            "fetched_at": 1893456000,
+            "stale": false
+          },
+          "metrics": [
+            {
+              "label": "Session",
+              "used_percent": 40,
+              "remaining_percent": 60,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 60,
+              "remaining_percent": 40,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ]
+        },
+        {
+          "provider": "Codex",
+          "email": "user-a@example.invalid",
+          "metrics": [
+            {
+              "label": "5h",
+              "used_percent": 10,
+              "remaining_percent": 90,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            },
+            {
+              "label": "Weekly",
+              "used_percent": 85,
+              "remaining_percent": 15,
+              "resets_at": "2030-01-02T00:00:00+00:00"
+            }
+          ],
+          "account": {
+            "id": "acct-fixture-a",
+            "is_active": true
+          }
+        }
+      ],
+      "match": null
+    }
+  ]
+}
