@@ -35,7 +35,7 @@ in {
 
   checks.behavior =
     pkgs.runCommand "push-cache-behavior" {
-      nativeBuildInputs = [push-cache (fake "nix") (fake "nix-store")];
+      nativeBuildInputs = [push-cache pkgs.openssh (fake "nix") (fake "nix-store")];
     } ''
       bash ${./behavior.sh}
       touch $out

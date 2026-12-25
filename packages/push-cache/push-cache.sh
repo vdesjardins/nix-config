@@ -40,6 +40,10 @@ push() {
 	# Nix 2.34 parses this with shell quoting. Never reuse another SSH session.
 	printf -v NIX_SSHOPTS '%s -i %q' \
 		'-o IdentitiesOnly=yes -o ControlMaster=no -o ControlPath=none -o StrictHostKeyChecking=yes' "$push_key"
+	agent_socket=${XDG_RUNTIME_DIR:-}/cache-upload-agent/agent.sock
+	if [[ -n ${XDG_RUNTIME_DIR:-} && -S $agent_socket ]]; then
+		printf -v NIX_SSHOPTS '%s -o IdentityAgent=%q' "$NIX_SSHOPTS" "$agent_socket"
+	fi
 	export NIX_SSHOPTS
 	if ((best_effort)); then
 		NIX_SSHOPTS+=" -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=2"

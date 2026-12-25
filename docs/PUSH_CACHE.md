@@ -16,9 +16,11 @@ policy governs retention; the uploader does not create GC roots.
 1. On the builder, run `push-cache-key-init --generate` and choose a non-empty
    passphrase. The initializer stores the encrypted SSH key in Passage and
    prints the public key. Home Manager can restore the encrypted key from
-   Passage on another builder. Use `ssh-add ~/.ssh/cache-upload_ed25519` to
-   unlock it for unattended pushes during your session (optionally with `-t`
-   to limit its lifetime).
+   Passage on another builder. On Linux, after applying Home Manager, run
+   `push-cache-key-init --unlock` once to unlock the key for eight hours.
+   The dedicated agent is shared by all your worktrees; ordinary SSH keeps
+   using your usual agent. Without the Home Manager service, you can load
+   the key into any OpenSSH agent with `ssh-add -t 8h ~/.ssh/cache-upload_ed25519`.
 
 2. On the builder, generate a separate Nix signing key. The upload tool needs
    a caller-owned runtime key file with mode `0600`; keep it on encrypted

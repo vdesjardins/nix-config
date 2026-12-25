@@ -48,6 +48,18 @@ in {
   config = mkIf cfg.enable {
     home.packages = [init];
 
+    systemd.user.services.cache-upload-agent = mkIf pkgs.stdenv.hostPlatform.isLinux {
+      Unit.Description = "SSH agent for binary cache uploads";
+      Service = {
+        ExecStart = "${lib.getExe' pkgs.openssh "ssh-agent"} -D -a %t/cache-upload-agent/agent.sock";
+        RuntimeDirectory = "cache-upload-agent";
+        RuntimeDirectoryMode = "0700";
+        RestrictAddressFamilies = "AF_UNIX";
+        NoNewPrivileges = true;
+      };
+      Install.WantedBy = ["default.target"];
+    };
+
     home.activation.push-cache-key = lib.hm.dag.entryAfter ["writeBoundary"] ''
       if ! run ${lib.getExe init}; then
         warnEcho "push-cache key not installed; see push-cache-key-init --generate"

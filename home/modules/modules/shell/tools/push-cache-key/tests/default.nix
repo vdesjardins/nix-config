@@ -28,6 +28,9 @@ in {
     enabled-installs-activation = enabled.config.home.activation ? push-cache-key;
     disabled-removes-activation = !(disabled.config.home.activation ? push-cache-key);
     disabled-removes-package = initPkg pkgs disabled.config == null;
+    enabled-starts-cache-agent = enabled.config.systemd.user.services.cache-upload-agent.Install.WantedBy == ["default.target"];
+    disabled-removes-cache-agent = !(disabled.config.systemd.user.services ? cache-upload-agent);
+    default-agent-unchanged = enabled.config.home.sessionVariables.SSH_AUTH_SOCK == disabled.config.home.sessionVariables.SSH_AUTH_SOCK;
   };
 
   checks.behavior =
