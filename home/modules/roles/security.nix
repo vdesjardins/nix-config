@@ -17,6 +17,7 @@ in {
     modules.shell.tools = {
       ssh.enable = true;
       push-cache-key.enable = true;
+      automation-ssh.enable = true;
       gpg.enable = true;
       yubikey-agent.enable = true;
       oauth.enable = true;

@@ -19,6 +19,16 @@ if [[ $1 == --best-effort ]]; then
 	unset GIT_DIR GIT_WORK_TREE
 fi
 
+managed_socket() {
+	command -v automation-ssh >/dev/null && automation-ssh socket cache-upload "$push_key" 2>/dev/null
+}
+
+report() {
+	if managed_socket >/dev/null; then
+		automation-ssh report cache-upload "$@" || :
+	fi
+}
+
 push() {
 	if [[ $# -eq 0 ]]; then
 		echo "$usage" >&2
@@ -40,16 +50,19 @@ push() {
 	# Nix 2.34 parses this with shell quoting. Never reuse another SSH session.
 	printf -v NIX_SSHOPTS '%s -i %q' \
 		'-o IdentitiesOnly=yes -o ControlMaster=no -o ControlPath=none -o StrictHostKeyChecking=yes' "$push_key"
-	agent_socket=${XDG_RUNTIME_DIR:-}/cache-upload-agent/agent.sock
-	if [[ -n ${XDG_RUNTIME_DIR:-} && -S $agent_socket ]]; then
+	if agent_socket=$(managed_socket); then
 		printf -v NIX_SSHOPTS '%s -o IdentityAgent=%q' "$NIX_SSHOPTS" "$agent_socket"
+		if ((best_effort)) && ! automation-ssh ready cache-upload; then
+			automation-ssh request cache-upload || :
+			exit 20
+		fi
 	fi
 	export NIX_SSHOPTS
 	if ((best_effort)); then
 		NIX_SSHOPTS+=" -o BatchMode=yes -o ConnectTimeout=5 -o ServerAliveInterval=15 -o ServerAliveCountMax=2"
 		if ! timeout --foreground 10 nix store info --store "$remote" >/dev/null; then
 			echo "push-cache: warning: server $host not reachable/responding; nothing pushed" >&2
-			exit 1
+			exit 21
 		fi
 	fi
 
@@ -78,6 +91,7 @@ push() {
 	echo "push-cache: pushing $(wc -l <<<"$local_paths") locally built paths to $host" >&2
 	nix store sign --key-file "$signing_key" --stdin <<<"$local_paths"
 	nix copy --to "$remote" --substitute-on-destination --stdin <<<"$local_paths"
+	report success 'Upload completed.'
 	echo "push-cache: done" >&2
 }
 
@@ -89,9 +103,18 @@ if ((best_effort)); then
 		push "$@"
 	)
 	status=$?
-	if ((status != 0)); then
+	case $status in
+	0) ;;
+	20)
+		echo "push-cache: warning: cache key unavailable; requested unlock, continuing" >&2
+		report failure 'Cache warming skipped while the key is locked. Run automation-ssh unlock cache-upload.'
+		;;
+	21) report failure 'Cache warming skipped: could not connect to the cache uploader.' ;;
+	*)
 		echo "push-cache: warning: push failed; continuing" >&2
-	fi
+		report failure 'Cache warming failed during setup, build, signing, or upload. Check Git hook output.'
+		;;
+	esac
 	exit 0
 fi
 push "$@"

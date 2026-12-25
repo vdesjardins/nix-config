@@ -1,18 +1,9 @@
 # shellcheck shell=bash
 # package definition prepends strict mode and exports PASSAGE_AGE, KEY_FILE,
 # PASSAGE_ENTRY and PASSAGE.
-# usage: push-cache-key-init [--generate | --unlock]
+# usage: push-cache-key-init [--generate]
 # shellcheck disable=SC2153
 key=$KEY_FILE entry=$PASSAGE_ENTRY passage=$PASSAGE mode=${1:-}
-
-if [[ $mode == --unlock ]]; then
-	socket=${XDG_RUNTIME_DIR:-}/cache-upload-agent/agent.sock
-	if [[ -z ${XDG_RUNTIME_DIR:-} || ! -S $socket ]]; then
-		echo 'push-cache-key-init: cache agent is unavailable; check cache-upload-agent.service' >&2
-		exit 1
-	fi
-	SSH_AUTH_SOCK=$socket exec ssh-add -t 8h "$key"
-fi
 
 if [[ -e $key ]]; then
 	exit 0

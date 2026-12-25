@@ -16,11 +16,13 @@ policy governs retention; the uploader does not create GC roots.
 1. On the builder, run `push-cache-key-init --generate` and choose a non-empty
    passphrase. The initializer stores the encrypted SSH key in Passage and
    prints the public key. Home Manager can restore the encrypted key from
-   Passage on another builder. On Linux, after applying Home Manager, run
-   `push-cache-key-init --unlock` once to unlock the key for eight hours.
-   The dedicated agent is shared by all your worktrees; ordinary SSH keeps
-   using your usual agent. Without the Home Manager service, you can load
-   the key into any OpenSSH agent with `ssh-add -t 8h ~/.ssh/cache-upload_ed25519`.
+   Passage on another builder. On Linux, the shared automation agent
+   requests a desktop unlock the first time a pre-push hook needs this key.
+   That Git push skips cache warming and is not retried. To unlock before a
+   batch of work, run `automation-ssh unlock cache-upload`. The key stays
+   loaded until reboot, agent restart, or removal. Ordinary SSH keeps its
+   usual agent. Without Home Manager, you can load the key into your own
+   OpenSSH agent with `ssh-add ~/.ssh/cache-upload_ed25519`.
 
 2. On the builder, generate a separate Nix signing key. The upload tool needs
    a caller-owned runtime key file with mode `0600`; keep it on encrypted
@@ -56,6 +58,28 @@ Override the destination hostname with `PUSH_CACHE_HOST` (the user stays
 `cache-upload`), the SSH key path with `PUSH_CACHE_KEY`, or the signing key
 path with `PUSH_CACHE_SIGNING_KEY`. There is no login-key fallback.
 
+## Other software automation keys
+
+Register each encrypted private key with
+`modules.shell.tools.automation-ssh.identities.<name>.keyFile`. Give each
+destination an SSH alias in your SSH configuration. For example:
+
+```sshconfig
+Host backups
+    HostName backup.example.org
+    User backup
+    IdentityAgent ${XDG_RUNTIME_DIR}/automation-ssh-agent/agent.sock
+    IdentityFile ~/.ssh/backups_ed25519
+    IdentitiesOnly yes
+```
+
+A non-interactive job can check `automation-ssh ready backups` before doing
+work and call `automation-ssh request backups` to queue a desktop unlock
+without waiting. The hook never stores passphrases. Any process running as
+your user can use the loaded keys; the agent is shared, not an isolation
+boundary. With user lingering enabled, keys survive logout and lock, but
+not reboot or agent restart.
+
 ## Pre-push hook
 
 On x86_64-linux, `git push` runs:
@@ -69,6 +93,9 @@ keys are missing or Falcon does not respond, the hook warns and skips building.
 A failed build, signing operation, or copy is also a warning, not a failed Git
 push. A reachable Falcon with usable credentials still means waiting for the
 build and copy. To skip it once, run `SKIP=push-cache git push`.
+
+Run `automation-ssh status cache-upload` to see whether the key is loaded
+and the last recorded upload success or failure.
 
 Enter `nix develop` once in each worktree to register the hook. `jj git push`
 does not run Git hooks.
