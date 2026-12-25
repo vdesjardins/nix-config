@@ -7,22 +7,27 @@
   inherit (config.networking) hostName;
   keyDir = "/var/lib/harmonia";
   keyPath = "${keyDir}/cache-priv-key.pem";
+
+  # Public halves of each builder's keys. Removing a builder revokes it.
+  uploaders.v = {
+    ssh = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMrXsKn5CScFHDpJO6KeByma/qyzNFIhavwzhCrQfqOr cache-upload";
+    signing = "cache-upload-v:zUoM4655uddEz9kdFFoYzs80L1haGBG5Usq+kN4/Ico=";
+  };
 in {
   users.groups.cache-upload = {};
   users.users.cache-upload = {
     isSystemUser = true;
     group = "cache-upload";
     shell = pkgs.bashInteractive;
+    openssh.authorizedKeys.keys = map (builder: "restrict ${builder.ssh}") (lib.attrValues uploaders);
   };
 
-  nix.extraOptions = ''
-    !include /etc/nix/cache-upload.conf
-  '';
+  nix.settings.extra-trusted-public-keys = map (builder: builder.signing) (lib.attrValues uploaders);
 
   services = {
     openssh.extraConfig = lib.mkAfter ''
       Match User cache-upload
-        AuthorizedKeysFile /etc/ssh/cache-upload.keys
+        AuthorizedKeysFile /etc/ssh/authorized_keys.d/%u
         AuthenticationMethods publickey
         DisableForwarding yes
         PermitTTY no

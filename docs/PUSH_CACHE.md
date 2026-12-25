@@ -13,46 +13,39 @@ policy governs retention; the uploader does not create GC roots.
 
 ## Set up an uploader
 
-1. On the builder, run `push-cache-key-init --generate` and choose a non-empty
-   passphrase. The initializer stores the encrypted SSH key in Passage and
-   prints the public key. Home Manager can restore the encrypted key from
-   Passage on another builder. On Linux, the shared automation agent
-   requests a desktop unlock the first time a pre-push hook needs this key.
-   That Git push skips cache warming and is not retried. To unlock before a
-   batch of work, run `automation-ssh unlock cache-upload`. The key stays
-   loaded until reboot, agent restart, or removal. Ordinary SSH keeps its
-   usual agent. Without Home Manager, you can load the key into your own
-   OpenSSH agent with `ssh-add ~/.ssh/cache-upload_ed25519`.
+Each builder has two keys, both backed up in Passage and restored by Home
+Manager. Falcon gets only their public halves, declared in `uploaders` in
+`hosts/modules/linux/shared/harmonia.nix`.
 
-2. On the builder, generate a separate Nix signing key. The upload tool needs
-   a caller-owned runtime key file with mode `0600`; keep it on encrypted
-   storage and back it up only in an approved secret store. Do not reuse the
-   Harmonia serving key. Use a distinct key name per builder.
+1. Set `modules.shell.tools.push-cache-key.signingKey.name` to a name unique to
+   the builder, such as `cache-upload-v`, and apply Home Manager. Activation
+   restores the signing key from Passage, or generates and stores one. A key
+   already on disk is kept and backed up. Do not reuse the Harmonia serving key.
+
+2. Run `push-cache-key-init --generate` once if Passage has no SSH upload key,
+   and choose a non-empty passphrase.
+
+3. Add the public halves to `uploaders`, then deploy Falcon with
+   `make falcon/apply`:
 
    ```sh
-   (
-     umask 077
-     mkdir -p ~/.config/push-cache
-     set -C
-     nix key generate-secret --key-name cache-upload-builder \
-       > ~/.config/push-cache/signing-key
-   )
+   cat ~/.ssh/cache-upload_ed25519.pub
    nix key convert-secret-to-public < ~/.config/push-cache/signing-key
    ```
 
-3. On Falcon, install **only the public keys**: the SSH public key in
-   `/etc/ssh/cache-upload.keys` (prefix the entry with `restrict`), and the
-   Nix public key in `/etc/nix/cache-upload.conf` as
-   `extra-trusted-public-keys = <public signing key>`. Both files should be
-   root-owned and mode `0644`. Deploy the host configuration and restart
-   `nix-daemon.service` after subsequent trust-file changes. Remove keys from
-   these files to revoke them; replace the corresponding builder credentials
-   and Passage entry when rotating. Do not reuse a retired upload key.
+   To revoke a builder, remove its entry and deploy. Replace its Passage entries
+   before adding it again; do not reuse a retired key. Keys are not rotated
+   automatically.
 
-4. Apply the builder's SSH configuration so it knows Falcon's pinned host
-   key. Smoke-test an installable whose paths are not already on Falcon,
-   then verify another client can substitute the result. The builder's local
-   Nix store must permit the caller to add signatures.
+4. On Linux, the shared automation agent requests a desktop unlock the first
+   time a pre-push hook needs the SSH key. That Git push skips cache warming and
+   is not retried. To unlock before a batch of work, run
+   `automation-ssh unlock cache-upload`. The key stays loaded until reboot,
+   agent restart, or removal. Ordinary SSH keeps its usual agent.
+
+5. Smoke-test an installable whose paths are not already on Falcon, then verify
+   another client can substitute the result. The builder's local Nix store must
+   permit the caller to add signatures.
 
 Override the destination hostname with `PUSH_CACHE_HOST` (the user stays
 `cache-upload`), the SSH key path with `PUSH_CACHE_KEY`, or the signing key
@@ -102,9 +95,9 @@ A failure notification names the stage (`setup`, `build`, `closure`, `sign` or
 `~/.local/state/push-cache/last-failure.log`; it stays after later successes.
 Signing errors appear only in that log, as they can quote key material.
 
-`setup: ... signing key not found` means steps 2 and 3 above are not done on
-this builder. `push-cache-key-init` creates only the SSH key, so a builder set up
-before signed uploads were required still needs them.
+`setup: ... signing key not found` means the builder has no
+`signingKey.name`, or its activation could not read or write Passage; run
+`push-cache-signing-key-init` to see why.
 
 Enter `nix develop` once in each worktree to register the hook. `jj git push`
 does not run Git hooks.
