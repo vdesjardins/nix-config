@@ -9,7 +9,8 @@ date: 2026-12-23
 Workstation and Falcon AI agents emit OTLP/HTTP telemetry to a local system
 Alloy relay (`127.0.0.1:4318`) that stamps `host.name` and forwards metrics to
 VictoriaMetrics, logs to VictoriaLogs, and traces to Falcon's VictoriaTraces
-over Tailscale MagicDNS (`http://falcon:10428/insert/opentelemetry`). Falcon
+over Tailscale MagicDNS
+(`http://falcon.cerberus-pollux.ts.net:10428/insert/opentelemetry`). Falcon
 keeps VictoriaTraces wildcard-bound so local Grafana and remote tailnet relays
 do not depend on a static tailnet IP, guarded by the `inet falcon_ingestion`
 nftables table (`lo`/`tailscale0`) plus systemd `IPAddressAllow`; prompt and

@@ -8,7 +8,7 @@ Agents on `v` send OTLP/HTTP to `127.0.0.1:4318`. The system Alloy relay adds
 - Metrics to VictoriaMetrics.
 - Logs to VictoriaLogs.
 - Traces to VictoriaTraces on Falcon through Tailscale MagicDNS
-  (`http://falcon:10428/insert/opentelemetry`).
+  (`http://falcon.cerberus-pollux.ts.net:10428/insert/opentelemetry`).
 
 Falcon's local Alloy also forwards traces from Dagu's Pi processes to
 `http://127.0.0.1:10428/insert/opentelemetry`. VictoriaTraces retains seven days.
@@ -86,7 +86,8 @@ nix develop -c nix build --no-link \
 Runtime checks should include the collector, datasource health, and an actual
 agent invocation. Query `/select/jaeger/api/services` on VictoriaTraces, then
 `/select/jaeger/api/traces?service=<service>`; allow time for batching and
-indexing. From a tailnet client, use `http://falcon:10428`; on Falcon use
+indexing. From a tailnet client, use
+`http://falcon.cerberus-pollux.ts.net:10428`; on Falcon use
 `http://127.0.0.1:10428`.
 
 A Pi smoke prompt exported session, agent, and turn spans even when its model

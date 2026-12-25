@@ -49,6 +49,9 @@ in {
       && svcCfg.LogRateLimitBurst == 20
       && svcCfg.TimeoutStopSec == "30s";
 
+    traces-use-tailnet-only-name =
+      lib.hasInfix ''endpoint = "http://falcon.cerberus-pollux.ts.net:10428/insert/opentelemetry"'' alloyConfigText;
+
     config-includes-memory-limiter-and-persistent-queues =
       lib.hasInfix ''otelcol.processor.memory_limiter "relay"'' alloyConfigText
       && lib.hasInfix ''directory        = "/var/lib/alloy/queue/metrics"'' alloyConfigText

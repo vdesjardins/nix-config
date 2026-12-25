@@ -125,10 +125,11 @@ otelcol.exporter.otlphttp "metrics" {
   }
 }
 
-// Falcon is resolved through Tailscale MagicDNS; traces stay on the tailnet.
+// Use the full MagicDNS name: bare "falcon" can resolve through LLMNR to the
+// LAN address, where Falcon drops trace ingestion.
 otelcol.exporter.otlphttp "traces" {
   client {
-    endpoint = "http://falcon:10428/insert/opentelemetry"
+    endpoint = "http://falcon.cerberus-pollux.ts.net:10428/insert/opentelemetry"
     timeout  = "10s"
   }
 
