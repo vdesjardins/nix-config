@@ -84,9 +84,9 @@ in {
             title = "esphome: missing home assistant entity";
             condition = "B";
             data = promThresholdRuleData {
-              expr = "esphome_ha_entity_present";
-              evaluator = "lt";
-              threshold = 1;
+              expr = "sum by (host) (esphome_ha_entity_present == bool 0)";
+              evaluator = "gt";
+              threshold = 0;
             };
             noDataState = "OK";
             execErrState = "Error";
@@ -96,7 +96,7 @@ in {
               service = "esphome";
               severity = "warning";
             };
-            annotations.summary = "An ESPHome device references a Home Assistant entity that is missing or disabled; update passage secrets and re-flash.";
+            annotations.summary = "ESPHome references missing or disabled Home Assistant entities. In Explore, query esphome_ha_entity_present == 0 to find the affected key names.";
           }
         ];
       }

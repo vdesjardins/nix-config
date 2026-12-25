@@ -151,7 +151,7 @@ in {
               object_matchers = [["severity" "=" "warning"]];
               group_wait = "1m";
               group_interval = "10m";
-              repeat_interval = "12h";
+              repeat_interval = "24h";
               mute_time_intervals = maintenance;
             }
             {

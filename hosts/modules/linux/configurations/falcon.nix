@@ -103,6 +103,7 @@ in {
     grafanaAuditAlerts = {
       enable = true;
       expectedHosts = [hostname "v"];
+      silentHostWindowOverrides.v = 86400;
     };
 
     hostMetrics = {

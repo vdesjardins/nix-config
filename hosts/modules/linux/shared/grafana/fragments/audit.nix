@@ -46,6 +46,7 @@
   # silent), avoiding ADR 0012's empty-group limitation on grouped LogsQL stats.
   mkSilentHostRule = hostName: let
     filter = ''source:="audit" host:="${hostName}"'';
+    window = cfg.silentHostWindowOverrides.${hostName} or cfg.silentHostWindowSeconds;
   in {
     uid = "audit-silent-host-${hostName}";
     title = "auditd: silent host (${hostName})";
@@ -55,7 +56,7 @@
       expr = "${filter} | stats count() as events";
       threshold = 1;
       evaluator = "lt";
-      window = cfg.silentHostWindowSeconds;
+      inherit window;
     };
     noDataState = "Alerting";
     execErrState = "Error";
@@ -66,7 +67,7 @@
       severity = "warning";
     };
     annotations = {
-      summary = "No audit events received from ${hostName} in the last ${toString (cfg.silentHostWindowSeconds / 60)} minutes.";
+      summary = "No audit events received from ${hostName} in the last ${toString (window / 60)} minutes.";
       logs_datasource = ifaces.datasources.auditLogs;
       logs_query = filter;
     };
@@ -150,6 +151,12 @@ in {
       type = types.ints.positive;
       default = 900;
       description = "Lookback window in seconds for suspicious audit event rules.";
+    };
+
+    silentHostWindowOverrides = mkOption {
+      type = types.attrsOf types.ints.positive;
+      default = {};
+      description = "Per-host audit silence lookback in seconds, keyed by expected host name.";
     };
 
     silentHostWindowSeconds = mkOption {
