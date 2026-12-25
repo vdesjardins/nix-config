@@ -14,7 +14,10 @@ in {
     enable = mkEnableOption "rbw";
     pinentryPackage = mkOption {
       type = package;
-      default = pkgs.pinentry-gnome3;
+      default =
+        if pkgs.stdenv.hostPlatform.isDarwin
+        then pkgs.pinentry_mac
+        else pkgs.pinentry-gnome3;
     };
   };
 
