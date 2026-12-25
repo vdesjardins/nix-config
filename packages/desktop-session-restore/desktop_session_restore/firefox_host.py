@@ -103,10 +103,19 @@ def _listen(path: Path) -> socket.socket:
         if info.st_uid != os.getuid() or directory.is_symlink():
             raise PermissionError(f"Refusing unsafe socket directory: {directory}")
         directory.chmod(0o700)
-    path.unlink(missing_ok=True)
+    # Publish the socket atomically after listen() so clients scanning *.sock
+    # never race a bound-but-unlistening socket and hit ECONNREFUSED.
+    staging = path.with_name(f".{path.name}.tmp")
+    staging.unlink(missing_ok=True)
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    server.bind(str(path))
-    server.listen()
+    try:
+        server.bind(str(staging))
+        server.listen()
+        os.replace(staging, path)
+    except BaseException:
+        server.close()
+        staging.unlink(missing_ok=True)
+        raise
     return server
 
 
