@@ -35,7 +35,7 @@ in {
         containers = {
           omada = {
             # renovate: datasource=docker depName=mbentley/omada-controller
-            image = "mbentley/omada-controller:6.3.0.112";
+            image = "mbentley/omada-controller:6.4.0.53";
             volumes = [
               "/data/omada/data:/opt/tplink/EAPController/data"
               "/data/omada/logs:/opt/tplink/EAPController/logs"
