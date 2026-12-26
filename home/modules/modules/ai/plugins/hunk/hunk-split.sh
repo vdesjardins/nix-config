@@ -4,6 +4,11 @@ if [[ ${1:-} == --in-pane ]]; then
 	in_pane=true
 	shift
 fi
+watch=--watch
+if [[ ${1:-} == --no-watch ]]; then
+	watch=$1
+	shift
+fi
 view=${1:-}
 case $view in
 --staged | --worktree) shift ;;
@@ -11,7 +16,7 @@ case $view in
 esac
 
 if (($# > 1)) || [[ ${1:-} == -* ]]; then
-	echo 'usage: hunk-split [--staged | --worktree] [worktree]' >&2
+	echo 'usage: hunk-split [--no-watch] [--staged | --worktree] [worktree]' >&2
 	exit 2
 fi
 repo=$(git -C "${1:-.}" rev-parse --show-toplevel)
@@ -40,15 +45,20 @@ if $in_pane; then
 		printf '%s\n' "$$" >"$HUNK_SPLIT_HANDSHAKE/pid"
 	fi
 	if [[ $view == --staged ]]; then
-		exec hunk diff --staged
+		exec hunk diff "$watch" --staged
 	fi
-	exec hunk diff
+	exec hunk diff "$watch"
 fi
 state=$(mktemp -d)
 trap 'rm -rf -- "$state"' EXIT
+pane_args=(--in-pane)
+if [[ $watch == --no-watch ]]; then
+	pane_args+=("$watch")
+fi
+pane_args+=("$view")
 if [[ ${HERDR_ENV:-} == 1 ]]; then
 	pane=$(herdr pane split --current --direction right --cwd "$repo" --focus --env "HUNK_SPLIT_HANDSHAKE=$state" | jq -er '.result.pane.pane_id')
-	herdr pane run "$pane" "hunk-split --in-pane $view" >&2
+	herdr pane run "$pane" "hunk-split ${pane_args[*]}" >&2
 else
 	block=${REX_BLOCK:-}
 	if [[ -z $block ]]; then
@@ -57,7 +67,7 @@ else
 			exit 1
 		}
 	fi
-	rex split -b "$block" --cwd "$repo" --env "HUNK_SPLIT_HANDSHAKE=$state" --shell=none -- "$0" --in-pane "$view" >&2
+	rex split -b "$block" --cwd "$repo" --env "HUNK_SPLIT_HANDSHAKE=$state" --shell=none -- "$0" "${pane_args[@]}" >&2
 fi
 
 for ((attempt = 0; attempt < 50; attempt++)); do

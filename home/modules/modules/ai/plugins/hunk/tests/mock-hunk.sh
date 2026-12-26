@@ -2,10 +2,11 @@
 set -eu
 if [[ $1 == diff ]]; then
 	[[ $PWD == */'a repo' ]]
+	[[ $2 == "${EXPECTED_WATCH:---watch}" ]]
 	if [[ $EXPECTED_VIEW == --staged ]]; then
-		[[ $# == 2 && $2 == --staged ]]
+		[[ $# == 3 && $3 == --staged ]]
 	else
-		[[ $# == 1 ]]
+		[[ $# == 2 ]]
 	fi
 	exit
 fi
