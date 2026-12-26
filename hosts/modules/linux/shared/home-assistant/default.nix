@@ -8,8 +8,8 @@
   inherit (config.networking) hostName;
   hasDagu = options ? services && options.services ? dagu;
   daguEnabled = hasDagu && config.services.dagu.enable;
-  mkResticBackupDag = import ./dagu/mk-restic-backup-dag.nix;
-  mkResticRestoreDags = import ./dagu/mk-restic-restore-dags.nix;
+  mkResticBackupDag = import ../dagu/mk-restic-backup-dag.nix;
+  mkResticRestoreDags = import ../dagu/mk-restic-restore-dags.nix;
   backupEnvOwner =
     if daguEnabled
     then "admin:users"

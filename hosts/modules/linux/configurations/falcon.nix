@@ -28,7 +28,7 @@ in {
     ../shared/omada-controller.nix
     ../shared/it-tools.nix
     ../shared/frigate.nix
-    ../shared/home-assistant.nix
+    ../shared/home-assistant
     ../shared/esphome
     ../shared/mosquitto.nix
     ../shared/victoriametrics.nix
