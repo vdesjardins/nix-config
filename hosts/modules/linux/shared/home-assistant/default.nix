@@ -91,7 +91,9 @@ in {
             volumes = [
               "/run/dbus:/run/dbus:ro"
               "/data/home-assistant/config:/config"
-              # "${configFile}:/config/configuration.yaml:ro"
+              "${./config/configuration.yaml}:/config/configuration.yaml:ro"
+              "${./config/packages}:/config/packages:ro"
+              "${./config/dashboards}:/config/dashboards:ro"
               "${pkgs.home-assistant-custom-components.frigate}/custom_components/frigate:/config/custom_components/frigate"
               "${pkgs.home-assistant-custom-lovelace-modules.advanced-camera-card}:/hassfiles/advanced-camera-card"
             ];
