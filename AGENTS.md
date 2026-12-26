@@ -42,7 +42,10 @@ report `CRITICAL`.
 ## Boundaries
 
 - Do not run apply targets unless requested.
-- Do not describe, create, rearrange, or publish VCS changes unless requested.
+- Leave changes unstaged and uncommitted for review. Do not stage, commit, push,
+  or open or update a PR (including a draft) without explicit approval for that
+  step or workflow. Finishing a ticket or receiving PR wording is not approval
+  to publish. Do not describe or rearrange VCS changes unless requested.
   Read-only VCS commands and automatic Jj snapshots are allowed.
 - Do not update flake inputs unless requested; prefer targeted updates to avoid
   unrelated upstream changes.
@@ -61,8 +64,9 @@ report `CRITICAL`.
   modules under `home/modules/roles/`.
 - Home Manager modules, packages in `packages/`, and overlays in `overlays/` are
   automatically discovered by `flake.nix`.
-- Ensure new files are visible to the flake source: stage them in Git repositories;
-  in Jj repositories, verify they are tracked by the working change.
+- Verify new files are visible to the flake source. In Git, validate with a
+  `path:` flake reference when checks need untracked files, or ask before
+  staging. In Jj, verify the working change tracks the files.
 - Extract substantial non-Nix code (e.g., Python, shell, JS/TS scripts) into
   standalone files rather than embedding them inline in `.nix` files, so they
   get proper syntax highlighting and pre-commit linting/formatting.

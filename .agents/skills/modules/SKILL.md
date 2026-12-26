@@ -16,7 +16,9 @@ Follow these ADRs; to change a decision, supersede its ADR:
   under `home/modules/roles/`. Both are discovered; add no import.
 - Follow the neighboring layout, `<name>.nix` or `<name>/default.nix`, and name
   the option `modules.<category>.<name>`.
-- Track new files (stage in Git, verify in Jj) or the flake will not see them.
+- Validate new files without staging them in Git. Use a `path:` flake reference
+  if the check needs untracked files. In Jj, verify the working change tracks
+  the files.
 
 ## Writing a module
 
