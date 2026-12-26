@@ -3,6 +3,9 @@ SHELL = bash
 .ONESHELL:
 
 EXPERIMENTAL_FEATURES = nix-command flakes ca-derivations
+DARWIN_SOURCE ?= .
+DARWIN_HOST ?= $(shell uname --nodename)
+DARWIN_SYSTEM = $(DARWIN_SOURCE)\#darwinConfigurations.$(DARWIN_HOST).system
 
 .PHONY: flake-update
 flake-update:
@@ -16,8 +19,9 @@ hm/apply: hm/generate
 .PHONY: host/apply
 ## host/apply: build and activate current system
 host/apply: host/generate
-	if [[ "$$(uname -o)" == "Darwin" ]] then
-		sudo nix run nix-darwin -- switch --flake .#$$(uname --nodename)
+	if [[ "$$(uname -o)" == "Darwin" ]]; then
+		nvd diff /run/current-system ./result && \
+			./result/sw/bin/darwin-rebuild switch --sudo --no-write-lock-file --flake '$(DARWIN_SOURCE)#$(DARWIN_HOST)'
 	else
 		sudo nixos-rebuild switch --flake .#$$(uname --nodename)
 	fi
@@ -35,20 +39,16 @@ hm/generate-diff:
 .PHONY: host/generate
 ## host/generate: build current system
 host/generate:
-	if [[ "$$(uname -o)" == "Darwin" ]] then
-		nix run nix-darwin -- build --flake .#$$(uname --nodename)
+	if [[ "$$(uname -o)" == "Darwin" ]]; then
+		nix build --no-write-lock-file '$(DARWIN_SYSTEM)'
 	else
 		sudo nixos-rebuild build --flake .#$$(uname --nodename)
 	fi
 
 .PHONY: host/generate-diff
 ## host/generate-diff: build current system and show diff
-host/generate-diff:
-	if [[ "$$(uname -o)" == "Darwin" ]] then
-		nix run nix-darwin -- build --flake .#$$(uname --nodename) && nvd diff /run/current-system ./result
-	else
-		sudo nixos-rebuild build --flake .#$$(uname --nodename) && nvd diff /run/current-system ./result
-	fi
+host/generate-diff: host/generate
+	nvd diff /run/current-system ./result
 
 .PHONY: falcon/apply
 ## falcon/apply: apply configuration to falcon server
@@ -64,6 +64,17 @@ falcon/generate:
 ## falcon/generate-diff: build falcon current system and show diff
 falcon/generate-diff:
 	nixos-rebuild build --flake '.#falcon' && nvd diff /run/current-system ./result
+
+.PHONY: dev-mac/apply dev-mac/generate dev-mac/generate-diff
+## dev-mac/apply: build, show diff, and apply dev-mac over SSH (or locally on dev-mac)
+## dev-mac/generate: build dev-mac without activation
+## dev-mac/generate-diff: build dev-mac and compare against its running system
+dev-mac/apply dev-mac/generate dev-mac/generate-diff:
+	if [[ "$$(uname -o)" == Darwin && "$$(uname --nodename)" == dev-mac ]]; then
+		$(MAKE) host/$(@F)
+	else
+		bash scripts/dev-mac/apply.sh '$(@F)'
+	fi
 
 .PHONY: hm/install
 ## hm/install: install nix for home-manager
