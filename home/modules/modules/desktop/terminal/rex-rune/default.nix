@@ -82,8 +82,9 @@ in {
       };
       description = ''
         Keys deep-merged into Rune's `workspace.json` on activation. Nested
-        sets merge key by key; other keys, including Rune's runtime state
-        (hosts, sessions, window size), are left alone. Values here win over
+        sets merge key by key; other keys, such as the saved host list, are
+        left alone. Rune keeps window state (sessions, sidebar, window size)
+        in its own `state.json`, so do not set it here. Values here win over
         the shorthand options. Home Manager records the leaf keys it wrote in
         `$XDG_STATE_HOME/rex-rune/nix-managed.json` and removes the ones you
         later drop, so Rune falls back to its default for them. Rune reads
