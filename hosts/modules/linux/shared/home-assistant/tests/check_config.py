@@ -84,6 +84,67 @@ assert not missing, f"undefined scripts: {missing}"
 # Room-named climate entities must not reach this public repository.
 assert not [e for e in used if e.startswith("climate.")]
 
+views = {view["path"]: view for view in dashboard["views"]}
+assert len(views) == len(dashboard["views"]), "duplicate view paths"
+assert "climate" in views, "missing climate detail view"
+climate_view = views["climate"]
+assert climate_view["type"] == "sections"
+
+climate_cards = [
+    card for section in climate_view["sections"] for card in section.get("cards", [])
+]
+basement_sensors = {
+    "sensor.basement_wave_radon_radon",
+    "sensor.basement_wave_radon_temperature",
+    "sensor.basement_wave_radon_humidity",
+}
+current_entities = {
+    card["entity"]
+    for card in climate_cards
+    if card.get("type") in {"gauge", "tile"} and "entity" in card
+}
+assert basement_sensors <= current_entities, (
+    f"missing current-value cards: {basement_sensors - current_entities}"
+)
+
+graph_cards = [
+    card
+    for card in climate_cards
+    if card.get("type") in {"history-graph", "statistics-graph"}
+]
+graph_entities = {
+    entry["entity"] if isinstance(entry, dict) else entry
+    for card in graph_cards
+    for entry in card.get("entities", [])
+}
+assert basement_sensors <= graph_entities, (
+    f"missing history/statistics graphs: {basement_sensors - graph_entities}"
+)
+for card in graph_cards:
+    entities = {
+        entry["entity"] if isinstance(entry, dict) else entry
+        for entry in card.get("entities", [])
+    }
+    # Native graph cards share one Y-axis; do not mix °C and % in one card.
+    assert not (
+        "sensor.basement_wave_radon_temperature" in entities
+        and "sensor.basement_wave_radon_humidity" in entities
+    ), f"mixed units in graph card: {card.get('title')}"
+
+radon_gauges = [
+    card
+    for card in climate_cards
+    if card.get("type") == "gauge"
+    and card.get("entity") == "sensor.basement_wave_radon_radon"
+]
+assert len(radon_gauges) == 1, "expected one radon gauge card"
+radon_gauge = radon_gauges[0]
+assert radon_gauge["min"] < radon_gauge["max"]
+segment_starts = [seg["from"] for seg in radon_gauge["segments"]]
+assert segment_starts == sorted(segment_starts)
+assert segment_starts == [0, 100, 150, 200]
+assert all("label" not in seg for seg in radon_gauge["segments"])
+
 summary = sensors["AC Summary"]["state"]
 assert render(summary, []) == "All off"
 assert render(summary, [("climate", "off"), ("climate", "unavailable")]) == "All off"
