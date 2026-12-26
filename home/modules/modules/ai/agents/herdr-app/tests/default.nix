@@ -8,6 +8,10 @@
   cfg = home.config;
   extend = settings: (home.extendModules {modules = [settings];}).config;
   withoutHerdrApp = extend {modules.ai.agents.herdr-app.enable = lib.mkForce false;};
+  withoutQuickSelect = extend {modules.ai.agents.herdr-app.quickSelect.enable = lib.mkForce false;};
+  quickSelectMain = cfg.xdg.configFile."herdr-app/mods/quickselect/main.js".source;
+  patternsFile = cfg.xdg.configFile."herdr-app/mods/quickselect/patterns.json".source;
+  activation = config: pkgs.writeText "herdr-app-activation.sh" (lib.replaceStrings [config.xdg.configHome] ["/build/config"] config.home.activation.herdrAppSettings.data);
   globalKeys = cfg.modules.ai.agents.herdr-app.keybindings.global;
   terminalKeys = cfg.modules.ai.agents.herdr-app.keybindings.terminal;
   resize = direction: px: {
@@ -54,41 +58,72 @@ in {
       !withoutHerdrApp.modules.ai.agents.herdr-app.enable
       && !(withoutHerdrApp.xdg.configFile ? "herdr-app/themes/tokyo-night.json")
       && !(withoutHerdrApp.xdg.configFile ? "herdr-app/mods/hoverfocus/main.js")
+      && !(withoutHerdrApp.xdg.configFile ? "herdr-app/mods/quickselect/main.js")
       && !(withoutHerdrApp.home.activation ? herdrAppSettings);
+    quickSelectPatternsMatchRex =
+      cfg.modules.ai.agents.herdr-app.quickSelect.patterns
+      == cfg.modules.shell.tools.rex.quickSelect.patterns;
+    disablingQuickSelectRemovesTheMod =
+      !(withoutQuickSelect.xdg.configFile ? "herdr-app/mods/quickselect/main.js")
+      && withoutQuickSelect.xdg.configFile ? "herdr-app/mods/hoverfocus/main.js";
   };
-  checks.herdrAppKeysMerge = pkgs.runCommand "herdr-app-keys-merge-check" {} ''
-    work="$(mktemp -d)"
-    cat > "$work/existing-keys.json" <<'EOF'
-    {
-      "global": {
-        "alt-h": "pane.go:left",
-        "alt-j": "pane.go:down",
-        "alt-k": "pane.go:up",
-        "alt-l": "pane.go:right",
-        "f2": "tab.rename"
-      },
-      "terminal": {
-        "ctrl-shift-c": "terminal.copy"
+  checks = {
+    herdrAppQuickSelectLogic = pkgs.runCommand "herdr-app-quick-select-logic-check" {} ''
+        # The installed main.js must stand alone and parse as a module.
+      if grep -E 'from "\.' ${quickSelectMain}; then exit 1; fi
+      cp ${quickSelectMain} main.mjs
+      ${lib.getExe pkgs.nodejs} --check main.mjs
+      LOGIC=${../mods/quickselect/logic.js} PATTERNS=${patternsFile} \
+        ${lib.getExe pkgs.nodejs} --test ${./quickselect.mjs}
+        touch "$out"
+    '';
+    herdrAppQuickSelectKey = pkgs.runCommand "herdr-app-quick-select-key-check" {} ''
+      run() {
+        VERBOSE_ECHO=true bash -euo pipefail -c 'run() { "$@"; }; . "$1"' _ "$1"
       }
-    }
-    EOF
-    ${lib.getExe pkgs.jq} -s '.[0] * .[1]' \
-      "$work/existing-keys.json" \
-      ${(pkgs.formats.json {}).generate "herdr-app-test-keys.json" cfg.modules.ai.agents.herdr-app.keybindings} \
-      > "$work/merged.json"
-    ${lib.getExe pkgs.jq} -e '
-      .global["alt-h"] == {command: "pane.resize", args: {direction: "left", px: 10}}
-      and .global["alt-j"] == {command: "pane.resize", args: {direction: "down", px: 10}}
-      and .global["alt-k"] == {command: "pane.resize", args: {direction: "up", px: 10}}
-      and .global["alt-l"] == {command: "pane.resize", args: {direction: "right", px: 10}}
-      and .global["alt-shift-h"] == {command: "pane.resize", args: {direction: "left", px: 50}}
-      and .global["alt-shift-j"] == {command: "pane.resize", args: {direction: "down", px: 50}}
-      and .global["alt-shift-k"] == {command: "pane.resize", args: {direction: "up", px: 50}}
-      and .global["alt-shift-l"] == {command: "pane.resize", args: {direction: "right", px: 50}}
-      and .global["f2"] == "tab.rename"
-      and .terminal["ctrl-h"] == "pane.go:left"
-      and .terminal["ctrl-shift-c"] == "terminal.copy"
-    ' "$work/merged.json" >/dev/null
-    touch "$out"
-  '';
+      keys=/build/config/herdr-app/keys.json
+      has() { ${lib.getExe pkgs.jq} -e "$1" "$keys" >/dev/null; }
+      run ${activation cfg}
+      has '.global["ctrl-space f"] == "mod.open:quickselect"'
+      run ${activation withoutQuickSelect}
+      has '.global | has("ctrl-space f") | not'
+      has '.global["ctrl-space d"] == "window.close"'
+      touch "$out"
+    '';
+    herdrAppKeysMerge = pkgs.runCommand "herdr-app-keys-merge-check" {} ''
+      work="$(mktemp -d)"
+      cat > "$work/existing-keys.json" <<'EOF'
+      {
+        "global": {
+          "alt-h": "pane.go:left",
+          "alt-j": "pane.go:down",
+          "alt-k": "pane.go:up",
+          "alt-l": "pane.go:right",
+          "f2": "tab.rename"
+        },
+        "terminal": {
+          "ctrl-shift-c": "terminal.copy"
+        }
+      }
+      EOF
+      ${lib.getExe pkgs.jq} -s '.[0] * .[1]' \
+        "$work/existing-keys.json" \
+        ${(pkgs.formats.json {}).generate "herdr-app-test-keys.json" cfg.modules.ai.agents.herdr-app.keybindings} \
+        > "$work/merged.json"
+      ${lib.getExe pkgs.jq} -e '
+        .global["alt-h"] == {command: "pane.resize", args: {direction: "left", px: 10}}
+        and .global["alt-j"] == {command: "pane.resize", args: {direction: "down", px: 10}}
+        and .global["alt-k"] == {command: "pane.resize", args: {direction: "up", px: 10}}
+        and .global["alt-l"] == {command: "pane.resize", args: {direction: "right", px: 10}}
+        and .global["alt-shift-h"] == {command: "pane.resize", args: {direction: "left", px: 50}}
+        and .global["alt-shift-j"] == {command: "pane.resize", args: {direction: "down", px: 50}}
+        and .global["alt-shift-k"] == {command: "pane.resize", args: {direction: "up", px: 50}}
+        and .global["alt-shift-l"] == {command: "pane.resize", args: {direction: "right", px: 50}}
+        and .global["f2"] == "tab.rename"
+        and .terminal["ctrl-h"] == "pane.go:left"
+        and .terminal["ctrl-shift-c"] == "terminal.copy"
+      ' "$work/merged.json" >/dev/null
+      touch "$out"
+    '';
+  };
 }

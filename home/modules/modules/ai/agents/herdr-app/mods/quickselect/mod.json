@@ -1,0 +1,5 @@
+{
+  "place": "none",
+  "title": "Quick select",
+  "overlay": { "kind": "dialog", "width": 0.95, "height": 0.9 }
+}
