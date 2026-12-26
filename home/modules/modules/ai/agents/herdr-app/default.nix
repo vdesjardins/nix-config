@@ -6,9 +6,20 @@
   ...
 }: let
   cfg = config.modules.ai.agents.herdr-app;
+  quickSelect = import ../../../../../../lib/quick-select.nix {inherit lib;};
   jsonFormat = pkgs.formats.json {};
   settingsFile = jsonFormat.generate "herdr-app-settings.json" cfg.settings;
-  keysFile = jsonFormat.generate "herdr-app-keys.json" cfg.keybindings;
+  # A single file: the app refuses a relative import that resolves outside the
+  # mod's folder, which Home Manager's per-file links do.
+  quickSelectMain = pkgs.runCommand "herdr-app-quickselect-main.js" {} ''
+    cat ${./mods/quickselect/logic.js} > "$out"
+    sed -z 's|import {[^}]*} from "./logic.js";||' ${./mods/quickselect/main.js} >> "$out"
+  '';
+  quickSelectKey = "ctrl-space f";
+  quickSelectAction = "mod.open:quickselect";
+  keysFile = jsonFormat.generate "herdr-app-keys.json" (lib.recursiveUpdate
+    (lib.optionalAttrs cfg.quickSelect.enable {global.${quickSelectKey} = quickSelectAction;})
+    cfg.keybindings);
   sharedFile = jsonFormat.generate "herdr-app-shared.json" {layout = "main-hover";};
   managedJsonPairs =
     [
@@ -84,6 +95,20 @@ in {
       description = "Enable pane focus-follows-mouse via a custom hoverfocus mod and main-hover layout";
     };
 
+    quickSelect = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Bind Ctrl+Space f to a mod that labels matches on the focused terminal and copies one by its hint";
+      };
+
+      patterns = lib.mkOption {
+        type = lib.types.listOf quickSelect.quickSelectPatternType;
+        default = quickSelect.quickSelectPatterns;
+        description = "Regular expressions whose matches get a hint";
+      };
+    };
+
     settings = lib.mkOption {
       inherit (jsonFormat) type;
       default = {theme = "tokyo-night";};
@@ -147,6 +172,14 @@ in {
       activation.herdrAppSettings = lib.hm.dag.entryAfter ["writeBoundary"] ''
         _dir="${config.xdg.configHome}/herdr-app"
         mkdir -p "$_dir"
+        ${lib.optionalString (!cfg.quickSelect.enable) ''
+          # Merging never removes a key, and this one would open a missing mod.
+          if [ -f "$_dir/keys.json" ]; then
+            ${lib.getExe pkgs.jq} 'if .global["${quickSelectKey}"] == "${quickSelectAction}" then del(.global["${quickSelectKey}"]) else . end' \
+              "$_dir/keys.json" > "$_dir/keys.json.nix-tmp" &&
+              mv "$_dir/keys.json.nix-tmp" "$_dir/keys.json"
+          fi
+        ''}
         for _pair in ${lib.escapeShellArgs managedJsonPairs}; do
           _name="''${_pair%%:*}"
           _source="''${_pair#*:}"
@@ -175,6 +208,12 @@ in {
         "herdr-app/mods/hoverfocus/mod.json".source = ./mods/hoverfocus/mod.json;
         "herdr-app/mods/hoverfocus/main.js".source = ./mods/hoverfocus/main.js;
         "herdr-app/layouts/main-hover.json".source = ./layouts/main-hover.json;
+      }
+      // lib.optionalAttrs cfg.quickSelect.enable {
+        "herdr-app/mods/quickselect/mod.json".source = ./mods/quickselect/mod.json;
+        "herdr-app/mods/quickselect/main.js".source = quickSelectMain;
+        "herdr-app/mods/quickselect/patterns.json".source =
+          jsonFormat.generate "herdr-app-quick-select-patterns.json" cfg.quickSelect.patterns;
       };
   };
 }

@@ -21,6 +21,10 @@ Migrated preferences:
   this uses the pane's hover-revealed header slot and replaces the default pane
   header bar.
 
+Quick select (`quickSelect.enable`, Ctrl-Space F) is a custom mod because the
+app loads no TUI plugins. It shows the focused terminal's visible rows in a
+dialog rather than drawing over the pane: mods cannot paint on a terminal.
+
 The desktop app already starts new terminals in the focused terminal's folder.
 Configuration reloads on save, so no reload binding is needed.
 
