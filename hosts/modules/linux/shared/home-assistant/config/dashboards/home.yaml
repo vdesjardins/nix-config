@@ -229,3 +229,112 @@ views:
               action: navigate
               navigation_path: /map
             grid_options: *shortcut
+
+  - title: Climate
+    path: climate
+    icon: mdi:home-thermometer
+    type: sections
+    max_columns: 4
+    badges:
+      - type: entity
+        entity: weather.forecast_home
+        name: Outside
+        show_name: true
+        state_content: [temperature, state]
+      - type: entity
+        entity: sensor.ac_summary
+        name: AC
+        show_name: true
+
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Basement
+            icon: mdi:home-floor-b
+          - type: gauge
+            entity: sensor.basement_wave_radon_radon
+            name: Radon
+            min: 0
+            max: 300
+            needle: true
+            segments:
+              # WHO reference (<100), Airthings fair (100-149) and high (150-199),
+              # Health Canada action level (>=200).
+              - from: 0
+                color: var(--success-color)
+              - from: 100
+                color: "#fdd835"
+              - from: 150
+                color: var(--warning-color)
+              - from: 200
+                color: var(--error-color)
+            grid_options:
+              columns: full
+              rows: 4
+          - type: tile
+            entity: sensor.basement_wave_radon_temperature
+            name: Temperature
+          - type: tile
+            entity: sensor.basement_wave_radon_humidity
+            name: Humidity
+          - type: tile
+            entity: sensor.basement_wave_radon_battery
+            name: Sensor battery
+            visibility:
+              - condition: numeric_state
+                entity: sensor.basement_wave_radon_battery
+                below: 20
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Radon history
+            icon: mdi:radioactive
+          - type: history-graph
+            title: Last 7 days
+            hours_to_show: 168
+            entities:
+              - entity: sensor.basement_wave_radon_radon
+                name: Radon
+            grid_options:
+              columns: full
+              rows: auto
+          - type: statistics-graph
+            title: 30-day trend
+            days_to_show: 30
+            period: day
+            stat_types:
+              - mean
+              - min
+              - max
+            entities:
+              - entity: sensor.basement_wave_radon_radon
+                name: Radon
+            grid_options:
+              columns: full
+              rows: auto
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Temperature & humidity
+            icon: mdi:thermometer-water
+          - type: history-graph
+            title: Temperature (7 days)
+            hours_to_show: 168
+            entities:
+              - entity: sensor.basement_wave_radon_temperature
+                name: Temperature
+            grid_options:
+              columns: full
+              rows: auto
+          - type: history-graph
+            title: Humidity (7 days)
+            hours_to_show: 168
+            entities:
+              - entity: sensor.basement_wave_radon_humidity
+                name: Humidity
+            grid_options:
+              columns: full
+              rows: auto
