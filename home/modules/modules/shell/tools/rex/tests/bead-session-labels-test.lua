@@ -77,6 +77,24 @@ assert_eq(M.is_bead_id("nix-5e0 custom"), false, "contains space")
 assert_eq(M.is_bead_id("nix-5e0."), false, "trailing dot")
 assert_eq(M.is_bead_id(""), false, "empty")
 
+-- 1b. parse_bead_label (supports bare bead ID and `<bead id> (<agent>)`)
+do
+    local id, agent = M.parse_bead_label("nix-5e0")
+    assert_eq(id, "nix-5e0", "bare bead ID")
+    assert_eq(agent, nil, "bare bead ID has no agent")
+
+    id, agent = M.parse_bead_label("nix-4xn.2 (claude)")
+    assert_eq(id, "nix-4xn.2", "suffixed child bead ID")
+    assert_eq(agent, "claude", "suffixed agent extracted")
+
+    id, agent = M.parse_bead_label("nix-5e0 custom")
+    assert_eq(id, nil, "arbitrary suffix rejected")
+    assert_eq(agent, nil, "arbitrary suffix has no agent")
+
+    id, agent = M.parse_bead_label("nix-4xn.2 (agy) \194\183 nix-config \194\183 Verify backups")
+    assert_eq(id, nil, "already formatted suffixed label rejected")
+end
+
 -- 2. sanitize_text
 assert_eq(
     M.sanitize_text("  Verify\n\tbackups\r\n "),
@@ -399,6 +417,19 @@ do
     env.run_timers()
     assert_eq(env.get_label("s6"), "nix-5e0", "pending retry aborted after manual rename")
     assert_eq(ctrl.manual["s6"], true, "s6 remains marked manual")
+
+    -- Suffixed `<bead id> (<agent>)` session preserves the agent suffix in the formatted label.
+    env.add_session("s7", "nix-4xn.2 (agy)", "/wt/nix-config/nix-4xn.2")
+    env.emit(
+        "session_created",
+        { origin = "event" },
+        { session = { session_id = "s7", label = "nix-4xn.2 (agy)" } }
+    )
+    assert_eq(
+        env.get_label("s7"),
+        "nix-4xn.2 (agy) \194\183 nix-config \194\183 Verify backups",
+        "suffixed bead session keeps agent in formatted label"
+    )
 
     -- Destroying a session cleans up tracking tables.
     env.emit("session_destroyed", { origin = "event" }, { session_id = "s1" })

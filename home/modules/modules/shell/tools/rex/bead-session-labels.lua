@@ -82,6 +82,25 @@ function M.is_bead_id(label)
     return rest:gsub("%.[0-9]+", "") == ""
 end
 
+-- Parse an initial session label as either `<bead id>` or `<bead id> (<agent>)`.
+-- Returns `bead_id, agent` (with `agent` nil for bare IDs) or `nil, nil`.
+function M.parse_bead_label(label)
+    if type(label) ~= "string" or label == "" then
+        return nil, nil
+    end
+    if M.is_bead_id(label) then
+        return label, nil
+    end
+    if label:find("\194\183", 1, true) then
+        return nil, nil
+    end
+    local head, agent = label:match("^(%S+) %(([^()%s]+)%)$")
+    if head and M.is_bead_id(head) then
+        return head, agent
+    end
+    return nil, nil
+end
+
 -- Format `<bead id> · <repo> · <bead title>` within `max_bytes` (default 128).
 -- Always truncates the title first (and repo only if needed), never the ID.
 function M.format_label(bead_id, repo, title, max_bytes)
@@ -328,13 +347,14 @@ function M.new_controller(opts)
         pending = pending,
     }
 
-    local function try_label(session_id, expected_bead_id, attempt)
+    local function try_label(session_id, expected_label, attempt)
         if not session_id or manual[session_id] then
             pending[session_id] = nil
             return false
         end
 
-        if not M.is_bead_id(expected_bead_id) then
+        local bead_id = M.parse_bead_label(expected_label)
+        if not bead_id then
             pending[session_id] = nil
             return false
         end
@@ -342,10 +362,10 @@ function M.new_controller(opts)
         local cwd = resolve_session_cwd(session_id)
         if not cwd then
             if attempt < max_attempts and type(api.after) == "function" then
-                pending[session_id] = expected_bead_id
+                pending[session_id] = expected_label
                 api.after(retry_delay, function()
-                    if pending[session_id] == expected_bead_id and not manual[session_id] then
-                        try_label(session_id, expected_bead_id, attempt + 1)
+                    if pending[session_id] == expected_label and not manual[session_id] then
+                        try_label(session_id, expected_label, attempt + 1)
                     end
                 end)
             else
@@ -356,14 +376,14 @@ function M.new_controller(opts)
 
         pending[session_id] = nil
 
-        local title = resolve_bead_title(cwd, expected_bead_id)
+        local title = resolve_bead_title(cwd, bead_id)
         if not title then
             return false
         end
 
         local repo = resolve_repo_name(cwd)
-        local target = M.format_label(expected_bead_id, repo, title, max_label_bytes)
-        if target == "" or target == expected_bead_id then
+        local target = M.format_label(expected_label, repo, title, max_label_bytes)
+        if target == "" or target == expected_label then
             return false
         end
 
@@ -374,7 +394,7 @@ function M.new_controller(opts)
             return false
         end
         local view = api.call("session.view", { session_id = session_id })
-        if type(view) ~= "table" or view.label ~= expected_bead_id then
+        if type(view) ~= "table" or view.label ~= expected_label then
             return false
         end
 
@@ -400,7 +420,7 @@ function M.new_controller(opts)
         end
         local sid = sess.session_id
         local label = sess.label
-        if sid and M.is_bead_id(label) then
+        if sid and M.parse_bead_label(label) then
             manual[sid] = nil
             try_label(sid, label, 1)
         end
@@ -441,7 +461,7 @@ function M.new_controller(opts)
             return
         end
         for _, sess in ipairs(listing.sessions) do
-            if type(sess) == "table" and sess.session_id and M.is_bead_id(sess.label) then
+            if type(sess) == "table" and sess.session_id and M.parse_bead_label(sess.label) then
                 try_label(sess.session_id, sess.label, 1)
             end
         end
