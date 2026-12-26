@@ -40,11 +40,15 @@ in {
       mkdir -p "$HOME" bin
       rex config check --json | jq -e 'any(.actions[]; .name == "hunk_review")'
       grep -Fq 'prefix+alt+h' ${cfg.xdg.configFile."herdr/config.toml".source}
+      grep -Fq 'Split reviews refresh automatically' ${../SKILL.md}
       for root in ${lib.escapeShellArgs (map (lib.removePrefix "${cfg.home.homeDirectory}/") (lib.attrValues cfg.modules.ai.registry.roots))}; do
         for skill in hunk-split hunk-review; do
           path=${cfg.home-files}/"$root/$skill"
           test -L "$path" || test -L "$path/SKILL.md"
           grep -Fx "name: $skill" "$path/SKILL.md"
+          if [[ $skill == hunk-split ]]; then
+            cmp ${../SKILL.md} "$path/SKILL.md"
+          fi
         done
       done
       git init 'a repo'
@@ -90,6 +94,8 @@ in {
       check_view --staged mixed
       check_view --worktree none --worktree
       check_view --staged none --staged
+      EXPECTED_WATCH=--no-watch check_view --worktree none --no-watch --worktree
+      EXPECTED_WATCH=--no-watch check_view --staged none --no-watch --staged
       git -C "$repo" restore --staged --worktree tracked
       echo new >"$repo/new"
       check_view --worktree none # untracked only

@@ -8,7 +8,11 @@ split)
 	printf '{"result":{"pane":{"pane_id":"new"}}}\n'
 	;;
 run)
-	[[ $# == 4 && $3 == new && $4 == "hunk-split --in-pane $EXPECTED_VIEW" ]]
+	expected='hunk-split --in-pane'
+	if [[ ${EXPECTED_WATCH:-} == --no-watch ]]; then
+		expected+=' --no-watch'
+	fi
+	[[ $# == 4 && $3 == new && $4 == "$expected $EXPECTED_VIEW" ]]
 	cd 'a repo'
 	read -ra command <<<"$4"
 	bash -eu -o pipefail "$HUNK_SPLIT_SCRIPT" "${command[@]:1}"

@@ -5,17 +5,30 @@ description: Open a new Hunk review split for the current worktree in Rex or Her
 
 # Open a Hunk review
 
-Run `hunk-split` in the worktree (or `hunk-split /path/to/worktree`). If
-there are staged changes, Hunk opens the staged diff. Staging new files is
-fine: they appear in that review. With no staged changes, Hunk opens the
-working-tree diff, including untracked files. `git add -N` counts as a
-working-tree change.
+Run `hunk-split` in the worktree (or `hunk-split /path/to/worktree`). The
+launcher picks the staged diff if the index has changes, otherwise the
+working-tree diff. To review both layers, open separate panes with
+`hunk-split --staged` and `hunk-split --worktree`.
 
-If the staged review leaves out working-tree changes, `hunk-split` prints a
-note on stderr, including that later edits to staged files are omitted. To
-review both layers, open separate panes with `hunk-split --staged` and
-`hunk-split --worktree`. The working-tree view shows changes relative to the
-index, not the staged patch.
+Split reviews refresh automatically without switching layers:
+
+- **Staged:** shows the index versus `HEAD`. Edits and new files appear
+  once staged. When auto-selecting this view, the launcher warns if it is
+  leaving out unstaged or untracked changes.
+- **Working tree:** shows changes relative to the index, including untracked
+  files and `git add -N`. Staging a change removes it from this view unless
+  there are further unstaged edits.
+
+Collect feedback before changing or staging away the lines under review.
+Hunk can keep selection and comments when their anchors remain, but a comment
+may stay on a line whose text changed, and a removed hunk can take its
+selection and comments with it. To pause auto-refresh, launch with
+`hunk-split --no-watch --worktree` (or `--no-watch --staged`).
+
+Use `hunk show <commit>` or `hunk diff <from> <to>` for committed changes;
+`hunk-split` only opens live views. Saving files does not change a review
+between two fixed commits. A watched comparison using moving refs can change
+when those refs move.
 
 Keep the returned `sessionId` for each pane. Ask the reviewer to leave Hunk
 open and tell you in chat when finished. Pane exit loses the live session;
