@@ -13,13 +13,11 @@
   closerOf = config: config.systemd.user.services.rex-close-empty-sessions or null;
   withoutBeadLabels = extend {modules.shell.tools.rex.beadLabels.enable = lib.mkForce false;};
   withoutQuickSelect = extend {modules.shell.tools.rex.quickSelect.enable = lib.mkForce false;};
-  quickSelectLuaOf = c: let
-    found = builtins.match ".*dofile\\(\"([^\"]*-quick-select\\.lua)\"\\).*" c.modules.shell.tools.rex.extraConfig;
-  in
-    if found == null
-    then null
-    # builtins.match drops string context; restore it so the check can read it.
-    else builtins.appendContext (lib.head found) (builtins.getContext c.modules.shell.tools.rex.extraConfig);
+  quickSelectBound = c:
+    builtins.match ".*dofile\\(\"[^\"]*-quick-select\\.lua\"\\).*" c.modules.shell.tools.rex.extraConfig != null;
+  # The check reads the script's path out of this file as it builds: moving the
+  # config's string context onto the path breaks under Determinate's lazy trees.
+  rexExtraConfig = pkgs.writeText "rex-extra-config.lua" cfg.modules.shell.tools.rex.extraConfig;
   quickSelectPatterns = pkgs.writeText "quick-select-patterns.json" (builtins.toJSON cfg.modules.shell.tools.rex.quickSelect.patterns);
   completionsOf = config: lib.filter (p: lib.getName p == "rex-completions") config.home.packages;
   completions = lib.head (completionsOf cfg);
@@ -83,9 +81,9 @@ in {
       closerOf withoutCloser == null && withoutCloser.systemd.user.services ? rex;
     disablingRexOrServerRemovesCloser =
       closerOf withoutRex == null && closerOf withoutServer == null;
-    quickSelectConfigured = quickSelectLuaOf cfg != null;
+    quickSelectConfigured = quickSelectBound cfg;
     disablingQuickSelectRemovesOnlyItsBinding =
-      quickSelectLuaOf withoutQuickSelect == null && withoutQuickSelect.programs.rex.enable;
+      !(quickSelectBound withoutQuickSelect) && withoutQuickSelect.programs.rex.enable;
     disablingRexRemovesQuickSelect = !(withoutRex.xdg.configFile ? "rex/init.lua");
     rexEnabled = cfg.programs.rex.enable && cfg.services.rex.enable;
     rexUserServiceConfigured = cfg.systemd.user.services ? rex;
@@ -212,7 +210,8 @@ in {
       } ''
         export HOME="$TMPDIR/home" XDG_RUNTIME_DIR="$TMPDIR/run"
         mkdir -p -m 700 "$HOME" "$XDG_RUNTIME_DIR"
-        bash ${./quick-select.sh} ${quickSelectLuaOf cfg}
+        lua=$(sed -n 's/.*dofile("\([^"]*-quick-select\.lua\)").*/\1/p' ${rexExtraConfig})
+        bash ${./quick-select.sh} "$lua"
         touch "$out"
       '';
     rexBeadLabels =
