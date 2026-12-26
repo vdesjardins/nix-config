@@ -28,7 +28,7 @@
 
     gc = {
       automatic = true;
-      options = "--delete-older-than +5";
+      options = "--delete-older-than 14d";
     };
 
     package = pkgs.nixVersions.nix_2_34;
