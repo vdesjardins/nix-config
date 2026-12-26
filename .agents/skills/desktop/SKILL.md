@@ -26,6 +26,17 @@ right.
 - Keep `Ctrl+Alt+h/j` excluded from fcitx5 hint triggers.
 - Moving a pane to another tab or window has no direction key.
 
+## Quick select
+
+`Ctrl+Space f` labels on-screen matches in Rex, the Herdr TUI and herdr-app: a
+lower-case hint copies, an upper-case one also pastes. All three read their
+patterns from `lib/quick-select.nix`; keep each expression valid in Python `re`,
+Rust `regex` and JavaScript. Rex runs `quick_select.py`, the TUI the pinned
+`herdr-tiny-fingers`, herdr-app its own mod (the app loads no TUI plugins).
+
+The Herdr TUI and herdr-app are configured separately, and herdr-app is the one
+in daily use: cover it whenever a request says "herdr".
+
 ## Niri
 
 - `niri msg` reads a numeric workspace name as an index. From scripts, look up
