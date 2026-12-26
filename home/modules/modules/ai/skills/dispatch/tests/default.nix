@@ -25,12 +25,14 @@ in {
   assertions = {
     enabledByDefaultInRole =
       cfg.modules.ai.skills.dispatch.enable
+      && builtins.any (p: (p.name or "") == "dispatch-ls") cfg.home.packages
       && builtins.hasAttr ".pi/agent/skills/dispatch" cfg.home.file
       && builtins.hasAttr "opencode/skills/dispatch" cfg.xdg.configFile
       && !(builtins.hasAttr "opencode/skill/dispatch" cfg.xdg.configFile);
 
     disabledRemovesContributions =
-      !(builtins.hasAttr ".pi/agent/skills/dispatch" disabled.home.file)
+      !(builtins.any (p: (p.name or "") == "dispatch-ls") disabled.home.packages)
+      && !(builtins.hasAttr ".pi/agent/skills/dispatch" disabled.home.file)
       && !(builtins.hasAttr ".gemini/antigravity-cli/skills/dispatch" disabled.home.file)
       && !(builtins.hasAttr ".agents/skills/dispatch" disabled.home.file)
       && !(builtins.hasAttr ".claude/skills/dispatch" disabled.home.file)
@@ -47,25 +49,33 @@ in {
   checks.skill-assets = pkgs.runCommand "dispatch-skill-assets" {} ''
     test -f "${skillSource}/SKILL.md"
     test -x "${skillSource}/scripts/dispatch_worktree.py"
+    test -x "${skillSource}/scripts/dispatch_ls.py"
+    test -f "${skillSource}/scripts/dispatch_log.py"
     for t in __init__ base beads github stubs; do
       test -f "${skillSource}/trackers/$t.py"
     done
     head -n1 "${skillSource}/scripts/dispatch_worktree.py" | grep -Eq '^#!/nix/store/[^ ]+/bin/python3'
+    head -n1 "${skillSource}/scripts/dispatch_ls.py" | grep -Eq '^#!/nix/store/[^ ]+/bin/python3'
     ! grep -q 'python3 scripts/' "${skillSource}/SKILL.md"
     test ! -e "${skillSource}/default.nix"
     test ! -e "${skillSource}/tests"
 
     grep -q '^name: dispatch$' "${skillSource}/SKILL.md"
     grep -q 'scripts/dispatch_worktree.py' "${skillSource}/SKILL.md"
+    grep -q 'dispatch-ls' "${skillSource}/SKILL.md"
     grep -q -- '--ticket' "${skillSource}/SKILL.md"
 
-    # Verify installed symlink layout resolves SKILL.md and helper cleanly
+    # Verify installed symlink layout resolves SKILL.md and helpers cleanly
     mkdir -p "$TMPDIR/installed"
     ln -s "${skillSource}" "$TMPDIR/installed/dispatch"
     test -f "$TMPDIR/installed/dispatch/SKILL.md"
     ln -s "${skillSource}/scripts/dispatch_worktree.py" "$TMPDIR/installed/dispatch-helper"
+    ln -s "${skillSource}/scripts/dispatch_ls.py" "$TMPDIR/installed/dispatch-ls"
     for helper in "$TMPDIR/installed/dispatch/scripts/dispatch_worktree.py" "$TMPDIR/installed/dispatch-helper"; do
       "$helper" --help | grep -q -- '--agent'
+    done
+    for ls_cli in "$TMPDIR/installed/dispatch/scripts/dispatch_ls.py" "$TMPDIR/installed/dispatch-ls"; do
+      "$ls_cli" --help | grep -q -- '--by-agent'
     done
 
     touch "$out"
@@ -82,6 +92,7 @@ in {
     ''
       export HOME="$TMPDIR/home"
       export DISPATCH_SCRIPT_PATH="${skillSource}/scripts/dispatch_worktree.py"
+      export DISPATCH_LS_PATH="${skillSource}/scripts/dispatch_ls.py"
       mkdir -p "$HOME"
       python3 -m unittest discover -s "${./.}" -p 'test_*.py' -v
       touch "$out"
