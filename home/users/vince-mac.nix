@@ -5,10 +5,14 @@
     stateVersion = "23.11";
   };
 
-  modules.shell.tools.atuin.sync.enable = true;
-
-  # Thin client: ghostty is the only terminal; heavy development runs on v.
-  modules.desktop.terminal.alacritty.enable = lib.mkForce false;
+  modules = {
+    ai.agents.herdr-app.enable = true;
+    shell.tools = {
+      atuin.sync.enable = true;
+      rex.enable = true;
+    };
+    desktop.terminal.alacritty.enable = lib.mkForce false;
+  };
 
   roles = {
     common.enable = true;

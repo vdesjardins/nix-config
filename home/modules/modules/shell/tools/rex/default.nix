@@ -146,8 +146,8 @@ in {
     server = {
       enable = lib.mkOption {
         type = lib.types.bool;
-        default = pkgs.stdenv.hostPlatform.isLinux;
-        description = "Run the personal Rex server as a systemd user service on Linux";
+        default = pkgs.stdenv.hostPlatform.isLinux || pkgs.stdenv.hostPlatform.isDarwin;
+        description = "Run the personal Rex server as a systemd user service on Linux or a launchd login agent on macOS";
       };
 
       tailscale = {
@@ -320,6 +320,18 @@ in {
       '';
       # After other modules have set the external completer this one wraps.
       nushell.extraConfig = lib.mkAfter "source ${nushellCompletion}";
+    };
+
+    launchd.agents.rex = lib.mkIf (cfg.server.enable && pkgs.stdenv.hostPlatform.isDarwin) {
+      enable = true;
+      config = {
+        ProgramArguments = [(lib.getExe cfg.package) "server" "run" "--socket-mode" "0600"];
+        EnvironmentVariables =
+          forwardedSessionVars
+          // lib.optionalAttrs useWritableConfig {REX_CONFIG = writableConfigPath;}
+          // {PATH = "${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/usr/bin:/bin:/usr/sbin:/sbin";};
+        KeepAlive = true;
+      };
     };
 
     services.rex = lib.mkIf (cfg.server.enable && pkgs.stdenv.hostPlatform.isLinux) {

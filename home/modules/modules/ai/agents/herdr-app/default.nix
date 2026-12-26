@@ -72,6 +72,12 @@ in {
       description = "Herdr core exposed in the user profile for SSH and mobile clients";
     };
 
+    core.startAtLogin = lib.mkOption {
+      type = lib.types.bool;
+      default = pkgs.stdenv.hostPlatform.isLinux || pkgs.stdenv.hostPlatform.isDarwin;
+      description = "Start Herdr Core with the systemd user manager on Linux or at GUI login on macOS, without opening the Herdr window";
+    };
+
     installSkill = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -139,6 +145,26 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    systemd.user.services.herdr-core = lib.mkIf (cfg.core.startAtLogin && pkgs.stdenv.hostPlatform.isLinux) {
+      Unit.Description = "Start Herdr Core";
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${lib.getExe' cfg.corePackage "hc"} server start";
+        Environment = "PATH=${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/usr/bin:/bin";
+      };
+      Install.WantedBy = ["default.target"];
+    };
+
+    launchd.agents.herdr-core = lib.mkIf (cfg.core.startAtLogin && pkgs.stdenv.hostPlatform.isDarwin) {
+      enable = true;
+      config = {
+        # The supported starter hands off to Herdr's own macOS launchd job.
+        ProgramArguments = [(lib.getExe' cfg.corePackage "hc") "server" "start"];
+        EnvironmentVariables.PATH = "${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+        RunAtLoad = true;
+      };
+    };
+
     home = {
       packages = [cfg.package cfg.corePackage];
 

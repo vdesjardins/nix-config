@@ -7,6 +7,9 @@
   home = flake.homeConfigurations."vince@v";
   cfg = home.config;
   extend = settings: (home.extendModules {modules = [settings];}).config;
+  mac = flake.homeConfigurations."vince@dev-mac";
+  macWithout = settings: (mac.extendModules {modules = [settings];}).config.launchd.agents;
+  macAgent = mac.config.launchd.agents.rex;
   withoutRex = extend {modules.shell.tools.rex.enable = lib.mkForce false;};
   withoutCloser = extend {modules.shell.tools.rex.closeEmptySessions.enable = lib.mkForce false;};
   withoutServer = extend {modules.shell.tools.rex.server.enable = lib.mkForce false;};
@@ -59,6 +62,13 @@
 in {
   systems = ["x86_64-linux"];
   assertions = {
+    darwinRexStartsWithoutNetworkListener =
+      macAgent.enable
+      && macAgent.config.KeepAlive
+      && lib.drop 1 macAgent.config.ProgramArguments == ["server" "run" "--socket-mode" "0600"];
+    darwinRexServerCanBeDisabled =
+      !(macWithout {modules.shell.tools.rex.server.enable = lib.mkForce false;} ? rex)
+      && !(macWithout {modules.shell.tools.rex.enable = lib.mkForce false;} ? rex);
     rexCompletionsInstalled = lib.length (completionsOf cfg) == 1;
     rexNushellCompletionSourced = nushellSource != null;
     disablingRexRemovesCompletions =
