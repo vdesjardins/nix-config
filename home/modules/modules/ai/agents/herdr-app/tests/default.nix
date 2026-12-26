@@ -12,6 +12,8 @@
   quickSelectMain = cfg.xdg.configFile."herdr-app/mods/quickselect/main.js".source;
   patternsFile = cfg.xdg.configFile."herdr-app/mods/quickselect/patterns.json".source;
   activation = config: pkgs.writeText "herdr-app-activation.sh" (lib.replaceStrings [config.xdg.configHome] ["/build/config"] config.home.activation.herdrAppSettings.data);
+  withoutCoreStartup = extend {modules.ai.agents.herdr-app.core.startAtLogin = lib.mkForce false;};
+  coreService = cfg.systemd.user.services.herdr-core;
   mac = flake.homeConfigurations."vince@dev-mac";
   macWithout = settings: (mac.extendModules {modules = [settings];}).config.launchd.agents;
   macAgents = mac.config.launchd.agents;
@@ -33,7 +35,15 @@ in {
     darwinCoreStartupCanBeDisabled =
       !(macWithout {modules.ai.agents.herdr-app.core.startAtLogin = lib.mkForce false;} ? herdr-core)
       && !(macWithout {modules.ai.agents.herdr-app.enable = lib.mkForce false;} ? herdr-core);
-    linuxCoreStartsOnDemand = !cfg.modules.ai.agents.herdr-app.core.startAtLogin;
+    linuxStartsOnlyCore =
+      coreService.Install.WantedBy
+      == ["default.target"]
+      && coreService.Service.Type == "oneshot"
+      && coreService.Service.ExecStart == ["${lib.getExe' cfg.modules.ai.agents.herdr-app.corePackage "hc"} server start"]
+      && !(cfg.systemd.user.services ? herdr-app);
+    linuxCoreStartupCanBeDisabled =
+      !(withoutCoreStartup.systemd.user.services ? herdr-core)
+      && !(withoutHerdrApp.systemd.user.services ? herdr-core);
     altHjklResizesPanes =
       lib.all ({
         key,
