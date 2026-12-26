@@ -29,12 +29,24 @@
   mosquittoCfg = evalHost [../shared/mosquitto.nix];
   adminCfg = evalHost [../users/admin.nix];
 
+  workstationCfg = evalHost [../shared/desktop.nix ../users/vince.nix];
+
   snmpService = snmpCfg.systemd.services.prometheus-snmp-exporter;
   mosquittoVolumes = mosquittoCfg.virtualisation.oci-containers.containers.mosquitto.volumes;
 in {
   systems = ["x86_64-linux" "aarch64-linux"];
 
   assertions = {
+    workstation-user-not-in-docker-group =
+      !(builtins.elem "docker" workstationCfg.users.users.vince.extraGroups);
+    workstation-has-no-rootful-docker =
+      !workstationCfg.virtualisation.docker.enable;
+    workstation-docker-is-rootless =
+      workstationCfg.virtualisation.docker.rootless.enable
+      && workstationCfg.virtualisation.docker.rootless.setSocketVariable;
+    workstation-rootless-docker-skips-system-users =
+      workstationCfg.systemd.user.services.docker.unitConfig.ConditionUser == "!@system";
+
     snmp-uses-environment-file =
       snmpCfg.services.prometheus.exporters.snmp.environmentFile == "/var/lib/snmp-exporter/env";
     snmp-runs-rendered-config =

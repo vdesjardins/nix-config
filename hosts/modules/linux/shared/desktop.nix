@@ -1,5 +1,6 @@
 {
   config,
+  lib,
   pkgs,
   ...
 }: {
@@ -67,7 +68,14 @@
 
   networking.firewall.enable = false;
 
-  virtualisation.docker.enable = true;
+  # Run Docker rootless so that using it grants no root access.
+  virtualisation.docker.rootless = {
+    enable = true;
+    setSocketVariable = true;
+  };
+
+  # System users such as the greeter have no subordinate IDs to run it with.
+  systemd.user.services.docker.unitConfig.ConditionUser = lib.mkForce "!@system";
 
   security.pam.services.swaylock = {};
   security.pam.services.hyprlock = {};
