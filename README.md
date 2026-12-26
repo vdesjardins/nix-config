@@ -24,17 +24,8 @@ Install Brew:
 make darwin-install-brew
 ```
 
-Configure system. In this case, my dev mac:
-
-```bash
-make config/dev-mac
-```
-
-Configure home-manager:
-
-```bash
-make hm/apply
-```
+For an existing nix-darwin installation, see [applying dev-mac](docs/DEV_MAC_APPLY.md)
+for local and remote builds, activation, and rollback.
 
 ## Preparing a new NixOS system
 
