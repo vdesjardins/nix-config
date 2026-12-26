@@ -250,6 +250,9 @@
       default = pkgs.${system}.mkShell {
         inherit (self.checks.${system}.pre-commit-check) shellHook;
         packages = [
+          # Keep the stdenv Bash (no Readline) from shadowing interactive Bash.
+          # Otherwise Starship's Bash prompt prints literal \[ and \] markers.
+          pkgs.${system}.bashInteractive
           flakeReleaseUpdater
           pkgs.${system}.nix-update
           pkgs.${system}.nushell
