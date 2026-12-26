@@ -6,6 +6,7 @@
   ...
 }: let
   cfg = config.modules.shell.tools.rex;
+  quickSelect = import ../../../../../../lib/quick-select.nix {inherit lib;};
 
   defaultInitLua = ''
     -- Equivalent Ctrl-Space bindings migrated from tmux / herdr-app.
@@ -123,6 +124,13 @@
       config.home.sessionVariables
     );
 
+  quickSelectLua = pkgs.replaceVars ./quick-select.lua {
+    python = lib.getExe pkgs.python3;
+    script = "${./quick_select.py}";
+    rex = lib.getExe cfg.package;
+    patterns = "${pkgs.writeText "quick-select-patterns.json" (builtins.toJSON cfg.quickSelect.patterns)}";
+  };
+
   posixRexBinInit = ''
     if [ -n "$REX_BIN_DIR" ]; then
       export PATH="$REX_BIN_DIR:$PATH"
@@ -218,6 +226,20 @@ in {
       description = "Plugin files installed relative to the Rex plugins directory.";
     };
 
+    quickSelect = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Bind Ctrl+Space f to label matches on the pane and copy one by its hint";
+      };
+
+      patterns = lib.mkOption {
+        type = lib.types.listOf quickSelect.quickSelectPatternType;
+        default = quickSelect.quickSelectPatterns;
+        description = "Regular expressions whose matches get a hint";
+      };
+    };
+
     writableConfig = lib.mkEnableOption "a writable runtime copy of the generated Rex configuration";
 
     config = lib.mkOption {
@@ -236,6 +258,10 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    modules.shell.tools.rex.extraConfig = lib.mkIf cfg.quickSelect.enable ''
+      dofile(${builtins.toJSON "${quickSelectLua}"})
+    '';
+
     xdg.configFile =
       lib.mapAttrs' (
         name: source: lib.nameValuePair "rex/plugins/${name}" {inherit source;}
