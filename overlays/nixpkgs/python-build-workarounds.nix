@@ -1,4 +1,18 @@
 _inputs: _final: prev: {
+  pythonPackagesExtensions =
+    prev.pythonPackagesExtensions
+    ++ prev.lib.optional prev.stdenv.hostPlatform.isDarwin (_pyFinal: pyPrev: {
+      libtmux = pyPrev.libtmux.overridePythonAttrs (old: {
+        preCheck =
+          (old.preCheck or "")
+          + ''
+            # The Nix build directory plus xdist's tmp_path exceeds sun_path.
+            pytestFlagsArray+=("--basetemp=$(mktemp -d /tmp/libtmux.XXXXXXXX)/p")
+          '';
+        patches = (old.patches or []) ++ [./libtmux-darwin-tests.patch];
+      });
+    });
+
   commitizen = prev.commitizen.overrideAttrs (old: {
     disabledTests = (old.disabledTests or []) ++ ["test_invalid_command"];
   });

@@ -1,0 +1,32 @@
+diff -ur a/tests/test_literal_arguments.py b/tests/test_literal_arguments.py
+--- a/tests/test_literal_arguments.py
++++ b/tests/test_literal_arguments.py
+@@ -380,10 +380,13 @@
+ 
+ @pytest.mark.parametrize("literal", [True, False])
+ @pytest.mark.parametrize("value", ["abc;", "abc\\;", ";"])
+-def test_send_keys(session: Session, value: str, literal: bool) -> None:
++def test_send_keys(server: Server, value: str, literal: bool) -> None:
+     """``Pane.send_keys`` delivers the final ``;`` to the pane."""
++    # Wait for a known terminal state instead of racing Bash's line editor.
++    session = server.new_session(window_command="printf 'ready\\n'; exec cat")
+     pane = session.active_pane
+     assert pane is not None
++    assert retry_until(lambda: "ready" in pane.capture_pane(), raises=False)
+     pane.send_keys(f"{value}", enter=False, literal=literal)
+     assert session.server.is_alive()
+     expected = value
+diff -ur a/tests/test_server.py b/tests/test_server.py
+--- a/tests/test_server.py
++++ b/tests/test_server.py
+@@ -336,8 +336,8 @@
+     monkeypatch.delenv("TMUX", raising=False)
+     monkeypatch.setenv("TMUX_TMPDIR", f"/nonexistent-{'d' * 200}")
+ 
+-    assert resolve_socket_path("dev") == pathlib.Path(
+-        f"/tmp/tmux-{os.geteuid()}/dev",
++    assert resolve_socket_path("dev") == (
++        pathlib.Path("/tmp").resolve() / f"tmux-{os.geteuid()}" / "dev"
+     )
+ 
+     myserver = Server(socket_name="dev")
