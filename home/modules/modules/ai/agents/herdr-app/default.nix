@@ -72,6 +72,12 @@ in {
       description = "Herdr core exposed in the user profile for SSH and mobile clients";
     };
 
+    core.startAtLogin = lib.mkOption {
+      type = lib.types.bool;
+      default = pkgs.stdenv.hostPlatform.isDarwin;
+      description = "Start Herdr Core with a macOS login agent, without opening the Herdr window";
+    };
+
     installSkill = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -139,6 +145,16 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    launchd.agents.herdr-core = lib.mkIf (cfg.core.startAtLogin && pkgs.stdenv.hostPlatform.isDarwin) {
+      enable = true;
+      config = {
+        # The supported starter hands off to Herdr's own macOS launchd job.
+        ProgramArguments = [(lib.getExe' cfg.corePackage "hc") "server" "start"];
+        EnvironmentVariables.PATH = "${config.home.profileDirectory}/bin:/run/current-system/sw/bin:/usr/bin:/bin:/usr/sbin:/sbin";
+        RunAtLoad = true;
+      };
+    };
+
     home = {
       packages = [cfg.package cfg.corePackage];
 

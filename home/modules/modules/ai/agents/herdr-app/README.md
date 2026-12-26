@@ -40,6 +40,13 @@ Disabling the module stops managing it but preserves writable user settings.
 
 The TUI configuration and existing terminal sessions are left intact.
 
+## Core startup
+
+On macOS the module starts Herdr Core at GUI login with `hc server start`.
+Set `modules.ai.agents.herdr-app.core.startAtLogin = false` to keep startup
+on demand. Linux keeps the upstream on-demand behavior. Neither platform
+starts the graphical window automatically.
+
 ## dev-mac remote access
 
 The `vince@dev-mac` Home Manager generation installs the pinned Darwin Rex CLI,

@@ -8,6 +8,9 @@
   cfg = home.config;
   extend = settings: (home.extendModules {modules = [settings];}).config;
   withoutHerdrApp = extend {modules.ai.agents.herdr-app.enable = lib.mkForce false;};
+  mac = flake.homeConfigurations."vince@dev-mac";
+  macWithout = settings: (mac.extendModules {modules = [settings];}).config.launchd.agents;
+  macAgents = mac.config.launchd.agents;
   globalKeys = cfg.modules.ai.agents.herdr-app.keybindings.global;
   terminalKeys = cfg.modules.ai.agents.herdr-app.keybindings.terminal;
   resize = direction: px: {
@@ -18,6 +21,15 @@ in {
   systems = ["x86_64-linux"];
   assertions = {
     herdrAppEnabled = cfg.modules.ai.agents.herdr-app.enable;
+    darwinStartsOnlyCore =
+      macAgents.herdr-core.enable
+      && macAgents.herdr-core.config.RunAtLoad
+      && lib.drop 1 macAgents.herdr-core.config.ProgramArguments == ["server" "start"]
+      && !(macAgents ? herdr-app);
+    darwinCoreStartupCanBeDisabled =
+      !(macWithout {modules.ai.agents.herdr-app.core.startAtLogin = lib.mkForce false;} ? herdr-core)
+      && !(macWithout {modules.ai.agents.herdr-app.enable = lib.mkForce false;} ? herdr-core);
+    linuxCoreStartsOnDemand = !cfg.modules.ai.agents.herdr-app.core.startAtLogin;
     altHjklResizesPanes =
       lib.all ({
         key,
