@@ -1,0 +1,83 @@
+# Helpers and bulk actions behind the Home dashboard.
+# This repository is public: use `all` or generic entity ids, never people's names.
+light:
+  - platform: group
+    name: Front Lights
+    unique_id: home_overview_front_lights
+    entities:
+      - light.front_light_1
+      - light.front_light_2
+      - light.front_light_3
+      - light.front_light_4
+      - light.front_light_5
+
+template:
+  - sensor:
+      - name: AC Summary
+        unique_id: home_overview_ac_summary
+        icon: mdi:air-conditioner
+        state: >-
+          {% set running = states.climate
+             | rejectattr('state', 'in', ['off', 'unavailable', 'unknown'])
+             | list %}
+          {% if running %}
+            {{- running | count }} of {{ states.climate | count }} on ·
+            {%- set modes = running | map(attribute='state') | unique | list %}
+            {{- ' ' ~ (modes[0] | replace('_', ' ') if modes | count == 1 else 'mixed') }}
+          {%- else %}All off{% endif %}
+      - name: Media Playing
+        unique_id: home_overview_media_playing
+        icon: mdi:play-circle
+        state: >-
+          {{ states.media_player | selectattr('state', 'eq', 'playing') | list | count }}
+
+script:
+  all_lights_off:
+    alias: All lights off
+    icon: mdi:lightbulb-group-off
+    sequence:
+      - action: light.turn_off
+        target:
+          entity_id: all
+      # The living room lamp is a plug, so the light domain misses it.
+      - action: switch.turn_off
+        target:
+          entity_id: switch.living_room_lamp
+
+  ac_all_off:
+    alias: AC all off
+    icon: mdi:snowflake-off
+    sequence:
+      - action: climate.turn_off
+        target:
+          entity_id: all
+
+  leaving:
+    alias: Leaving
+    icon: mdi:exit-run
+    sequence:
+      - action: script.all_lights_off
+      - action: script.ac_all_off
+      - action: media_player.turn_off
+        target:
+          entity_id: all
+
+  bedtime:
+    alias: Bedtime
+    icon: mdi:bed
+    sequence:
+      - action: script.all_lights_off
+      - action: media_player.turn_off
+        target:
+          entity_id: all
+
+  movie:
+    alias: Movie
+    icon: mdi:movie-open
+    sequence:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.living_room_lamp
+      - action: media_player.turn_on
+        target:
+          entity_id: media_player.family_tv_remote

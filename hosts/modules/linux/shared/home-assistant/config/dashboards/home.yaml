@@ -1,0 +1,231 @@
+# Home overview: status at a glance, a few controls, shortcuts to detail views.
+# This repository is public: never reference entity ids that carry people's names.
+title: Home
+views:
+  - title: Home
+    path: home
+    icon: mdi:home
+    type: sections
+    max_columns: 4
+    badges:
+      - type: entity
+        entity: weather.forecast_home
+        name: Outside
+        show_name: true
+        state_content: [temperature, state]
+      - type: entity
+        entity: sensor.ac_summary
+        name: AC
+        show_name: true
+      - type: entity
+        entity: binary_sensor.doorbell_person_occupancy
+        name: Person at doorbell
+        show_name: true
+        show_state: false
+        color: red
+        visibility:
+          - condition: state
+            entity: binary_sensor.doorbell_person_occupancy
+            state: "on"
+      - type: entity
+        entity: binary_sensor.front_door_person
+        name: Person at front door
+        show_name: true
+        show_state: false
+        color: red
+        visibility:
+          - condition: state
+            entity: binary_sensor.front_door_person
+            state: "on"
+      - type: entity
+        entity: binary_sensor.backyard_person_occupancy
+        name: Person in backyard
+        show_name: true
+        show_state: false
+        color: red
+        visibility:
+          - condition: state
+            entity: binary_sensor.backyard_person_occupancy
+            state: "on"
+
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Quick actions
+            icon: mdi:flash
+          - type: tile
+            entity: script.all_lights_off
+            name: All lights off
+            hide_state: true
+            tap_action: &run
+              action: toggle
+            icon_tap_action: *run
+          - type: tile
+            entity: script.ac_all_off
+            name: AC all off
+            hide_state: true
+            tap_action: *run
+            icon_tap_action: *run
+          - type: tile
+            entity: script.movie
+            name: Movie
+            hide_state: true
+            tap_action: *run
+            icon_tap_action: *run
+          - type: tile
+            entity: script.bedtime
+            name: Bedtime
+            hide_state: true
+            tap_action: *run
+            icon_tap_action: *run
+          - type: tile
+            entity: script.leaving
+            name: Leaving
+            hide_state: true
+            grid_options:
+              columns: full
+            tap_action:
+              action: toggle
+              confirmation:
+                text: Turn off lights, AC and media?
+            icon_tap_action:
+              action: toggle
+              confirmation:
+                text: Turn off lights, AC and media?
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Lights
+            icon: mdi:lightbulb
+          - type: tile
+            entity: switch.living_room_lamp
+            name: Living room
+            icon: mdi:floor-lamp
+            tap_action: *run
+          - type: tile
+            entity: light.front_lights
+            name: Front lights
+            tap_action: *run
+          - type: tile
+            entity: light.front_porch_light
+            name: Porch
+            tap_action: *run
+          - type: tile
+            entity: light.backyard_floodlight
+            name: Backyard
+            tap_action: *run
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: At a glance
+            icon: mdi:eye
+          - type: tile
+            entity: sensor.ac_summary
+            name: Climate
+          - type: tile
+            entity: vacuum.roomba
+            name: Basement
+          - type: tile
+            entity: vacuum.roomba_plus_505_combo
+            name: Kitchen
+          - type: tile
+            entity: sensor.tesla_wall_connector_status
+            name: Car charger
+            icon: mdi:ev-station
+          - type: tile
+            entity: sensor.tesla_wall_connector_session_energy
+            name: Charge session
+          - type: tile
+            entity: sensor.basement_wave_radon_radon
+            name: Radon
+          - type: tile
+            entity: sensor.basement_wave_radon_humidity
+            name: Humidity
+          - type: tile
+            entity: sensor.media_playing
+            name: Media playing
+            visibility:
+              - condition: state
+                entity: sensor.media_playing
+                state_not: "0"
+
+      - type: grid
+        visibility:
+          - condition: or
+            conditions:
+              - &toner
+                condition: state
+                entity: binary_sensor.office_hl_3170cdw_low_toner
+                state: "on"
+              - &paper
+                condition: state
+                entity: binary_sensor.office_hl_3170cdw_no_paper
+                state: "on"
+              - &bin
+                condition: state
+                entity: binary_sensor.roomba_bin_full
+                state: "on"
+              - &radon
+                condition: numeric_state
+                entity: sensor.basement_wave_radon_radon
+                above: 150
+        cards:
+          - type: heading
+            heading: Needs attention
+            icon: mdi:alert
+          - type: tile
+            entity: binary_sensor.office_hl_3170cdw_low_toner
+            name: Printer toner low
+            visibility: [*toner]
+          - type: tile
+            entity: binary_sensor.office_hl_3170cdw_no_paper
+            name: Printer out of paper
+            visibility: [*paper]
+          - type: tile
+            entity: binary_sensor.roomba_bin_full
+            name: Vacuum bin full
+            visibility: [*bin]
+          - type: tile
+            entity: sensor.basement_wave_radon_radon
+            name: Radon is high
+            color: red
+            visibility: [*radon]
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: More
+            icon: mdi:arrow-right-circle
+          - type: button
+            name: Climate
+            icon: mdi:air-conditioner
+            tap_action:
+              action: navigate
+              navigation_path: /air-conditionning
+            grid_options: &shortcut
+              columns: 3
+              rows: 2
+          - type: button
+            name: Vacuums
+            icon: mdi:robot-vacuum
+            tap_action:
+              action: navigate
+              navigation_path: /dashboard-vaccuum
+            grid_options: *shortcut
+          - type: button
+            name: Energy
+            icon: mdi:lightning-bolt
+            tap_action:
+              action: navigate
+              navigation_path: /energy
+            grid_options: *shortcut
+          - type: button
+            name: Map
+            icon: mdi:map
+            tap_action:
+              action: navigate
+              navigation_path: /map
+            grid_options: *shortcut

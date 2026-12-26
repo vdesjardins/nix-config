@@ -1,0 +1,30 @@
+# Managed in the repository and mounted read-only. Restart Home Assistant to apply.
+
+# Loads default set of integrations. Do not remove.
+default_config:
+
+homeassistant:
+  packages: !include_dir_named packages
+
+# Load frontend themes from the themes folder
+frontend:
+  themes: !include_dir_merge_named themes
+
+# Edited through the UI, so these stay writable files on the host.
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+# HTTP and reverse proxy settings live in Home Assistant's storage, not here.
+
+lovelace:
+  resources:
+    - url: /hassfiles/advanced-camera-card/advanced-camera-card.js
+      type: module
+  dashboards:
+    dashboard-home:
+      mode: yaml
+      title: Home
+      icon: mdi:home-heart
+      show_in_sidebar: true
+      filename: dashboards/home.yaml

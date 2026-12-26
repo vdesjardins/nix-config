@@ -71,4 +71,5 @@ Host entry point: `hosts/modules/linux/configurations/falcon.nix`.
 | --- | --- | --- |
 | Atuin server | Tailnet only: no nginx, LAN or Funnel; registration stays closed | [README](../../../hosts/modules/linux/shared/atuin/README.md) |
 | ESPHome | The dashboard has no login: keep it on loopback | [README](../../../hosts/modules/linux/shared/esphome/README.md) |
+| Home Assistant | Config, packages and the Home dashboard are repo-managed: no people's names in entity ids | [README](../../../hosts/modules/linux/shared/home-assistant/README.md) |
 | Grafana fragments | Add to list options; no secrets in fragments | [README](../../../hosts/modules/linux/shared/grafana/fragments/README.md) |
