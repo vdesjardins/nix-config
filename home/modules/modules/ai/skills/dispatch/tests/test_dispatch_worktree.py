@@ -306,12 +306,13 @@ class TestEndToEndDispatch(unittest.TestCase):
             expected_wt = (wt_root / "My Cool Repo" / "feat-gh-42").resolve()
             self.assertEqual(data["worktree_path"], str(expected_wt))
             self.assertFalse(expected_wt.exists())
+            self.assertEqual(data["display_name"], "feat/gh-42 (pi)")
             self.assertEqual(
                 data["command"],
                 [
                     "rex",
                     "new",
-                    "feat/gh-42",
+                    "feat/gh-42 (pi)",
                     "--cwd",
                     str(expected_wt),
                     "--json",
@@ -339,6 +340,9 @@ class TestEndToEndDispatch(unittest.TestCase):
             )
             self.assertEqual(code2, dw.EXIT_OK)
             self.assertEqual(data2["multiplexer"], "herdr-app")
+            self.assertEqual(data2["display_name"], "gh-42 (agy)")
+            name_idx = data2["command"].index("--name") + 1
+            self.assertEqual(data2["command"][name_idx], "gh-42 (agy)")
             argv_idx = data2["command"].index("--argv") + 1
             self.assertEqual(json.loads(data2["command"][argv_idx]), ["agy", "-i"])
 
@@ -422,12 +426,173 @@ print(json.dumps({{"space": "sp-1", "pane": "pn-1", "terminal": "tm-1"}}))
             self.assertEqual(recorded[0], ["direnv", "allow", wt_path])
             self.assertEqual(recorded[1], ["direnv", "exec", wt_path, "true"])
             self.assertEqual(recorded[2][0:3], ["herdr-app", "do", "space.new"])
+            name_idx = recorded[2].index("--name") + 1
+            self.assertEqual(recorded[2][name_idx], "gh-77 (pi)")
             argv_idx = recorded[2].index("--argv") + 1
             self.assertEqual(
                 json.loads(recorded[2][argv_idx]),
                 ["direnv", "exec", wt_path, "pi", "Fix auth"],
             )
             self.assertNotIn("--task", recorded[2])
+
+
+class TestDispatchRecording(unittest.TestCase):
+    def _run_cli(self, cli_args: list[str], env: dict[str, str]) -> tuple[int, dict]:
+        proc = subprocess.run(
+            [sys.executable, "-B", str(SCRIPT_PATH), *cli_args],
+            env=env,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        return proc.returncode, json.loads(proc.stdout)
+
+    def test_records_successful_launches_and_redispatch_history(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo, _ = _make_git_repo_with_remote(base, repo_name="demo-repo")
+            bin_dir = base / "fake-bin"
+            bin_dir.mkdir()
+            state_dir = base / "state"
+            log_path = state_dir / "dispatch" / "dispatches.jsonl"
+
+            _write_fake_bin(
+                bin_dir,
+                "herdr-app",
+                'import json; print(json.dumps({"space": "sp-42", "terminal": "tm-99"}))',
+            )
+            _write_fake_bin(
+                bin_dir,
+                "rex",
+                'import json; print(json.dumps({"session_id": "sess-7", "initial_windows": [{"window_id": "win-1", "block_ids": ["blk-3"]}]}))',
+            )
+
+            env = {
+                "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                "HOME": str(base),
+                "XDG_STATE_HOME": str(state_dir),
+                "HERDR_ENV": "1",
+            }
+
+            # Dry-run must NOT record
+            code, _ = self._run_cli(
+                [
+                    "--repo",
+                    str(repo),
+                    "--name",
+                    "nix-uic",
+                    "--task",
+                    "Dry run task",
+                    "--dry-run",
+                ],
+                env,
+            )
+            self.assertEqual(code, dw.EXIT_OK)
+            self.assertFalse(log_path.exists())
+
+            # First real launch via herdr-app with --ref and --agent agy
+            raw_task = "  Fix ENG-123 and https://github.com/a/b/issues/9 verbatim  "
+            code1, data1 = self._run_cli(
+                [
+                    "--repo",
+                    str(repo),
+                    "--name",
+                    "nix-uic",
+                    "--ref",
+                    "ENG-123",
+                    "--agent",
+                    "agy",
+                    "--agent-arg=-i",
+                    "--task",
+                    raw_task,
+                    "--skip-pull",
+                ],
+                env,
+            )
+            self.assertEqual(code1, dw.EXIT_OK, data1)
+            self.assertEqual(data1["display_name"], "nix-uic (agy)")
+            self.assertEqual(data1["branch"], "nix-uic")
+            self.assertEqual(Path(data1["worktree_path"]).name, "nix-uic")
+            self.assertEqual(data1["log_path"], str(log_path))
+
+            # Re-dispatch same worktree with another agent via rex
+            rex_env = {**env, "REX_BLOCK": "blk-0"}
+            del rex_env["HERDR_ENV"]
+            code2, data2 = self._run_cli(
+                [
+                    "--repo",
+                    str(repo),
+                    "--name",
+                    "nix-uic",
+                    "--agent",
+                    "claude",
+                    "--task",
+                    "Continue with Claude",
+                    "--skip-pull",
+                ],
+                rex_env,
+            )
+            self.assertEqual(code2, dw.EXIT_OK, data2)
+            self.assertEqual(data2["display_name"], "nix-uic (claude)")
+            self.assertEqual(data2["command"][2], "nix-uic (claude)")
+            self.assertFalse(data2["worktree_created"])
+
+            lines = log_path.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(lines), 2)
+            first, second = json.loads(lines[0]), json.loads(lines[1])
+
+            self.assertTrue(first["timestamp"].endswith("Z"))
+            self.assertEqual(first["repo_root"], str(repo.resolve()))
+            self.assertEqual(first["repo_name"], "demo-repo")
+            self.assertEqual(first["name"], "nix-uic")
+            self.assertEqual(first["branch"], "nix-uic")
+            self.assertEqual(first["ref"], "ENG-123")
+            self.assertEqual(first["worktree_path"], data1["worktree_path"])
+            self.assertEqual(first["agent"], "agy")
+            self.assertEqual(first["agent_args"], ["-i"])
+            self.assertEqual(first["multiplexer"], "herdr-app")
+            self.assertEqual(first["space_id"], "sp-42")
+            self.assertEqual(first["terminal_id"], "tm-99")
+            self.assertEqual(first["task"], raw_task)
+
+            self.assertEqual(second["agent"], "claude")
+            self.assertEqual(second["agent_args"], [])
+            self.assertEqual(second["multiplexer"], "rex")
+            self.assertEqual(second["space_id"], "sess-7")
+            self.assertEqual(second["terminal_id"], "blk-3")
+            self.assertIsNone(second["ref"])
+            self.assertEqual(second["task"], "Continue with Claude")
+
+    def test_failed_launch_does_not_record(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            repo, _ = _make_git_repo_with_remote(base)
+            bin_dir = base / "fake-bin"
+            bin_dir.mkdir()
+            state_dir = base / "state"
+            log_path = state_dir / "dispatch" / "dispatches.jsonl"
+            _write_fake_bin(bin_dir, "rex", "raise SystemExit(1)")
+
+            env = {
+                "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                "HOME": str(base),
+                "XDG_STATE_HOME": str(state_dir),
+                "REX_BLOCK": "blk-1",
+            }
+            code, _ = self._run_cli(
+                [
+                    "--repo",
+                    str(repo),
+                    "--name",
+                    "fail-wt",
+                    "--task",
+                    "Should not log",
+                    "--skip-pull",
+                ],
+                env,
+            )
+            self.assertEqual(code, dw.EXIT_RUNTIME)
+            self.assertFalse(log_path.exists())
 
 
 class TestTrackerResolver(unittest.TestCase):

@@ -60,9 +60,13 @@ Pick a short, lowercase, URL-safe name:
 | Ad-hoc description | Short kebab-case slug (2–4 words) | `fix-login-timeout` |
 
 With `--ticket`, the helper derives the name from the tracker; omit `--name`.
-Use the same name for the branch, worktree folder, and Rex session / Herdr space
-name. If the branch contains `/`, replace `/` with `-` in the worktree folder
-name (matching Herdr's convention).
+Use `<name>` for the branch and worktree folder (replacing `/` with `-` in the
+worktree folder name, matching Herdr's convention). The Rex session or Herdr
+space display name appends the launched agent: `<name> (<agent>)` (for example,
+`nix-uic (agy)` or `nix-csu.4 (claude)`). Only the multiplexer display name
+includes the agent suffix; the branch and worktree folder stay `<name>`.
+Re-dispatching the same worktree with another agent gets the new agent in its
+session/space name.
 
 ## Dispatch Workflow
 
@@ -126,12 +130,16 @@ safe quoting, JSON stdout, and fail-closed exit codes:
      attach to an existing local branch without `-b`)
    - Check `<worktree_path>/.envrc` without auto-approving
    - Build safe JSON argv and launch the agent in a new session (`rex new`) or
-     in `herdr-app` (`--focus false`)
+     in `herdr-app` (`--focus false`) named `<name> (<agent>)`
+   - Append one JSON Lines record to
+     `${XDG_STATE_HOME:-~/.local/state}/dispatch/dispatches.jsonl` on every
+     successful launch (never on `--dry-run` or failed launches)
 
    Pass `--agent <agent>` (default `pi`) and repeatable `--agent-arg=<arg>`
-   (e.g., `--agent agy --agent-arg=-i`), `--multiplexer rex|herdr-app` to
-   override auto-detection, or `--focus` if the user explicitly asked to switch
-   to the new session/space.
+   (e.g., `--agent agy --agent-arg=-i`), `--ref <ref>` to record an explicit
+   ticket reference in the log without tracker lookup, `--multiplexer
+   rex|herdr-app` to override auto-detection, or `--focus` if the user
+   explicitly asked to switch to the new session/space.
 
 2. **Handle the `.envrc` approval gate (exit code `3`)**
    Approvals in the original checkout do not approve the new worktree path. If
@@ -189,6 +197,29 @@ not read agent credential files.
 Chief of Staff's `dispatch-next` should choose the task and pass `--agent auto`;
 it should not implement quota selection or retry on quota deferral. Existing
 scheduling gates still apply before dispatch.
+
+## Dispatch Log and `dispatch-ls`
+
+Every successful launch appends one JSON object to
+`${XDG_STATE_HOME:-~/.local/state}/dispatch/dispatches.jsonl` (override with
+`DISPATCH_LOG`). Each record captures the UTC ISO 8601 `timestamp`,
+`repo_root`, `repo_name`, `name`, `branch`, `ref`, `worktree_path`, `agent`,
+`agent_args`, `multiplexer`, `space_id`, `terminal_id`, and the verbatim
+`task` passed via `--task` (without parsing or depending on any tracker).
+Re-dispatching the same worktree with another agent appends a new record so
+the full agent history is preserved.
+
+Use `dispatch-ls` (installed on `PATH`, or run `scripts/dispatch_ls.py`
+directly) to inspect recorded dispatches newest-first:
+
+```sh
+dispatch-ls                         # all dispatches, newest first
+dispatch-ls --repo nix-config-git   # filter by repository
+dispatch-ls --agent claude          # filter by agent
+dispatch-ls --name nix-av8          # full history for one worktree/ref
+dispatch-ls --by-agent              # most recent dispatch per agent
+dispatch-ls --limit 10 --json       # machine-readable output
+```
 
 ## Example
 

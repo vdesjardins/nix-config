@@ -26,6 +26,12 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from scripts.dispatch_log import (  # noqa: E402
+    append_record,
+    build_record,
+    format_display_name,
+    resolve_log_path,
+)
 from scripts.dispatch_quota import AutoPolicy, observe  # noqa: E402
 from trackers import (  # noqa: E402
     Tracker,
@@ -337,8 +343,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--name",
-        help="Branch, worktree, and session/space name (e.g., gh-42, eng-123). "
-        "Defaults to the tracker's name for --ticket.",
+        help="Branch and worktree name (e.g., gh-42, eng-123). The multiplexer "
+        "session/space is named '<name> (<agent>)'. Defaults to the tracker's "
+        "name for --ticket.",
+    )
+    parser.add_argument(
+        "--ref",
+        help="Explicit ticket reference recorded in the dispatch log without "
+        "tracker lookup (e.g., ENG-123, nix-av8, or a GitHub issue URL).",
     )
     parser.add_argument(
         "--task",
@@ -414,6 +426,9 @@ def dispatch(
         "repo_name": None,
         "branch": None,
         "slug": None,
+        "display_name": None,
+        "agent": None,
+        "ref": None,
         "worktree_path": None,
         "worktree_created": False,
         "envrc_present": False,
@@ -431,6 +446,9 @@ def dispatch(
 
     extra_task = (args.task or "").strip()
     ticket_ref = (args.ticket or "").strip()
+    explicit_ref = (args.ref or "").strip()
+    log_ref = explicit_ref or ticket_ref or None
+    result["ref"] = log_ref
     if not ticket_ref and not extra_task:
         raise DispatchError(
             "Pass --ticket <ref> or --task <description>.", EXIT_USAGE, result
@@ -524,6 +542,10 @@ def dispatch(
             agent_args = policy.launch_args(agent)
         decision["launch_agent"] = agent
 
+    display_name = format_display_name(branch, agent)
+    result["agent"] = agent
+    result["display_name"] = display_name
+
     if args.dry_run:
         envrc_candidate = worktree_path / ".envrc"
         if not envrc_candidate.is_file():
@@ -540,7 +562,7 @@ def dispatch(
             result["claim_reason"] = "dry run; ticket not claimed"
         result["command"] = build_launch_command(
             multiplexer=multiplexer,
-            name=branch,
+            name=display_name,
             worktree_path=worktree_path,
             agent=agent,
             agent_args=agent_args,
@@ -658,7 +680,7 @@ def dispatch(
 
     cmd = build_launch_command(
         multiplexer=multiplexer,
-        name=branch,
+        name=display_name,
         worktree_path=worktree_path,
         agent=agent,
         agent_args=agent_args,
@@ -691,6 +713,28 @@ def dispatch(
             result["launch_output"] = json.loads(stdout_text)
         except json.JSONDecodeError:
             result["launch_output"] = stdout_text
+
+    log_path = resolve_log_path(env)
+    record = build_record(
+        repo_root=str(repo_root),
+        repo_name=repo_name,
+        name=slug,
+        branch=branch,
+        ref=log_ref,
+        worktree_path=str(worktree_path),
+        agent=agent,
+        agent_args=agent_args,
+        multiplexer=multiplexer,
+        launch_output=result["launch_output"],
+        task=args.task,
+    )
+    try:
+        append_record(record, log_path)
+        result["log_path"] = str(log_path)
+    except OSError as exc:
+        result["log_warning"] = (
+            f"Launch succeeded, but dispatch log write failed: {exc}"
+        )
 
     if multiplexer == "rex" and args.focus:
         # The agent is already running, so a focus failure is only a warning.
