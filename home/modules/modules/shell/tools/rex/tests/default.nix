@@ -12,6 +12,15 @@
   withoutServer = extend {modules.shell.tools.rex.server.enable = lib.mkForce false;};
   closerOf = config: config.systemd.user.services.rex-close-empty-sessions or null;
   withoutBeadLabels = extend {modules.shell.tools.rex.beadLabels.enable = lib.mkForce false;};
+  withoutQuickSelect = extend {modules.shell.tools.rex.quickSelect.enable = lib.mkForce false;};
+  quickSelectLuaOf = c: let
+    found = builtins.match ".*dofile\\(\"([^\"]*-quick-select\\.lua)\"\\).*" c.modules.shell.tools.rex.extraConfig;
+  in
+    if found == null
+    then null
+    # builtins.match drops string context; restore it so the check can read it.
+    else builtins.appendContext (lib.head found) (builtins.getContext c.modules.shell.tools.rex.extraConfig);
+  quickSelectPatterns = pkgs.writeText "quick-select-patterns.json" (builtins.toJSON cfg.modules.shell.tools.rex.quickSelect.patterns);
   completionsOf = config: lib.filter (p: lib.getName p == "rex-completions") config.home.packages;
   completions = lib.head (completionsOf cfg);
   nushellSource = lib.findFirst (lib.hasSuffix "-completion.nu") null (lib.splitString "\n" cfg.programs.nushell.extraConfig);
@@ -74,6 +83,10 @@ in {
       closerOf withoutCloser == null && withoutCloser.systemd.user.services ? rex;
     disablingRexOrServerRemovesCloser =
       closerOf withoutRex == null && closerOf withoutServer == null;
+    quickSelectConfigured = quickSelectLuaOf cfg != null;
+    disablingQuickSelectRemovesOnlyItsBinding =
+      quickSelectLuaOf withoutQuickSelect == null && withoutQuickSelect.programs.rex.enable;
+    disablingRexRemovesQuickSelect = !(withoutRex.xdg.configFile ? "rex/init.lua");
     rexEnabled = cfg.programs.rex.enable && cfg.services.rex.enable;
     rexUserServiceConfigured = cfg.systemd.user.services ? rex;
     rexServiceForwardsEditorEnv =
@@ -187,6 +200,19 @@ in {
     rexReloadConfig =
       pkgs.runCommand "rex-reload-config-check" {nativeBuildInputs = [pkgs.bashInteractive pkgs.coreutils];} ''
         bash ${./reload-config.sh} ${../reload-config.sh}
+        touch "$out"
+      '';
+    rexQuickSelectPicker = pkgs.runCommand "rex-quick-select-picker-check" {nativeBuildInputs = [pkgs.python3];} ''
+      PYTHONDONTWRITEBYTECODE=1 python3 ${./quick_select_test.py} ${../quick_select.py} ${quickSelectPatterns}
+      touch "$out"
+    '';
+    rexQuickSelectAction =
+      pkgs.runCommand "rex-quick-select-action-check" {
+        nativeBuildInputs = [cfg.programs.rex.package pkgs.bashInteractive pkgs.jq];
+      } ''
+        export HOME="$TMPDIR/home" XDG_RUNTIME_DIR="$TMPDIR/run"
+        mkdir -p -m 700 "$HOME" "$XDG_RUNTIME_DIR"
+        bash ${./quick-select.sh} ${quickSelectLuaOf cfg}
         touch "$out"
       '';
     rexBeadLabels =
