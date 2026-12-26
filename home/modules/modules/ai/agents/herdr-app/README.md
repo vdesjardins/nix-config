@@ -42,10 +42,11 @@ The TUI configuration and existing terminal sessions are left intact.
 
 ## Core startup
 
-On macOS the module starts Herdr Core at GUI login with `hc server start`.
-Set `modules.ai.agents.herdr-app.core.startAtLogin = false` to keep startup
-on demand. Linux keeps the upstream on-demand behavior. Neither platform
-starts the graphical window automatically.
+The module runs `hc server start` at GUI login on macOS and when the systemd
+user manager starts on Linux (at boot if lingering is enabled). Herdr manages
+the core's process lifecycle. Neither platform opens the graphical window
+automatically. Set `modules.ai.agents.herdr-app.core.startAtLogin = false` to
+keep startup on demand.
 
 ## dev-mac remote access
 
