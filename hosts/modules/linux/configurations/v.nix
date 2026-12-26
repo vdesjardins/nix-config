@@ -32,6 +32,14 @@ in {
 
   networking.hostName = hostname;
 
+  # Keep images on the docker subvolume, out of /home. The daemon runs as the
+  # user, so it needs to traverse the root-owned mount point.
+  virtualisation.docker.rootless.daemon.settings.data-root = "/var/lib/docker/${username}";
+  systemd.tmpfiles.rules = [
+    "z /var/lib/docker 0711 root root -"
+    "d /var/lib/docker/${username} 0700 ${username} ${username} -"
+  ];
+
   # Serial access for flashing ESPHome boards over USB.
   users.users.${username}.extraGroups = ["dialout"];
 
