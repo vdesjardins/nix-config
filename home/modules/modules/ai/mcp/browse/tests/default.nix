@@ -35,6 +35,7 @@
   servers = entries cfg;
   absent = c: lib.all (server: !(server ? browse)) (lib.attrValues (entries c));
   command = lib.getExe cfg.modules.ai.mcp.browse.package;
+  addon = c: lib.filter (e: e.package.addonId == "browse@anoma.ly") c.modules.desktop.browsers.firefox.extensions;
 in {
   systems = ["x86_64-linux" "aarch64-darwin"];
   assertions = {
@@ -46,6 +47,8 @@ in {
     nativeTransportTypes = servers.claude.browse.type == "stdio" && servers.zaly.browse.type == "stdio";
     moduleDisablesCleanly = absent disabled;
     agentGuardsWork = absent noAgents;
+    firefoxAddonMatchesCli = map (e: lib.getVersion e.package) (addon cfg) == [cfg.modules.ai.mcp.browse.package.version];
+    firefoxAddonRemovedWhenDisabled = addon disabled == [];
     unrelatedServerSurvives = disabled.modules.ai.agents.pi.mcpServers ? context7;
   };
   checks.mcp =

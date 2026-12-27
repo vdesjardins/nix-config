@@ -13,6 +13,13 @@ other servers or deleting runtime state.
 
 ## Browser connection is separate
 
+With the Firefox module's policies enabled, the Browse add-on is installed from
+AMO alongside the other add-ons. Its version must match the Browse package, so
+bump both together. The add-on can read and change every site; pair it with
+`browse firefox --webext`. With 0.5.1 the add-on could not run page scripts or
+CSS locators, and its clicks did not open Home Assistant's menus; snapshots,
+screenshots and navigation worked. Use the direct driver below for such pages.
+
 Applying this configuration does not restart Firefox, install a Chromium
 extension, pair a browser, or grant access to logged-in profiles. After applying,
 restart the agent or reload its MCP connections.
