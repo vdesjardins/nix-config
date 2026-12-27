@@ -40,6 +40,9 @@ nix develop -c nix build --no-link .#checks.x86_64-linux.isolated-shell-tools-ls
 
 - Build affected packages and configurations only; `make host/generate` or
   `make falcon/generate` for host changes.
+- Before changing a setting in a shared host file, find the hosts that import it.
+  Put a value meant for one host in that host's configuration, then evaluate the
+  option on each importing host.
 - Do not run apply targets unless asked.
 - A build proves neither commands, permissions, listeners nor MCP handshakes.
   Smoke-test where safe, and report what stays untested.
