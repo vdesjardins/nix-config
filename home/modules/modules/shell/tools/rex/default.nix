@@ -131,6 +131,10 @@
     patterns = "${pkgs.writeText "quick-select-patterns.json" (builtins.toJSON cfg.quickSelect.patterns)}";
   };
 
+  paneMoveLua = pkgs.replaceVars ./pane-move.lua {
+    sleep = lib.getExe' pkgs.coreutils "sleep";
+  };
+
   posixRexBinInit = ''
     if [ -n "$REX_BIN_DIR" ]; then
       export PATH="$REX_BIN_DIR:$PATH"
@@ -240,6 +244,12 @@ in {
       };
     };
 
+    paneEdgeMove.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Let Ctrl+Alt+hjkl give a pane the whole window edge when no pane lies on that side, changing its split orientation";
+    };
+
     writableConfig = lib.mkEnableOption "a writable runtime copy of the generated Rex configuration";
 
     config = lib.mkOption {
@@ -258,9 +268,14 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
-    modules.shell.tools.rex.extraConfig = lib.mkIf cfg.quickSelect.enable ''
-      dofile(${builtins.toJSON "${quickSelectLua}"})
-    '';
+    modules.shell.tools.rex.extraConfig = lib.mkMerge [
+      (lib.mkIf cfg.quickSelect.enable ''
+        dofile(${builtins.toJSON "${quickSelectLua}"})
+      '')
+      (lib.mkIf cfg.paneEdgeMove.enable ''
+        dofile(${builtins.toJSON "${paneMoveLua}"})
+      '')
+    ];
 
     xdg.configFile =
       lib.mapAttrs' (

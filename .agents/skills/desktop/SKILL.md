@@ -23,6 +23,9 @@ right.
 | Resize (fine / coarse) | `Alt+hjkl` / `Alt+Shift+hjkl` | prefix `Z` mode | yes | prefix `Z` mode | yes | yes |
 | Move (swap) | `Ctrl+Alt+hjkl` | yes | yes | yes | yes | no action exists |
 
+- In Rex only, `Ctrl+Alt+hjkl` on a pane already at that window edge gives it
+  the whole edge, which changes its split orientation (`pane-move.lua`). The
+  Herdr TUI and herdr-app have no action that does this.
 - Keep `Ctrl+Alt+h/j` excluded from fcitx5 hint triggers.
 - Moving a pane to another tab or window has no direction key.
 
