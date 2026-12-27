@@ -50,7 +50,7 @@ and the upstream installer may try to modify their symlink targets.
 ## Packaging and updates
 
 Browse comes directly from the pinned `llm-agents` input. There is no local
-Browse derivation. The updated input supplies version 0.3.1 with Firefox support
+Browse derivation. The input supplies a build with Firefox support
 and a wrapper that forces `OPENCODE_BROWSER_AUTO_UPDATE=off` for CLI, MCP, and
 child relay processes. Updates come through Nix, not Browse's installer or
 package-manager update mechanism. The Off mode prevents installations, but
@@ -98,4 +98,4 @@ some agents are normally disabled on that host.
 These checks do not verify a live browser connection, each agent's MCP client,
 website interactions, or Firefox's behavior under Niri.
 
-Upstream: <https://github.com/anomalyco/browse/tree/v0.3.1>.
+Upstream: <https://github.com/anomalyco/browse>.
