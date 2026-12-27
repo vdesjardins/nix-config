@@ -21,6 +21,9 @@ Follow these ADRs; to change a decision, supersede its ADR:
   annotations and API errors, and never downgrade.
 - Never log tokens or `Authorization` headers.
 - Keep report files outside the git worktree, so `git add -A` skips them.
+- A failed run leaves its update and fix attempts uncommitted in
+  `/var/lib/nix-auto-update/repo` on falcon, with `ai-fix-notes.md` in
+  `/var/lib/dagu`. Recover them before the next run resets the checkout.
 
 ## Dagu
 
