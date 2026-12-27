@@ -16,6 +16,9 @@
   closerOf = config: config.systemd.user.services.rex-close-empty-sessions or null;
   withoutBeadLabels = extend {modules.shell.tools.rex.beadLabels.enable = lib.mkForce false;};
   withoutQuickSelect = extend {modules.shell.tools.rex.quickSelect.enable = lib.mkForce false;};
+  withoutPaneEdgeMove = extend {modules.shell.tools.rex.paneEdgeMove.enable = lib.mkForce false;};
+  paneEdgeMoveBound = c:
+    builtins.match ".*dofile\\(\"[^\"]*-pane-move\\.lua\"\\).*" c.modules.shell.tools.rex.extraConfig != null;
   quickSelectBound = c:
     builtins.match ".*dofile\\(\"[^\"]*-quick-select\\.lua\"\\).*" c.modules.shell.tools.rex.extraConfig != null;
   # The check reads the script's path out of this file as it builds: moving the
@@ -91,6 +94,10 @@ in {
       closerOf withoutCloser == null && withoutCloser.systemd.user.services ? rex;
     disablingRexOrServerRemovesCloser =
       closerOf withoutRex == null && closerOf withoutServer == null;
+    paneEdgeMoveConfigured = paneEdgeMoveBound cfg;
+    disablingPaneEdgeMoveKeepsQuickSelect =
+      !(paneEdgeMoveBound withoutPaneEdgeMove) && quickSelectBound withoutPaneEdgeMove;
+    disablingQuickSelectKeepsPaneEdgeMove = paneEdgeMoveBound withoutQuickSelect;
     quickSelectConfigured = quickSelectBound cfg;
     disablingQuickSelectRemovesOnlyItsBinding =
       !(quickSelectBound withoutQuickSelect) && withoutQuickSelect.programs.rex.enable;
@@ -222,6 +229,16 @@ in {
         mkdir -p -m 700 "$HOME" "$XDG_RUNTIME_DIR"
         lua=$(sed -n 's/.*dofile("\([^"]*-quick-select\.lua\)").*/\1/p' ${rexExtraConfig})
         bash ${./quick-select.sh} "$lua"
+        touch "$out"
+      '';
+    rexPaneMove =
+      pkgs.runCommand "rex-pane-move-check" {
+        nativeBuildInputs = [cfg.programs.rex.package pkgs.bashInteractive pkgs.jq];
+      } ''
+        export HOME="$TMPDIR/home" XDG_RUNTIME_DIR="$TMPDIR/run"
+        mkdir -p -m 700 "$HOME" "$XDG_RUNTIME_DIR"
+        lua=$(sed -n 's/.*dofile("\([^"]*-pane-move\.lua\)").*/\1/p' ${rexExtraConfig})
+        bash ${./pane-move.sh} "$lua"
         touch "$out"
       '';
     rexBeadLabels =
