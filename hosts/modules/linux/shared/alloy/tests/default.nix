@@ -27,6 +27,8 @@
   omadaBlock = builtins.elemAt (builtins.split "loki.source.syslog \"receiver_omada\"" configText) 2;
   omadaListeners = builtins.elemAt (builtins.split "loki.relabel \"syslog\"" omadaBlock) 0;
 in {
+  systems = ["x86_64-linux" "aarch64-linux"];
+
   assertions = {
     falcon-backends-loopback = with falcon.services;
       victoriametrics.listenAddress

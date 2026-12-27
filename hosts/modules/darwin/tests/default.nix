@@ -9,6 +9,8 @@
   devMacPowerScript = devMacCfg.system.activationScripts.power.text;
   workMacPowerScript = workMacCfg.system.activationScripts.power.text;
 in {
+  systems = ["aarch64-darwin"];
+
   assertions = {
     dev-mac-power-sets-ac-no-sleep =
       lib.hasInfix

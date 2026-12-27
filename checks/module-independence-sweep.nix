@@ -16,10 +16,23 @@
     && (pkgs.stdenv.hostPlatform.isDarwin || !lib.hasPrefix "darwin/" name)
     && (pkgs.stdenv.hostPlatform.isLinux
       || !(builtins.elem name [
+        "ai/tools/hex"
+        "desktop/extensions/dunst"
+        "desktop/extensions/rofi"
+        "desktop/extensions/swayidle"
+        "desktop/extensions/swaylock"
+        "desktop/extensions/waybar"
+        "desktop/extensions/wofi"
+        "desktop/extensions/xdg-portal"
+        "desktop/tools/fcitx5"
+        "desktop/tools/imv"
+        "desktop/tools/thunar"
         "desktop/window-managers/hyprland"
         "desktop/window-managers/niri"
         "desktop/window-managers/sway"
+        "services/google-drive"
         "services/wifi"
+        "shell/tools/spotifyd"
       ]));
   # Only the caller-supplied package contract is under test; llm-agents no longer ships cass.
   cassFixture = (pkgs.writeShellScriptBin "cass" "exit 1").overrideAttrs (_: {

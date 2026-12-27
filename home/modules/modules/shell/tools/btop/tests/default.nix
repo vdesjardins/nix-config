@@ -11,7 +11,10 @@
         {
           home = {
             username = "test";
-            homeDirectory = "/home/test";
+            homeDirectory =
+              if pkgs.stdenv.hostPlatform.isDarwin
+              then "/Users/test"
+              else "/home/test";
             stateVersion = "24.11";
           };
           modules.shell.tools.btop = settings;
@@ -20,7 +23,7 @@
     }).config.programs.btop;
   native = evaluate {enable = true;};
 in {
-  systems = ["x86_64-linux"];
+  systems = ["x86_64-linux" "aarch64-darwin"];
   assertions = {
     enable-alone = native.enable && native.settings.vim_keys && !(native.settings ? color_theme);
     preserves-role-theme =

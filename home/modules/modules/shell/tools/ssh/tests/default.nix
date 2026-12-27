@@ -4,13 +4,18 @@
   pkgs,
   ...
 }: let
-  home = flake.homeConfigurations."vince@v";
+  home =
+    flake.homeConfigurations.${
+      if pkgs.stdenv.hostPlatform.isDarwin
+      then "vince@dev-mac"
+      else "vince@v"
+    };
   disabled = home.extendModules {
     modules = [{modules.shell.tools.ssh.enable = lib.mkForce false;}];
   };
   sshConfig = pkgs.writeText "ssh_config" home.config.home.file.".ssh/config".text;
 in {
-  systems = ["x86_64-linux"];
+  systems = ["x86_64-linux" "aarch64-darwin"];
 
   assertions = {
     harness-enables-ssh = home.config.modules.shell.tools.ssh.enable;
