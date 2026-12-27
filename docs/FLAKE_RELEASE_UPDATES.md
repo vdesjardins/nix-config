@@ -318,6 +318,7 @@ stable-input advancement runs inside the existing scheduled workflow:
    `assert_clean` -> `generate_commit_msg` -> `commit_and_pr` ->
    `notify_discord`. Validation first stages every change (`git add --all`):
    flake builds omit untracked files, so inspect fix attempts with `git diff HEAD`.
+   The failure notification names the targets that still fail validation.
 
 ---
 

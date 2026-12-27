@@ -352,7 +352,11 @@ handler_on:
           DIAG+="$(cat "$file")"$'\n'
         fi
       done
-      PAYLOAD=$(DIAG="$DIAG" nu -c '{content: (if ($env.DIAG | is-empty) { "**Nix Update Failed on `falcon`**\n- **Dagu:** https://dagu.kube-stack.org" } else { $"**Nix Update Failed on `falcon`**\n- **Detail:** ($env.DIAG | str trim)\n- **Dagu:** https://dagu.kube-stack.org" })} | to json --raw')
+      # Target names only: the rest of the report holds raw build logs.
+      if [ -s /var/lib/dagu/validate-issues.txt ]; then
+        DIAG+="$(sed -n 's/^FAILED STEP: /Validation failed: /p' /var/lib/dagu/validate-issues.txt)"$'\n'
+      fi
+      PAYLOAD=$(DIAG="$DIAG" nu -c '{content: (if ($env.DIAG | str trim | is-empty) { "**Nix Update Failed on `falcon`**\n- **Dagu:** https://dagu.kube-stack.org" } else { $"**Nix Update Failed on `falcon`**\n- **Detail:** ($env.DIAG | str trim)\n- **Dagu:** https://dagu.kube-stack.org" })} | to json --raw')
       curl -sfS -X POST -H 'Content-Type: application/json' -d "$PAYLOAD" "$DISCORD_WEBHOOK"
 
 ---
