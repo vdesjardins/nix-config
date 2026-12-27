@@ -11,6 +11,8 @@ File inspection and version-control commands do not require the development shel
 - Apply system configuration: `make host/apply` (this machine only; deploy falcon
   with `make falcon/apply`)
 - Build a package: `nix build '.#<package>'`
+- Run Darwin checks on `dev-mac`: `make check/darwin`
+- Run Linux and Darwin test suites: `make test/all`
 - Lint and format: `prek run -a`
 - Update packages when requested: `./infra.nu nix-update`
 
@@ -21,7 +23,10 @@ After code changes, run `prek run -a`, inspect any auto-fixes, and rerun until i
 passes. Report checks you cannot complete. Follow `.editorconfig` and the
 pre-commit configuration; these are authoritative for formatting and linting.
 Prefer targeted validation of affected packages and configurations. A build does
-not prove runtime integration works; report what was actually tested.
+not prove runtime integration works; report what was actually tested. For
+changes touching shared modules, report validation on both Linux and macOS
+(`make test/all` or the `darwin` CI job); darwin-only changes require a Mac run
+(`make check/darwin` and/or the `darwin` CI job).
 
 New modules and custom scripts/CLIs must include automated tests in
 `<module>/tests/default.nix` (automatically discovered by the flake; see

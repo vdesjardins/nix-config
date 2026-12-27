@@ -9,6 +9,7 @@ Follow these ADRs; to change a decision, supersede its ADR:
 
 - [Auto-discovered module test suites in flake checks](../../../docs/adr/0006-auto-discovered-module-tests.md)
 - [Two-layer module independence validation](../../../docs/adr/0007-two-layer-module-independence-validation.md)
+- [Hybrid macOS testing: local dev-mac plus GitHub-hosted macos-latest CI](../../../docs/adr/0021-hybrid-macos-testing-and-ci.md)
 Suite contract and current suites: [checks/README.md](../../../checks/README.md).
 
 ## Rules
@@ -28,6 +29,14 @@ Suite contract and current suites: [checks/README.md](../../../checks/README.md)
 - Test skill assets in the installed layout (Nix store file and directory
   symlinks), following `checks/skillspector/tests`.
 - Set `PYTHONDONTWRITEBYTECODE=1` when running a skill's Python tests.
+- Mark Linux-only suites with `systems = ["x86_64-linux" "aarch64-linux"]` (or
+  `lib.platforms.linux`) and darwin-only suites with
+  `systems = ["aarch64-darwin"]`. List Linux-only Home Manager modules in
+  `checks/module-independence-sweep.nix` so darwin isolation stays green.
+- Changes touching shared modules must state they were tested on both Linux and
+  macOS (`make test/all`, or report why `dev-mac` was unreachable and rely on
+  the `darwin` CI job). Darwin-only changes require a Mac run (`make
+  check/darwin` and/or the `darwin` CI job).
 
 ## Commands
 
@@ -36,6 +45,8 @@ nix develop -c prek run -a
 nix develop -c make hm/generate
 nix develop -c nix build .#checks.x86_64-linux.module-tests --no-link
 nix develop -c nix build --no-link .#checks.x86_64-linux.isolated-shell-tools-ls
+nix develop -c make check/darwin
+nix develop -c make test/all
 ```
 
 - Build affected packages and configurations only; `make host/generate` or

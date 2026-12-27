@@ -76,6 +76,27 @@ dev-mac/apply dev-mac/generate dev-mac/generate-diff:
 		bash scripts/dev-mac/apply.sh '$(@F)'
 	fi
 
+.PHONY: check/linux check/darwin test/all
+## check/linux: run Linux module tests and isolated Home Manager module sweep
+check/linux:
+	nix build --no-link '.#checks.x86_64-linux.module-tests'
+	nix develop -c python3 checks/isolated-modules.py x86_64-linux checks/isolated-modules.py
+
+## check/darwin: run aarch64-darwin module tests, isolation sweep, and dev-mac system build (locally on Darwin, or on dev-mac over SSH)
+check/darwin:
+	if [[ "$$(uname -o)" == Darwin ]]; then
+		src_dir="$(patsubst path:%,%,$(DARWIN_SOURCE))"
+		nix build --no-write-lock-file --no-link \
+			'$(DARWIN_SOURCE)#checks.aarch64-darwin.module-tests' \
+			'$(DARWIN_SOURCE)#checks.aarch64-darwin.darwin-dev-mac'
+		(cd "$$src_dir" && nix develop --no-write-lock-file '$(DARWIN_SOURCE)' -c python3 checks/isolated-modules.py aarch64-darwin checks/isolated-modules.py)
+	else
+		bash scripts/dev-mac/check.sh
+	fi
+
+## test/all: run both Linux and macOS (dev-mac) test suites
+test/all: check/linux check/darwin
+
 .PHONY: hm/install
 ## hm/install: install nix for home-manager
 hm/install:
