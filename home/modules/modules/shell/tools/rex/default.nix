@@ -247,7 +247,7 @@ in {
     paneEdgeMove.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Let Ctrl+Alt+hjkl give a pane the whole window edge when no pane lies on that side, changing its split orientation";
+      description = "Let Ctrl+Alt+hjkl insert a pane into the neighbouring column or row instead of swapping across it, and give a pane the whole window edge when no pane lies on that side";
     };
 
     writableConfig = lib.mkEnableOption "a writable runtime copy of the generated Rex configuration";
