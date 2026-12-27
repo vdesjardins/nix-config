@@ -63,3 +63,57 @@ jobs:
         shell: bash
         run: |
           nix develop -c nix build .#checks.x86_64-linux.module-tests --no-link
+
+  darwin:
+    runs-on: macos-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      HAS_TAILSCALE_OIDC: ${{ secrets.TS_OAUTH_CLIENT_ID != '' && secrets.TS_AUDIENCE != '' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Connect to Tailscale
+        id: tailscale
+        if: ${{ env.HAS_TAILSCALE_OIDC == 'true' }}
+        continue-on-error: true
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tag:github-ci
+
+      - name: Prepare Nix cache configuration
+        id: nix-cache
+        shell: bash
+        run: |
+          {
+            echo "extra-conf<<EOF"
+            if [ "${{ steps.tailscale.outcome }}" = "success" ]; then
+              echo "substituters = https://cache.nixos.org https://cache.kube-stack.org"
+              echo "extra-trusted-public-keys = cache.kube-stack.org:j4qjLg2MEE8Jn4RnmshQnMIjW+XWGMS9FJjkHM4DGSA="
+              echo "connect-timeout = 5"
+              echo "fallback = true"
+            else
+              echo "substituters = https://cache.nixos.org"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: DeterminateSystems/determinate-nix-action@v3.25.0
+        with:
+          extra-conf: ${{ steps.nix-cache.outputs.extra-conf }}
+
+      - name: Run isolated Home Manager module sweep (aarch64-darwin)
+        shell: bash
+        run: |
+          nix develop -c python3 checks/isolated-modules.py aarch64-darwin checks/isolated-modules.py
+
+      - name: Run darwin module tests and dev-mac system build
+        shell: bash
+        run: |
+          nix develop -c nix build \
+            .#checks.aarch64-darwin.module-tests \
+            .#checks.aarch64-darwin.darwin-dev-mac \
+            --no-link
