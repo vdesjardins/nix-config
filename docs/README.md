@@ -27,8 +27,9 @@ for the low-level implementation contract and JSON schemas.
 ### [Falcon Monitoring Inventory](./FALCON_MONITORING.md)
 
 Workload inventory, criticality tiers, maintenance windows, storage map,
-monitoring coverage matrix, declared-versus-runtime drift and read-only audit
-commands for the `falcon` host.
+monitoring coverage matrix, declared-versus-runtime drift, and read-only audit
+commands for the `falcon` host. The alerting sections keep the configuration
+contract and point to the operator runbooks in Obsidian.
 
 ### [Falcon Log Delivery Audit](./FALCON_LOG_DELIVERY_AUDIT.md)
 

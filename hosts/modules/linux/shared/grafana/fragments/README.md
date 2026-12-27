@@ -12,6 +12,6 @@ same file:
 - `services.grafana.provision.alerting.muteTimings.settings.muteTimings`
 
 Use `../lib/interfaces.nix` for data source UIDs, labels, severities and
-folders. See `docs/FALCON_MONITORING.md` ("Monitoring interfaces") for the
-file ownership table. Fragments contain no secrets: reference secret files
+folders. See `docs/FALCON_MONITORING.md` for the alerting contract and
+Obsidian runbook pointers. Fragments contain no secrets: reference secret files
 through Grafana `$__file{...}` expansion.

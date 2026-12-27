@@ -323,54 +323,16 @@ ssh $FALCON 'readlink /run/current-system'
 
 ## Alerting architecture and monitoring interfaces (nix-mm6.2)
 
-Constants (data source UIDs, label names, severities, folders, target labels,
-rule-data helper) live in
-`hosts/modules/linux/shared/grafana/lib/interfaces.nix`. This section records
-only what the code cannot show.
+Falcon uses Grafana-managed alerts against VictoriaMetrics and VictoriaLogs;
+see [ADR 0012](adr/0012-falcon-grafana-alerting-without-vmalert.md). Use
+[`grafana/lib/interfaces.nix`](../hosts/modules/linux/shared/grafana/lib/interfaces.nix)
+for stable datasource UIDs, folders, and labels. Alert names follow
+`<service>: <condition>`, where `service` is the lowercase `SVC-*` ID without
+the prefix. See the [fragment ownership contract](../hosts/modules/linux/shared/grafana/fragments/README.md).
 
-**Decision.** Grafana-managed alerting works on the pinned Grafana 13.4.0,
-`victoriametrics-logs-datasource` 0.34.0 (`backend` and `alerting` enabled) and
-VictoriaLogs 1.56.0. No `vmalert` or Alertmanager is added. Proof is the flake
-check `module-hosts-modules-linux-shared-grafana-check-alert-query-probe`
-(loopback fixtures: multi-service count, empty result, query failure,
-provisioned `discord` contact point; no message is sent).
-
-**Findings that constrain rules.**
-
-- Alert queries need `queryType: stats`. `statsQuery` silently returns raw lines.
-- An empty LogsQL result yields rule health `ok` and no instance. It cannot
-  detect "no logs at all", so ingestion-loss alerts (nix-mm6.12) must use
-  VictoriaMetrics series.
-- A LogsQL parse error gives rule health `error`. Set `execErrState` per rule.
-- `metric_relabel_configs` does not touch the scrape-generated `up`
-  (verified on VictoriaMetrics 1.158.0). Labels, including `instance`, are set
-  in `static_configs.labels` through `targetLabels`. The `dagu`, `victorialogs`
-  and `cadvisor` jobs now do this, so their `up` has `instance="falcon"`.
-
-**Conventions.** `service` is the lowercase `SVC-*` id without prefix. Alert
-names are `<service>: <condition>`. Probe targets (nix-mm6.7) are
-`{ service; kind = "http"|"tcp"|"dns"|"mysql"|"mqtt"|"frigate"; layer;
-url|address; expectStatus; bodyRegex; tier; labels }`
-(see "Availability probes" below).
-Collectors write the normalized log `severity` field.
-
-**File ownership.** Each track adds its own file under
-`grafana/fragments/` (auto-imported, merges into list options):
-
-| Track | File |
-| --- | --- |
-| nix-mm6.6 host metrics | `host-metrics.nix` |
-| nix-mm6.7 probes | `probes.nix` |
-| nix-mm6.8 notifications | `notifications.nix` |
-| nix-mm6.10 log alerts | `log-alerts.nix` |
-| nix-mm6.11 jobs | `jobs.nix` |
-| nix-mm6.12 pipeline | `pipeline.nix` |
-| nix-ap8.4 audit alerts | `audit.nix` |
-
-nix-mm6.4/.5 own `shared/alloy/config/`. nix-mm6.13 is a separate module.
-
-**Not verified.** Nothing was applied. Explicit data source UIDs against live
-Falcon state are untested. The Discord webhook secret belongs to nix-mm6.8.
+Use [verify-falcon-alerting](../.agents/skills/verify-falcon-alerting/SKILL.md)
+for sandbox verification, not live deployment. Operational runbooks and
+observations are in the Obsidian notes named below.
 
 ## Frigate retention and root capacity (nix-mm6.17)
 
@@ -619,126 +581,44 @@ listener change.
 
 ## Discord notifications (nix-mm6.8)
 
-Owned by `grafana/fragments/notifications.nix` (options under
-`modules.grafanaDiscordNotifications`, enabled by default) and
-`grafana/templates/discord.tmpl`. Rules stay in their own fragments.
+`grafana/fragments/notifications.nix` owns the only policy tree; its template
+renders labels and annotations, not raw logs. Rules provide `host`, `service`,
+`severity`, and `summary`; optionally provide `logs_query`,
+`logs_datasource`, and dashboard, panel, or runbook links. Keep mention
+neutralization and avoid provisioning-time expansion in the template.
+See [ADR 0014](adr/0014-falcon-discord-notifications-and-dead-man-switch.md).
 
-**Rule contract.** Alerts carry labels `host`, `service`, `severity`
-(`critical|warning|info`) and annotations `summary` (required), `runbook_url`,
-`logs_query` (a LogsQL filter; the message links Grafana Explore on
-VictoriaLogs from 30 min before the alert started to now, or to 5 min after it
-resolved) and optionally `__dashboardUid__`/`__panelId__` for dashboard and
-panel links. Message text comes only from labels, annotations and the rule
-value; raw log lines are never relayed.
+Operations use `falcon-discord` with recovery messages enabled and grouping by
+host, service, and alert name. Info is muted; configured maintenance windows
+mute warnings but not critical alerts. Security detections take the earlier
+audit route. The fragment is the source of truth for timers.
 
-**Routing.** One policy tree (only this fragment may provision policies),
-grouped by `host, service, alertname`. Timers:
+| Contact point | Falcon root Passage entry |
+| --- | --- |
+| `falcon-discord` | `hosts/falcon/grafana/discord-webhook` |
+| `falcon-audit-discord` | `hosts/falcon/grafana/audit-discord-webhook` |
 
-| Route | group_wait | group_interval | repeat |
-| --- | --- | --- | --- |
-| default | 30s | 5m | 12h |
-| `severity=critical` | 10s | 2m | 4h |
-| `severity=warning` | 1m | 10m | 24h |
-| `severity=info` | muted always (visible in Grafana, never sent) | | |
+Activation copies each configured entry into a separate Grafana-owned
+`0400` runtime file. Grafana loads it through `$__file{...}`. A failed
+lookup preserves an existing file or installs a non-delivering placeholder.
+Changed files trigger a Grafana restart. Keep webhook values out of Nix
+and the repository.
 
-Resolved notifications are sent (`disableResolveMessage = false`). Warning and
-info follow `maintenanceWindows` (Grafana time intervals, default none);
-critical is never muted by them. Ad-hoc maintenance uses a Grafana silence on
-`host`/`service`; silences survive restarts in the Grafana database.
-
-**Secret.** `passage` entry `hosts/falcon/grafana/discord-webhook` is copied by
-a NixOS activation script to `/var/lib/grafana/secrets/discord-webhook`
-(grafana:grafana, 0400, rewritten only when it changes). The contact point holds
-only `$__file{...}`, so the URL is in neither the Nix store nor the generated
-YAML; Grafana stores it encrypted and the API and logs show `<redacted>`.
-
-**Missing secret.** Grafana refuses to start when a `$__file{}` target is
-missing (verified: provisioning fails and the whole service stops), so
-activation writes `https://webhook-not-provisioned.invalid/` and warns on
-stderr. Grafana then starts, and each notification attempt logs
-`Notify for alerts failed ... no such host` and the failure shows in
-Alerting > Contact points. Nothing is sent.
-
-**Rotation.** `passage edit hosts/falcon/grafana/discord-webhook`, then
-`make falcon/apply`. Activation rewrites the file; the
-`grafana-discord-webhook.path` unit then runs `systemctl try-restart grafana`
-(Grafana reads the file only while provisioning). Revoke the old webhook in
-Discord.
-
-**Failure, retry and rate limits.** Grafana's Alertmanager retries only
-retryable HTTP errors and drops the notification after its retry window; the
-next group flush (`group_interval`) tries again while the alert still fires, and
-`repeat_interval` re-sends. Discord answers 429 with `Retry-After` per webhook
-(about 5 messages / 2 s); grouping keeps volume low and Grafana truncates
-messages to Discord's 2000 characters. A permanently failing webhook
-therefore shows as repeated warn logs and a `lastNotifyAttemptError` in
-Alerting > Contact points, not as a lost alert in Grafana.
-
-**Mentions.** The Grafana Discord integration cannot set `allowed_mentions`.
-Every label, annotation and value is passed through `reReplaceAll "@" "@\u200b"`
-in the template, which breaks `@everyone`, `@here` and `<@id>` pings from
-untrusted fields. Links and fixed text are not user-controlled. Keep
-`$` out of the template: Grafana expands it in provisioning files.
-
-**Limits.** Grafana's own `grafana_alertstate` alerts (no data / error) have no
-`severity` label and use the default route. Link hosts come from `externalUrl`
-(also sets `root_url`).
-
-**Verification.** Flake checks `module-hosts-modules-linux-shared-grafana-check-notification-probe`
-(real Grafana plus a mock Discord receiver: grouping, resolved, repeat, silence,
-info muting, mention neutralisation, redaction, missing/placeholder webhook) and
-`...-check-activation-probe` (provisioning, no rewrite, rotation, missing entry).
-Neither contacts Discord. The first live send, after `passage insert
-hosts/falcon/grafana/discord-webhook` and `make falcon/apply`, is a manual
-step needing approval.
+Owner setup, rotation, and delivery triage: Obsidian note
+`Falcon Discord alert delivery`.
 
 ## External dead-man switch (nix-mm6.13)
 
-Module: `hosts/modules/linux/shared/external-heartbeat/`
-(`modules.externalHeartbeat`, enabled on falcon). Falcon pings Healthchecks.io
-every minute from a systemd timer. Healthchecks.io owns alert delivery, so a
-Discord notification does not depend on Falcon's Grafana, DNS, or storage.
-The same service already backs the backup DAG pings, so no new vendor is
-introduced.
+`hosts/modules/linux/shared/external-heartbeat/` pings Healthchecks.io for
+`falcon-host` on each timer run and for `falcon-grafana` only when rule
+evaluations advance. `grafana/fragments/external.nix` keeps the counter
+advancing via a muted watchdog rule. Healthchecks.io handles notifications
+independently of Falcon. The outbound checks do not cover LAN, tailnet,
+or ingress-only failures.
 
-| Check | Ping condition | Detects |
-| --- | --- | --- |
-| `falcon-host` | Every run | Power loss, host crash, internet loss, timer or systemd failure |
-| `falcon-grafana` | `grafana_alerting_rule_evaluations_total` advanced since the last run | Grafana down or hung, rule scheduler stopped |
-
-**Not detected.** Tailnet-only loss and LAN or ingress reachability: the ping
-is outbound over the public internet, and Healthchecks.io cannot reach private
-endpoints. Add an inbound probe from a host outside the LAN only after an
-approved public endpoint exists.
-
-**Watchdog rule.** `grafana/fragments/external.nix` provisions an always-true
-rule, `grafana: watchdog` (severity `info`, muted by the notification policy),
-so the evaluation counter advances without any other rules. The counter resets
-when Grafana restarts, so any change counts as progress, and a missing metric
-counts as unhealthy. `modules.grafanaExternalWatchdog.enable` removes the rule.
-
-**External setup (manual, owner: repo owner).**
-
-1. In Healthchecks.io, create `falcon-host` (period 2 min, grace 3 min) and
-   `falcon-grafana` (period 5 min, grace 5 min). Free tier covers both.
-2. Add the Discord integration to both checks (Healthchecks.io's own
-   integration, so delivery works while Falcon is down).
-3. Store each ping URL with `passage insert` at
-   `hosts/falcon/external-heartbeat/host-url` and `.../grafana-url`.
-4. `make falcon/apply` (the activation script writes
-   `/var/lib/external-heartbeat/env`, mode 0600).
-
-Rotation: regenerate the check's ping URL in Healthchecks.io, update the
-passage entry, re-apply. An unset entry only disables that check and logs a
-warning.
-
-**Verification status.** Flake checks
-`module-hosts-modules-linux-shared-external-heartbeat-*` and the Grafana suite
-pass. On falcon (2026-12-23): the counter advanced and the Grafana ping was
-sent. With Grafana stopped for about 3 minutes, the Grafana ping was withheld
-while the host ping continued. After restart the ping resumed. Not tested:
-Healthchecks.io dashboard state and Discord delivery, host power loss, internet
-loss.
+Falcon root Passage entries: `hosts/falcon/external-heartbeat/host-url`
+and `hosts/falcon/external-heartbeat/grafana-url`. Owner setup, rotation,
+and historical verification: Obsidian note `Falcon external heartbeat`.
 
 ## Secrets out of plaintext and rotation decision (nix-mm6.19)
 
@@ -807,51 +687,26 @@ a real `snmp_exporter` scrape of `snmpd` using the rendered config) and the
 rotating credentials on devices/clients, and running `make falcon/apply` remain
 manual operator steps.
 
-## Audit alerting (nix-ap8.4)
+## Audit alerting (nix-ap8.4, nix-ap8.6)
 
-Owned by `grafana/fragments/audit.nix` (`modules.grafanaAuditAlerts`, enabled
-on Falcon with `expectedHosts = ["falcon" "v"]`). Per ADR 0012, rules run as
-Grafana-managed alerts directly against VictoriaLogs rather than deploying
-`vmalert` and Alertmanager, and route through the shared `falcon-discord`
-contact point (`notifications.nix`).
+`grafana/fragments/audit.nix` owns the rules and the private
+`victorialogs-audit` datasource. Keep tenant `1:0` separate from the public
+logs proxy's tenant `0:0`. Use `logs_datasource` for links to the audit
+datasource rather than the default logs tenant.
 
-**Private tenant data source.** Audit records are shipped into VictoriaLogs
-tenant `AccountID: 1, ProjectID: 0` (`audit-ingest` on TCP 19428) while the
-public `logs.kube-stack.org` proxy pins tenant `0:0`. The fragment provisions a
-dedicated `VictoriaLogs Audit` data source (`uid = "victorialogs-audit"`)
-pointing at loopback `http://127.0.0.1:9428` with `multitenancyHeaders` set to
-`1:0`. Discord `[Logs]` links honor an optional `logs_datasource` annotation so
-audit alerts open Grafana Explore on `victorialogs-audit`.
+- **Detections:** `audit_notification=event` selects
+  `falcon-audit-discord` before severity routing. The event identity is
+  rule, host, audit ID, log time, and path when present. File alerts match
+  same-host `SYSCALL` records for attribution. Do not forward raw records
+  or command arguments. The group interval exceeds the lookback so late
+  enrichment does not send a follow-up; resolved messages are disabled.
+- **Operational gaps:** the daemon-state and silent-host rules keep the
+  operations route and send recovery messages. A daemon stop record is an
+  event, not proof of a continuing outage.
+- **Coverage limit:** Alloy reads the audit log, so kernel-journal-only
+  backlog messages may not reach these rules. Discord delivery is not a
+  durable exactly-once transport.
 
-**Alert rules, severity, and expected baseline noise.** All rules live in
-folder `Falcon Security` (group `audit-security`, evaluated every 1 m,
-`execErrState = Error`). Event rules use a 15 m window (`eventWindowSeconds =
-900`, `for = 0s`, `noDataState = OK`); silent-host rules use a 60 m window
-(`silentHostWindowSeconds = 3600`, `for = 5m`, `noDataState = Alerting`) and
-ungrouped `stats count()` so zero events return `0` rather than an empty group.
-
-| UID | Rule | Severity | Trigger | Expected baseline noise |
-| --- | --- | --- | --- | --- |
-| `audit-privilege-failure` | `auditd: sudo/su failure` | `warning` | `> 0` failed `USER_AUTH`/`USER_CMD`/`USER_ACCT` for `sudo`/`sudoedit`/`su` or `audit_key=privilege_exec` with `success=no` in 15 m | Near-zero on `falcon` (passwordless `wheel` sudo); occasional mistyped password on workstation `v`. Raise threshold during `nix-ap8.5` if typos are noisy. |
-| `audit-ssh-change` | `auditd: ssh authorized_keys or sshd config changed` | `critical` | `> 0` `type=PATH` (`CREATE`/`NORMAL`/`DELETE`) on `/etc/ssh/*`, `sshd_config`, or `authorized_keys` in 15 m | Zero at steady state (`known_hosts` is excluded); expected during `make host/apply` if SSH config changes. |
-| `audit-systemd-unit-created` | `auditd: new systemd unit or timer` | `warning` | `> 0` `type=PATH` `nametype=CREATE` for `*.{service,timer,socket,path}` under watched persistence paths in 15 m | Zero at steady state; expected during `nixos-rebuild switch` / deploys when unit symlinks are recreated. |
-| `audit-kernel-module` | `auditd: kernel module loaded or unloaded` | `warning` | `> 0` `audit_key=kernel_module` syscalls in 15 m | Expected at boot and occasionally on USB hotplug, container start, or nftables reload; near-zero on steady-state `falcon`. |
-| `audit-config-or-stopped` | `auditd: config changed or daemon stopped` | `critical` | `> 0` `audit_key=audit_config`, `CONFIG_CHANGE`, `DAEMON_END`, `DAEMON_ABORT`, `DAEMON_CONFIG`, or `SERVICE_STOP` for `auditd` in 15 m | Fires on reboot (`audit-rules-nixos` loading rules and shutdown) and deploys that change audit rules; `DAEMON_ROTATE` is excluded. |
-| `audit-backlog-lost` | `auditd: backlog or daemon lost events` | `critical` | `> 0` `DAEMON_ERR`, `audit_lost=[1-9]`, `backlog limit exceeded`, `kauditd hold queue overflow`, or `dropping event` in 15 m | Zero normally; any hit indicates lost audit visibility and needs `backlogLimit` or disk-space investigation. |
-| `audit-silent-host-<h>` | `auditd: silent host (<h>)` | `warning` | `< 1` audit events in 60 m on `falcon`, 24 h on `v` (`for = 5m`) | The longer workstation window tolerates overnight shutdown or suspend; it still alerts after a full day without audit events. |
-
-**Known gap.** Kernel `audit_lost` / `backlog limit exceeded` messages are
-emitted via `printk` (kernel journal) rather than `/var/log/audit/audit.log`
-because the audit netlink queue is full when they occur. Because `audit.alloy`
-currently reads `/var/log/audit/audit.log` only (keeping Alloy's permissions
-scoped to `alloy-audit` without adding `systemd-journal` on `v`),
-`audit-backlog-lost` catches `DAEMON_ERR` in `audit.log` today and is ready for
-kernel `audit_lost` lines once kernel audit messages are collected.
-
-**Verification.** Flake checks
-`module-hosts-modules-linux-shared-grafana-assertions` and
-`module-hosts-modules-linux-shared-grafana-check-audit-alert-probe` (real
-VictoriaLogs + Grafana evaluating all 8 provisioned rules against tenant `1:0`
-fixtures, verifying positive triggers, `known_hosts`/`DAEMON_ROTATE` negative
-controls, tenant `0:0` isolation, and silent-host detection). Live firing on
-Falcon awaits deploy (`make falcon/apply`) and the 1-week review in `nix-ap8.5`.
+Noise expectations and incident triage: Obsidian note
+`Falcon audit alert triage`. Deployment observation:
+`Falcon audit notification burst - 2026-12-27`.
