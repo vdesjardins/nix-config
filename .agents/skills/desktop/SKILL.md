@@ -23,9 +23,16 @@ right.
 | Resize (fine / coarse) | `Alt+hjkl` / `Alt+Shift+hjkl` | prefix `Z` mode | yes | prefix `Z` mode | yes | yes |
 | Move (swap) | `Ctrl+Alt+hjkl` | yes | yes | yes | yes | no action exists |
 
-- In Rex only, `Ctrl+Alt+hjkl` on a pane already at that window edge gives it
-  the whole edge, which changes its split orientation (`pane-move.lua`). The
-  Herdr TUI and herdr-app have no action that does this.
+- In Rex only (`pane-move.lua`), `Ctrl+Alt+hjkl` does more than swap; the Herdr
+  TUI and herdr-app have no action for either behavior:
+  - Moving out of a column inserts the pane into the next one, never swapping
+    across. It lands beside the pane it overlaps most (first one on a tie),
+    above unless its own centre is lower. A column emptied this way gives its
+    width to the receiving one.
+  - Columns are the outermost side-by-side split around the pane. Rows behave
+    the same way only when the root split is vertical; any other stack swaps.
+  - With no neighbouring column, a pane at the window edge takes the whole edge,
+    which changes its split orientation.
 - Keep `Ctrl+Alt+h/j` excluded from fcitx5 hint triggers.
 - Moving a pane to another tab or window has no direction key.
 
