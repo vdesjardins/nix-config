@@ -56,7 +56,8 @@ def "main nix-update" [
 	}
 
 	# Local-source packages do not have upstream releases.
-	let skipped = ["kubectl-helpers", "vmBuilderImage", "skill-flux", "skill-land-it", "skill-timewarrior-efficient-entry", "desktop-session-restore", "desktop-session-restore-firefox-extension", "mcp-home-assistant", "push-cache"]
+	# herdr-tiny-fingers reads pane contents, so it is bumped by hand after review.
+	let skipped = ["kubectl-helpers", "vmBuilderImage", "skill-flux", "skill-land-it", "skill-timewarrior-efficient-entry", "desktop-session-restore", "desktop-session-restore-firefox-extension", "mcp-home-assistant", "push-cache", "agent-state-backup", "passage-env", "herdr-tiny-fingers"]
 	let results = $pkgs_to_update | where { |package| $package not-in $skipped } | each { |package|
 		print $"Updating package: ($package)"
         try {
