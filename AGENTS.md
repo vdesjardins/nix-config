@@ -105,6 +105,7 @@ Read the matching skill before changing an area:
 - Window managers, keybindings, terminals:
   `.agents/skills/desktop/SKILL.md`
 - The falcon server: `.agents/skills/falcon/SKILL.md`
+- Verify Falcon alert delivery: `.agents/skills/verify-falcon-alerting/SKILL.md`
 - Updaters, Dagu workflows, CI: `.agents/skills/automation/SKILL.md`
 
 ADRs linked from a skill are binding. Before reporting a change as done, check
