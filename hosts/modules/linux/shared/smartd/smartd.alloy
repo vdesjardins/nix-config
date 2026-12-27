@@ -1,0 +1,22 @@
+prometheus.scrape "smartd" {
+  targets = [{"__address__" = "127.0.0.1:9633", "host" = "@host@", "instance" = "@host@", "service" = "smartd"}]
+  job_name = "smartctl"
+  scrape_interval = "1m"
+  forward_to = [prometheus.relabel.smartd.receiver]
+}
+
+prometheus.relabel "smartd" {
+  forward_to = [otelcol.receiver.prometheus.smartd.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex = "@smartMetricNames@"
+    action = "keep"
+  }
+}
+
+otelcol.receiver.prometheus "smartd" {
+  output {
+    metrics = [otelcol.processor.memory_limiter.relay.input]
+  }
+}

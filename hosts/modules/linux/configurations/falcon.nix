@@ -85,6 +85,7 @@ in {
     atuinServer.enable = true;
     esphome.enable = true;
     grafanaEsphomeAlerts.enable = true;
+    grafanaSmartAlerts.enable = true;
     availabilityProbes.enable = true;
 
     auditd = {
@@ -142,6 +143,7 @@ in {
       enable = true;
       desktopNotify = false;
       discordWebhookPassageEntry = "hosts/${hostname}/smartd/discord-webhook";
+      metricsCollector = "victoriametrics";
     };
   };
 

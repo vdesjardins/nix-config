@@ -43,6 +43,8 @@
   };
 
   monitoredFlags = lib.concatStringsSep " " (
+    # smartd logs on every poll, but -M daily throttles the exec notification
+    # per device and warning type; the persistent state survives restarts.
     [
       "-a"
       "-m"
@@ -58,9 +60,18 @@
       cfg.schedule
     ]
   );
+  smartMetricNames = "smartctl_device_(smart_status|critical_warning|media_errors(_total)?|available_spare(_threshold)?|temperature|percentage_used)";
 in {
+  imports = [../alloy/options.nix];
+
   options.modules.smartd = {
     enable = lib.mkEnableOption "proactive SMART disk health monitoring and alerting via smartd";
+
+    metricsCollector = lib.mkOption {
+      type = lib.types.nullOr (lib.types.enum ["victoriametrics" "alloy"]);
+      default = null;
+      description = "Collector for the loopback SMART exporter. Alloy requires the local OTLP relay.";
+    };
 
     desktopNotify = lib.mkOption {
       type = lib.types.bool;
@@ -114,39 +125,77 @@ in {
         install -d -m 700 -o root -g root /var/lib/smartd
         DISCORD_WEBHOOK="$(${pkgs.passage}/bin/passage ${lib.escapeShellArg cfg.discordWebhookPassageEntry} 2>/dev/null || true)"
         if [ -z "$DISCORD_WEBHOOK" ]; then
-          echo "Warning: passage secret ${cfg.discordWebhookPassageEntry} not found; smartd Discord alerts disabled until provisioned." >&2
+          echo "Warning: passage secret ${cfg.discordWebhookPassageEntry} not found; keeping any existing smartd Discord configuration." >&2
+        else
+          discord_env_tmp="$(mktemp ${managedDiscordEnvFile}.XXXXXX)"
+          printf 'DISCORD_WEBHOOK=%s\n' "$DISCORD_WEBHOOK" > "$discord_env_tmp"
+          mv -f "$discord_env_tmp" ${managedDiscordEnvFile}
         fi
-        cat << EOF > ${managedDiscordEnvFile}
-        DISCORD_WEBHOOK=$DISCORD_WEBHOOK
-        EOF
-        chown root:root ${managedDiscordEnvFile}
-        chmod 600 ${managedDiscordEnvFile}
       '';
     };
 
-    services.smartd = {
-      enable = true;
-      autodetect = true;
-      # Keep running when no SMART-capable devices are present (e.g. Raspberry Pi SD card)
-      # and persist state across reboots so scheduled self-tests stay on cadence.
-      extraOptions = [
-        "-q"
-        "never"
-        "-s"
-        "/var/lib/smartd/smartd."
-      ];
-      defaults.monitored = monitoredFlags;
-      # Disable upstream's built-in notification wrapper so smartd invokes our
-      # unified smartd-notify script (journal + wall + optional D-Bus + optional Discord).
-      notifications = {
-        mail.enable = lib.mkForce false;
-        wall.enable = lib.mkForce false;
-        x11.enable = lib.mkForce false;
-        systembus-notify.enable = lib.mkForce false;
+    services = {
+      prometheus.exporters.smartctl = lib.mkIf (cfg.metricsCollector != null) {
+        enable = true;
+        listenAddress = "127.0.0.1";
+        port = 9633;
+        maxInterval = "2m";
       };
-    };
 
-    services.systembus-notify.enable = lib.mkIf cfg.desktopNotify true;
+      victoriametrics.prometheusConfig.scrape_configs = lib.mkIf (cfg.metricsCollector == "victoriametrics") [
+        {
+          job_name = "smartctl";
+          scrape_interval = "1m";
+          static_configs = [
+            {
+              targets = ["127.0.0.1:9633"];
+              labels = {
+                host = config.networking.hostName;
+                instance = config.networking.hostName;
+                service = "smartd";
+              };
+            }
+          ];
+          # Only ship alert inputs, not the device info metric with serial numbers.
+          metric_relabel_configs = [
+            {
+              source_labels = ["__name__"];
+              regex = smartMetricNames;
+              action = "keep";
+            }
+          ];
+        }
+      ];
+
+      alloy.extraConfigFiles.smartd = lib.mkIf (cfg.metricsCollector == "alloy") (pkgs.replaceVars ./smartd.alloy {
+        inherit smartMetricNames;
+        host = config.networking.hostName;
+      });
+
+      smartd = {
+        enable = true;
+        autodetect = true;
+        # Keep running when no SMART-capable devices are present (e.g. Raspberry Pi SD card)
+        # and persist state across reboots so scheduled self-tests stay on cadence.
+        extraOptions = [
+          "-q"
+          "never"
+          "-s"
+          "/var/lib/smartd/smartd."
+        ];
+        defaults.monitored = monitoredFlags;
+        # Disable upstream's built-in notification wrapper so smartd invokes our
+        # unified smartd-notify script (journal + wall + optional D-Bus + optional Discord).
+        notifications = {
+          mail.enable = lib.mkForce false;
+          wall.enable = lib.mkForce false;
+          x11.enable = lib.mkForce false;
+          systembus-notify.enable = lib.mkForce false;
+        };
+      };
+
+      systembus-notify.enable = lib.mkIf cfg.desktopNotify true;
+    };
 
     systemd.services.smartd.serviceConfig.StateDirectory = "smartd";
   };

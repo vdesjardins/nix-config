@@ -141,6 +141,11 @@ in {
           routes = [
             {
               receiver = contactPointName;
+              object_matchers = [["service" "=" "smartd"]];
+              repeat_interval = "24h";
+            }
+            {
+              receiver = contactPointName;
               object_matchers = [["severity" "=" "critical"]];
               group_wait = "10s";
               group_interval = "2m";
