@@ -65,7 +65,7 @@ jobs:
           nix develop -c nix build .#checks.x86_64-linux.module-tests --no-link
 
   darwin:
-    runs-on: macos-latest
+    runs-on: macos-15
     permissions:
       contents: read
     steps:
