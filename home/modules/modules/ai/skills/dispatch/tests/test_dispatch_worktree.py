@@ -649,7 +649,7 @@ class TestTrackerResolver(unittest.TestCase):
 
 
 class TestTicketDispatch(unittest.TestCase):
-    def _setup(self, base: Path, bd_exit: int = 0):
+    def _setup(self, base: Path, bd_exit: int = 0, *, dependencies=()):
         repo, _ = _make_git_repo_with_remote(base)
         bin_dir = base / "fake-bin"
         bin_dir.mkdir()
@@ -664,7 +664,7 @@ class TestTicketDispatch(unittest.TestCase):
             record
             + f"""
 if sys.argv[1] == "show":
-    print(json.dumps([{{"title": "Do it", "description": "Body text"}}]))
+    print(json.dumps([{{"id": sys.argv[2], "status": "open", "title": "Do it", "description": "Body text", "dependencies": {list(dependencies)!r}}}]))
 elif sys.argv[1] == "update":
     sys.stderr.write("already claimed by someone\\n")
     sys.exit({bd_exit})
@@ -706,6 +706,43 @@ if sys.argv[2] == "view":
         if not log.exists():
             return []
         return [json.loads(x) for x in log.read_text().splitlines()]
+
+    def test_explicit_ad_hoc_dispatch_ignores_scheduler_capacity(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo, env, _ = self._setup(Path(td))
+            env["DISPATCH_MAX_ACTIVE"] = "1"
+            for name in ("first", "second"):
+                code, data = self._run(
+                    ["--repo", str(repo), "--name", name, "--task", "One-off task"],
+                    env,
+                )
+                self.assertEqual(code, dw.EXIT_OK, data)
+                self.assertTrue(data["worktree_created"])
+                git_dir = _git(
+                    Path(data["worktree_path"]), "rev-parse", "--absolute-git-dir"
+                ).stdout.strip()
+                self.assertFalse((Path(git_dir) / "dispatch.json").exists())
+
+    def test_explicit_bead_dispatch_leaves_dependency_checks_to_scheduler(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo, env, log = self._setup(
+                Path(td),
+                dependencies=(
+                    {
+                        "id": "nix-blocker",
+                        "status": "open",
+                        "dependency_type": "blocks",
+                    },
+                ),
+            )
+            code, data = self._run(
+                ["--repo", str(repo), "--ticket", "nix-abc", "--tracker", "beads"], env
+            )
+            self.assertEqual(code, dw.EXIT_OK, data)
+            self.assertTrue(data["claimed"])
+            calls = self._calls(log)
+            self.assertEqual([call[0] for call in calls], ["bd", "bd", "rex"])
+            self.assertEqual(calls[0], ["bd", "show", "nix-abc", "--json"])
 
     def test_beads_claim_before_launch(self) -> None:
         with tempfile.TemporaryDirectory() as td:
