@@ -81,7 +81,7 @@
     };
 
     pi = {
-      url = "github:earendil-works/pi/v1.11.0";
+      url = "github:earendil-works/pi/v1.12.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -106,7 +106,7 @@
     };
 
     leaf = {
-      url = "github:DeepanshuMishraa/leaf/v0.22.1";
+      url = "github:DeepanshuMishraa/leaf/v0.22.3";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 

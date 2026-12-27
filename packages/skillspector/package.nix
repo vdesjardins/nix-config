@@ -37,6 +37,9 @@ in
     # Relax strict version pins that differ slightly from nixpkgs python313Packages
     pythonRelaxDeps = true;
 
+    # WAITING(skillspector): The 2.14.0 source still declares 2.13.9 metadata.
+    nativeBuildInputs = [python313Packages.pyprojectVersionPatchHook];
+
     build-system = with python313Packages; [hatchling];
 
     dependencies =

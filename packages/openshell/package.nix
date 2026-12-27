@@ -34,7 +34,18 @@ rustPlatform.buildRustPackage (finalAttrs: {
   buildInputs = [
     aws-lc
     sqlite
-    z3
+    # z3 5 replaced the sequence string solver with the incomplete nseq one, which
+    # returns "unknown" for policy globs that the prover must decide.
+    # WAITING(z3 > 5.5.0): Return to the nixpkgs z3 once the parity tests pass with it.
+    ((z3.override {pythonBindings = false;}).overrideAttrs (_: {
+      version = "4.13.4";
+      src = fetchFromGitHub {
+        owner = "Z3Prover";
+        repo = "z3";
+        tag = "z3-4.13.4";
+        hash = "sha256-8hWXCr6IuNVKkOegEmWooo5jkdmln9nU7wI8T882BSE=";
+      };
+    }))
   ];
 
   nativeCheckInputs = [

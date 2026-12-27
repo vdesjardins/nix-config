@@ -54,7 +54,9 @@ in {
 
   checks = {
     # The pinned NixOS nftables module syntax-checks this derivation at build time.
-    falcon-ingress-rules = builtins.elemAt falcon.systemd.services.nftables.serviceConfig.ExecStart 1;
+    falcon-ingress-rules = pkgs.runCommand "falcon-ingress-rules" {} ''
+      cp ${pkgs.lib.last (pkgs.lib.splitString " " (builtins.elemAt falcon.systemd.services.nftables.serviceConfig.ExecStart 1))} $out
+    '';
 
     omada-udp-ingest =
       pkgs.runCommand "alloy-omada-udp-ingest" {
