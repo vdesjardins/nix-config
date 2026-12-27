@@ -40,6 +40,10 @@ Without discipline, agents under time pressure:
 
 ## The 5-Step Efficient Entry Workflow
 
+Set `skill_dir` to the absolute path of the installed directory containing
+this `SKILL.md`. Run the bundled scripts from that directory so they work
+regardless of the current project directory.
+
 ### Step 1: Query Existing Tags BEFORE Entering New Data
 
 ```bash
@@ -57,8 +61,11 @@ tags you've been using.
 **Scenario:** You have 5 minutes before a meeting. Log 3 activities today.
 
 ```bash
-# Find exact tag names from similar recent work
-timew export :day | grep -o '"tags":\[[^]]*\]' | head -5
+# List exact tag names used today
+(cd "$skill_dir" && ./scripts/tag_analyzer.py --period day --format table)
+
+# If unsure of a spelling, search tag history using the name you remember
+(cd "$skill_dir" && ./scripts/tag_fuzzy_search.py 'code-review' --format list)
 
 # Then use those EXACT names when entering new entries
 timew start 9am development project-alpha
@@ -106,23 +113,21 @@ Reuse what you know.
 ### Step 5: Bulk Verify Before Friday EOD
 
 ```bash
-# See all tags you've used this week
-timew tags :week
-
-# Look for duplicates, typos, variations
-# (e.g., "dev" vs "development", "alpha" vs "project-alpha")
-
-# Check for placeholder tags you forgot about
-timew summary :week
+# Review weekly tag usage for duplicates, typos, and placeholders
+(cd "$skill_dir" && ./scripts/tag_report.py --period week --format report)
 ```
 
-**Fix discovered duplicates:**
+Use fuzzy matches as suggestions, not proof that two tags mean the same thing.
+Once you've verified that `dev` should be `development`, list this week's
+intervals tagged `dev` and check their IDs:
 
 ```bash
-# Find all entries with misspelled tag
-timew export :week | grep -o '"dev"'
+timew summary :week :ids dev
+```
 
-# Modify entries to use correct tag
+Replace `@5` with a verified interval ID:
+
+```bash
 timew tag @5 development
 timew untag @5 dev
 ```
@@ -149,10 +154,10 @@ timew untag @5 dev
 ## When Each Step Takes Under 1 Minute
 
 - **Step 1 (Query tags):** 5 seconds → `timew tags :week`
-- **Step 2 (Copy tags):** 10 seconds → `timew export :day | grep tags`
+- **Step 2 (Copy tags):** 10 seconds → scan today's analyzer table
 - **Step 3 (Query pattern):** 10 seconds → `timew report SIMILAR_DAY`
 - **Step 4 (Fill gaps):** 30 seconds → 3-4 `timew track` commands
-- **Step 5 (Verify):** 20 seconds → `timew tags :week` and scan for typos
+- **Step 5 (Verify):** 20 seconds → scan the weekly tag report
 
 **Total for a complete backfill + gap fill:** ~2 minutes instead of 10+
 minutes of guessing and fixing.
