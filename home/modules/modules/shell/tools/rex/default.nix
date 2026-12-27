@@ -262,7 +262,7 @@ in {
       enable = lib.mkOption {
         type = lib.types.bool;
         default = pkgs.stdenv.hostPlatform.isLinux;
-        description = "Label Rex sessions whose label matches a Beads issue ID as '<id> · <repo> · <title>'";
+        description = "Label Rex sessions whose label matches a Beads issue ID as '<id> · <title>'";
       };
     };
   };
@@ -403,7 +403,7 @@ in {
         cfg.server.enable && cfg.beadLabels.enable && pkgs.stdenv.hostPlatform.isLinux
       ) {
         Unit = {
-          Description = "Label Rex sessions with Beads ID, repository, and title";
+          Description = "Label Rex sessions with Beads ID and title";
           After = ["rex.service"];
           PartOf = ["rex.service"];
           # The watcher exits whenever the server goes away, and must keep retrying.
@@ -416,7 +416,6 @@ in {
             "do"
             "${./bead-session-labels.lua}"
             "--all"
-            "git=${lib.getExe pkgs.git}"
             "bd=${lib.getExe pkgs.beads}"
           ];
           Restart = "always";
