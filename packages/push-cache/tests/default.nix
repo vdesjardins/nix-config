@@ -12,14 +12,14 @@ in {
     pre-push-hook = let
       hook = flake.checks.${system}.pre-commit-check.config.hooks.push-cache;
     in
-      if system == "x86_64-linux"
+      if builtins.elem system ["x86_64-linux" "aarch64-darwin"]
       then
         hook.enable
         && hook.stages == ["pre-push"]
         && hook.always_run
         && hook.verbose
         && !hook.pass_filenames
-        && lib.hasSuffix "/bin/push-cache --best-effort .#checks.x86_64-linux.module-tests" hook.entry
+        && lib.hasSuffix "/bin/push-cache --best-effort .#checks.${system}.module-tests" hook.entry
       else !hook.enable;
 
     upload-account-unprivileged =

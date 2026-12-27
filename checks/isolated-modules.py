@@ -45,7 +45,15 @@ def evaluate(system, groups):
       attempt = builtins.tryEval (builtins.deepSeq r.violations r.violations);
     in if attempt.success then attempt.value else [{{rule = "EVAL_ERROR"; message = "unexpected evaluation failure";}}]) ({selected})"""
     proc = subprocess.run(
-        ["nix", "eval", "--json", ".#lib.isolationResults", "--apply", expr],
+        [
+            "nix",
+            "eval",
+            "--no-write-lock-file",
+            "--json",
+            ".#lib.isolationResults",
+            "--apply",
+            expr,
+        ],
         stdout=subprocess.PIPE,
     )
     if proc.returncode:
@@ -84,6 +92,7 @@ def main(system, files):
             [
                 "nix",
                 "eval",
+                "--no-write-lock-file",
                 "--json",
                 ".#lib.isolationGroups",
                 "--apply",

@@ -20,7 +20,10 @@
           {
             home = {
               username = "test";
-              homeDirectory = "/home/test";
+              homeDirectory =
+                if pkgs.stdenv.hostPlatform.isDarwin
+                then "/Users/test"
+                else "/home/test";
               stateVersion = "24.11";
             };
             modules.ai.skills.coding-agent-search = {enable = skill;} // lib.optionalAttrs skill {inherit package;};
@@ -41,7 +44,7 @@
   path = prefix: "${prefix}/skills/coding-agent-search/SKILL.md";
   disabled = evaluate false false [];
 in {
-  systems = ["x86_64-linux"];
+  systems = ["x86_64-linux" "aarch64-darwin"];
   assertions = {
     missing-agent-emits-no-files =
       !(builtins.hasAttr (path ".agents") noPeers.home.file)

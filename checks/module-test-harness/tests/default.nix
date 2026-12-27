@@ -3,7 +3,7 @@
   pkgs,
   ...
 }: {
-  systems = ["x86_64-linux"];
+  systems = ["x86_64-linux" "aarch64-darwin"];
 
   checks = {
     unit = pkgs.runCommand "module-test-harness-unit" {nativeBuildInputs = [pkgs.python3];} ''

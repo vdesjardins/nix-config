@@ -15,7 +15,10 @@
           {
             home = {
               username = "test";
-              homeDirectory = "/home/test";
+              homeDirectory =
+                if pkgs.stdenv.hostPlatform.isDarwin
+                then "/Users/test"
+                else "/home/test";
               stateVersion = "24.11";
             };
             modules.ai.skills.tmux = {inherit enable;};
@@ -49,7 +52,7 @@
   disabled = evaluate false codex;
   target = ".agents/skills/tmux";
 in {
-  systems = ["x86_64-linux"];
+  systems = ["x86_64-linux" "aarch64-darwin"];
   assertions = {
     absent-recipient = !(builtins.hasAttr target alone.home.file) && !(alone.home.file ? ".pi/agent/skills/tmux") && !(alone.xdg.configFile ? "opencode/skills/tmux");
     only-requested-recipient = builtins.hasAttr target composed.home.file && !(composed.home.file ? ".claude/skills/tmux");

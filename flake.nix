@@ -364,10 +364,10 @@
               };
               rumdl.enable = true;
               push-cache = {
-                # CI only builds the x86_64-linux checks.
-                enable = system == "x86_64-linux";
+                # Push closures built on the host platform for the corresponding CI job.
+                enable = builtins.elem system ["x86_64-linux" "aarch64-darwin"];
                 name = "push CI closures to the binary cache";
-                entry = "${self.packages.${system}.push-cache}/bin/push-cache --best-effort .#checks.x86_64-linux.module-tests";
+                entry = "${self.packages.${system}.push-cache}/bin/push-cache --best-effort .#checks.${system}.module-tests";
                 stages = ["pre-push"];
                 always_run = true;
                 pass_filenames = false;
@@ -391,6 +391,9 @@
         }
         // isolation.${system}.checks
         // testsAttrs
+        // lib.optionalAttrs (system == "aarch64-darwin") {
+          darwin-dev-mac = self.darwinConfigurations.dev-mac.system;
+        }
     );
   };
 }

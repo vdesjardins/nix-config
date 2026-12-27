@@ -17,7 +17,10 @@
         {
           home = {
             username = "test";
-            homeDirectory = "/home/test";
+            homeDirectory =
+              if pkgs.stdenv.hostPlatform.isDarwin
+              then "/Users/test"
+              else "/home/test";
             stateVersion = "24.11";
           };
           modules.shell.tools.openssl.enable = enable;
@@ -28,7 +31,7 @@
     }).config.xdg.configFile;
   absent = cfg: builtins.all (name: !(builtins.hasAttr name cfg)) files;
 in {
-  systems = ["x86_64-linux"];
+  systems = ["x86_64-linux" "aarch64-darwin"];
   assertions = {
     no-source-less-files-without-zsh = absent (evaluate true false);
     no-files-with-tools-disabled = absent (evaluate false true);
