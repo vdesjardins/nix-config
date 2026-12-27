@@ -71,6 +71,21 @@ required entry with `passage show <entry> >/dev/null` in that user's environment
 Do not put identities, entry contents, or private store URLs in commands shared
 with others, in the Nix store, or in the flake source.
 
+## Power management
+
+`dev-mac` configures AC power (`pmset -c`) during system activation so the
+machine stays awake and reachable over Tailscale and SSH while plugged in
+(`sleep 0`, `displaysleep 10`, `womp 1`, `tcpkeepalive 1`, `powernap 1`).
+Battery power (`-b`) is left untouched so it can sleep normally, and
+`disablesleep` is intentionally not used.
+
+Because `dev-mac` is a MacBook Pro, closing the lid on AC still puts it to
+sleep unless an external display is connected (clamshell mode) or an active
+`caffeinate` assertion is held. After applying, verify the live settings with
+`pmset -g` and `pmset -g custom`. If `pmset -g` still reports
+`SleepDisabled 1` from an earlier manual override, run
+`sudo pmset -a disablesleep 0` to restore normal battery sleep.
+
 ## Roll back
 
 Before applying, record the current generation on the Mac with
