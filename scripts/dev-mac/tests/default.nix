@@ -1,9 +1,18 @@
 {pkgs, ...}: {
-  checks.transport =
-    pkgs.runCommand "dev-mac-transport" {
-      nativeBuildInputs = [pkgs.bash pkgs.jq];
-    } ''
-      bash ${./transport.sh} ${../apply.sh}
-      touch "$out"
-    '';
+  checks = {
+    transport =
+      pkgs.runCommand "dev-mac-transport" {
+        nativeBuildInputs = [pkgs.bash pkgs.jq];
+      } ''
+        bash ${./transport.sh} ${../apply.sh}
+        touch "$out"
+      '';
+    check-transport =
+      pkgs.runCommand "dev-mac-check-transport" {
+        nativeBuildInputs = [pkgs.bash pkgs.jq];
+      } ''
+        bash ${./check-transport.sh} ${../check.sh}
+        touch "$out"
+      '';
+  };
 }

@@ -86,6 +86,12 @@ behavior separately: a module that never contributes anything can pass.
 # All discovered suites supported on this platform:
 nix develop -c nix build .#checks.x86_64-linux.module-tests --no-link
 
+# Darwin checks on dev-mac over Tailscale (or locally on Darwin):
+nix develop -c make check/darwin
+
+# Both Linux and Darwin test suites:
+nix develop -c make test/all
+
 # List individual module and package checks:
 nix develop -c nix eval --json .#checks.x86_64-linux --apply builtins.attrNames
 
@@ -99,9 +105,11 @@ Path-name collisions fail rather than overwriting a suite. The aggregate links
 all discovered checks into one output. Assertion outputs contain their results
 as JSON; failures name the suite and failed assertions.
 
-`.github/workflows/test.yaml` runs the x86-64 Linux aggregate on pushes and pull
-requests targeting `main`. Other systems have their own flake checks but are not
-run by that Linux CI job. Existing package `passthru.tests` discovery is unchanged.
+`.github/workflows/test.yaml` runs both the `x86_64-linux` aggregate on
+`ubuntu-latest` and the `aarch64-darwin` checks (`isolated-modules.py`,
+`checks.aarch64-darwin.module-tests`, and `checks.aarch64-darwin.darwin-dev-mac`)
+on `macos-latest` on pushes and pull requests targeting `main`. Existing package
+`passthru.tests` discovery is unchanged.
 
 ## Current suites
 
