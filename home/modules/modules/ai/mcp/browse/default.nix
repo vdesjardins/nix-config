@@ -31,10 +31,10 @@ in {
       {
         package = buildFirefoxXpiAddon {
           pname = "opencode-browse";
-          version = "0.5.1";
+          version = "0.5.2";
           addonId = "browse@anoma.ly";
-          url = "https://addons.mozilla.org/firefox/downloads/file/5423987/opencode_browse-0.5.1.xpi";
-          sha256 = "de6602b5a3de5414d51f49e9498e935c4de5064f23f2d20597c109395781c2d9";
+          url = "https://addons.mozilla.org/firefox/downloads/file/5457891/opencode_browse-0.5.2.xpi";
+          sha256 = "d4136e1b5d0476d1dcf2f3ee866964179349237c87eae290fda929eabaf3b028";
           meta.platforms = lib.platforms.all;
         };
         area = "navbar";

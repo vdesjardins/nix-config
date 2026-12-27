@@ -1,6 +1,19 @@
 _inputs: _final: prev: {
   pythonPackagesExtensions =
     prev.pythonPackagesExtensions
+    ++ [
+      (_pyFinal: pyPrev: {
+        # WAITING(langchain-openai): Use the SDK's httpx2 timeout type in the caching test.
+        langchain-openai = pyPrev.langchain-openai.overridePythonAttrs (old: {
+          postPatch =
+            (old.postPatch or "")
+            + ''
+              substituteInPlace tests/unit_tests/chat_models/test_base.py \
+                --replace-fail 'timeout=httpx.Timeout(' 'timeout=httpx2.Timeout('
+            '';
+        });
+      })
+    ]
     ++ prev.lib.optional prev.stdenv.hostPlatform.isDarwin (_pyFinal: pyPrev: {
       libtmux = pyPrev.libtmux.overridePythonAttrs (old: {
         preCheck =
@@ -14,6 +27,18 @@ _inputs: _final: prev: {
     });
 
   commitizen = prev.commitizen.overrideAttrs (old: {
+    # WAITING(commitizen): Drop the stale deprecated upper bound once upstream allows 3.x.
+    pythonRelaxDeps = (old.pythonRelaxDeps or []) ++ ["deprecated"];
+    # Pytest 9 uses parameter names for long string IDs; preserve the existing snapshots.
+    postPatch =
+      (old.postPatch or "")
+      + ''
+        snapshots=tests/commands/test_changelog_command
+        cp "$snapshots"/test_breaking_change_content_v1_beta_*_n_nfooter_content_.md \
+          "$snapshots/test_breaking_change_content_v1_beta_commit_message0_.md"
+        cp "$snapshots"/test_breaking_change_content_v1_beta_*_n_nbody_content_*.md \
+          "$snapshots/test_breaking_change_content_v1_beta_commit_message1_.md"
+      '';
     disabledTests = (old.disabledTests or []) ++ ["test_invalid_command"];
   });
 
