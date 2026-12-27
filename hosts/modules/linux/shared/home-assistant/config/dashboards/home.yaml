@@ -204,23 +204,44 @@ views:
             icon: mdi:air-conditioner
             tap_action:
               action: navigate
-              navigation_path: /air-conditionning
+              navigation_path: /dashboard-home/climate
             grid_options: &shortcut
               columns: 3
               rows: 2
+          - type: button
+            name: Security
+            icon: mdi:cctv
+            tap_action:
+              action: navigate
+              navigation_path: /dashboard-home/security
+            grid_options: *shortcut
           - type: button
             name: Vacuums
             icon: mdi:robot-vacuum
             tap_action:
               action: navigate
-              navigation_path: /dashboard-vaccuum
+              navigation_path: /dashboard-home/vacuums
             grid_options: *shortcut
           - type: button
             name: Energy
             icon: mdi:lightning-bolt
             tap_action:
               action: navigate
-              navigation_path: /energy
+              navigation_path: /dashboard-home/energy
+            grid_options: *shortcut
+          - type: button
+            name: Media
+            icon: mdi:speaker
+            tap_action:
+              action: navigate
+              navigation_path: /dashboard-home/media
+            grid_options: *shortcut
+          - type: button
+            name: House
+            icon: mdi:server-network
+            tap_action:
+              action: navigate
+              navigation_path: /dashboard-home/house
             grid_options: *shortcut
           - type: button
             name: Map
@@ -338,3 +359,428 @@ views:
             grid_options:
               columns: full
               rows: auto
+
+  - title: Security
+    path: security
+    icon: mdi:cctv
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Front door
+            icon: mdi:doorbell-video
+          - type: picture-entity
+            entity: camera.doorbell
+            name: Front door
+            show_state: false
+            camera_view: auto
+            grid_options:
+              columns: full
+          - type: tile
+            entity: binary_sensor.front_door_person
+            name: Person
+            color: red
+          - type: tile
+            entity: binary_sensor.front_door_visitor
+            name: Visitor
+            color: red
+          - type: tile
+            entity: binary_sensor.front_door_vehicle
+            name: Vehicle
+            color: red
+          - type: tile
+            entity: binary_sensor.front_door_pet
+            name: Pet
+            color: red
+          - type: tile
+            entity: image.doorbell_person
+            name: Last person
+            grid_options:
+              columns: full
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Backyard
+            icon: mdi:pine-tree
+          - type: picture-entity
+            entity: camera.backyard
+            name: Backyard
+            show_state: false
+            camera_view: auto
+            grid_options:
+              columns: full
+          - type: tile
+            entity: binary_sensor.backyard_person
+            name: Person
+            color: red
+          - type: tile
+            entity: binary_sensor.backyard_vehicle
+            name: Vehicle
+            color: red
+          - type: tile
+            entity: binary_sensor.backyard_animal
+            name: Animal
+            color: red
+          - type: tile
+            entity: light.backyard_floodlight
+            name: Floodlight
+          - type: tile
+            entity: image.backyard_person
+            name: Last person
+            grid_options:
+              columns: full
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Detection
+            icon: mdi:motion-sensor
+          - type: tile
+            entity: switch.doorbell_detect
+            name: Front detection
+          - type: tile
+            entity: switch.backyard_detect
+            name: Back detection
+          - type: tile
+            entity: switch.doorbell_recordings
+            name: Front recording
+          - type: tile
+            entity: switch.backyard_recordings
+            name: Back recording
+          - type: tile
+            entity: binary_sensor.doorbell_fire_alarm_sound
+            name: Fire alarm (front)
+          - type: tile
+            entity: binary_sensor.backyard_fire_alarm_sound
+            name: Fire alarm (back)
+
+  - title: Vacuums
+    path: vacuums
+    icon: mdi:robot-vacuum
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Basement
+            icon: mdi:home-floor-b
+          - type: tile
+            entity: vacuum.roomba
+            name: Vacuum
+            features:
+              - type: vacuum-commands
+                commands: [start_pause, stop, return_home, locate]
+            grid_options:
+              columns: full
+          - type: tile
+            entity: sensor.roomba_battery
+            name: Battery
+          - type: tile
+            entity: binary_sensor.roomba_bin_full
+            name: Bin full
+          - type: tile
+            entity: sensor.roomba_tank_level
+            name: Tank
+          - type: tile
+            entity: sensor.roomba_dock_tank_level
+            name: Dock tank
+          - type: tile
+            entity: sensor.roomba_successful_missions
+            name: Successful runs
+          - type: tile
+            entity: sensor.roomba_failed_missions
+            name: Failed runs
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Kitchen
+            icon: mdi:silverware-fork-knife
+          - type: tile
+            entity: vacuum.roomba_plus_505_combo
+            name: Vacuum
+            features:
+              - type: vacuum-commands
+                commands: [start_pause, stop, return_home, locate]
+            grid_options:
+              columns: full
+          - type: tile
+            entity: select.roomba_plus_505_combo_clean_mode
+            name: Clean mode
+            features:
+              - type: select-options
+            grid_options:
+              columns: full
+          - type: tile
+            entity: sensor.roomba_plus_505_combo_battery
+            name: Battery
+          - type: tile
+            entity: sensor.roomba_plus_505_combo_battery_charge_state
+            name: Charging
+          - type: tile
+            entity: sensor.roomba_plus_505_combo_operational_state
+            name: Status
+          - type: tile
+            entity: sensor.roomba_plus_505_combo_operational_error
+            name: Error
+
+  - title: Energy
+    path: energy
+    icon: mdi:lightning-bolt
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Car charger
+            icon: mdi:ev-station
+          - type: tile
+            entity: sensor.tesla_wall_connector_status
+            name: Status
+          - type: tile
+            entity: binary_sensor.tesla_wall_connector_vehicle_connected
+            name: Car plugged in
+          - type: tile
+            entity: sensor.tesla_wall_connector_total_power
+            name: Power
+          - type: tile
+            entity: sensor.tesla_wall_connector_session_energy
+            name: This session
+          - type: tile
+            entity: sensor.tesla_wall_connector_energy
+            name: Lifetime
+          - type: tile
+            entity: sensor.tesla_wall_connector_handle_temperature
+            name: Handle temperature
+          - type: button
+            name: Energy panel
+            icon: mdi:lightning-bolt
+            tap_action:
+              action: navigate
+              navigation_path: /energy
+            grid_options:
+              columns: full
+              rows: 2
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Charging history
+            icon: mdi:chart-bar
+          - type: statistics-graph
+            title: Energy per day
+            chart_type: bar
+            days_to_show: 30
+            period: day
+            stat_types: [change]
+            entities:
+              - entity: sensor.tesla_wall_connector_energy
+                name: Charged
+            grid_options:
+              columns: full
+              rows: auto
+          - type: history-graph
+            title: Power (24 hours)
+            hours_to_show: 24
+            entities:
+              - entity: sensor.tesla_wall_connector_total_power
+                name: Power
+            grid_options:
+              columns: full
+              rows: auto
+
+  - title: Media
+    path: media
+    icon: mdi:speaker
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: TV
+            icon: mdi:television
+          - type: tile
+            entity: media_player.family_tv_remote
+            name: Family TV
+            features: &player
+              - type: media-player-playback
+              - type: media-player-volume-slider
+            grid_options:
+              columns: full
+          - type: tile
+            entity: media_player.family_tv
+            name: Family TV cast
+            features: *player
+            grid_options:
+              columns: full
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Speakers
+            icon: mdi:speaker
+          - type: tile
+            entity: media_player.family_speaker
+            name: Family room
+            features: *player
+            grid_options:
+              columns: full
+          - type: tile
+            entity: media_player.kitchen_display
+            name: Kitchen display
+            features: *player
+            grid_options:
+              columns: full
+          - type: tile
+            entity: media_player.office_speaker
+            name: Office
+            features: *player
+            grid_options:
+              columns: full
+          - type: tile
+            entity: media_player.masters_speaker
+            name: Master bedroom
+            features: *player
+            grid_options:
+              columns: full
+          - type: tile
+            entity: media_player.bedroom_2_speaker
+            features: *player
+            grid_options:
+              columns: full
+          - type: tile
+            entity: media_player.bedroom_3_speaker
+            features: *player
+            grid_options:
+              columns: full
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Speaker groups
+            icon: mdi:speaker-multiple
+          - type: tile
+            entity: media_player.all_places
+            name: Everywhere
+            features: *player
+            grid_options:
+              columns: full
+          - type: tile
+            entity: media_player.basement_and_kitchen
+            name: Basement & kitchen
+            features: *player
+            grid_options:
+              columns: full
+
+  - title: House
+    path: house
+    icon: mdi:server-network
+    type: sections
+    max_columns: 4
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Network
+            icon: mdi:wifi
+          - type: tile
+            entity: sensor.controller_home_device_status
+            name: Controller
+          - type: tile
+            entity: update.controller_home_firmware
+            name: Controller firmware
+          - type: tile
+            entity: sensor.ap_east_device_status
+            name: East AP
+          - type: tile
+            entity: update.ap_east_firmware
+            name: East AP firmware
+          - type: tile
+            entity: sensor.ap_east_cpu_usage
+            name: East AP CPU
+          - type: tile
+            entity: sensor.ap_east_memory_usage
+            name: East AP memory
+          - type: tile
+            entity: sensor.ap_west_device_status
+            name: West AP
+          - type: tile
+            entity: update.ap_west_firmware
+            name: West AP firmware
+          - type: tile
+            entity: sensor.ap_west_cpu_usage
+            name: West AP CPU
+          - type: tile
+            entity: sensor.ap_west_memory_usage
+            name: West AP memory
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Printer
+            icon: mdi:printer
+          - type: tile
+            entity: sensor.office_hl_3170cdw_printer_status
+            name: Status
+            grid_options:
+              columns: full
+          - type: tile
+            entity: binary_sensor.office_hl_3170cdw_paper_jam
+            name: Paper jam
+          - type: tile
+            entity: binary_sensor.office_hl_3170cdw_no_paper
+            name: Out of paper
+          - type: tile
+            entity: binary_sensor.office_hl_3170cdw_door_open
+            name: Door open
+          - type: tile
+            entity: binary_sensor.office_hl_3170cdw_no_toner
+            name: Out of toner
+          - type: tile
+            entity: sensor.hl_3170cdw_black_toner_remaining
+            name: Black toner
+          - type: tile
+            entity: sensor.hl_3170cdw_cyan_toner_remaining
+            name: Cyan toner
+          - type: tile
+            entity: sensor.hl_3170cdw_magenta_toner_remaining
+            name: Magenta toner
+          - type: tile
+            entity: sensor.hl_3170cdw_yellow_toner_remaining
+            name: Yellow toner
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Printer wear
+            icon: mdi:cog
+          - type: tile
+            entity: sensor.hl_3170cdw_black_drum_remaining_lifetime
+            name: Black drum
+          - type: tile
+            entity: sensor.hl_3170cdw_cyan_drum_remaining_lifetime
+            name: Cyan drum
+          - type: tile
+            entity: sensor.hl_3170cdw_magenta_drum_remaining_lifetime
+            name: Magenta drum
+          - type: tile
+            entity: sensor.hl_3170cdw_yellow_drum_remaining_lifetime
+            name: Yellow drum
+          - type: tile
+            entity: sensor.hl_3170cdw_belt_unit_remaining_lifetime
+            name: Belt unit
+          - type: tile
+            entity: sensor.hl_3170cdw_fuser_remaining_lifetime
+            name: Fuser
+          - type: tile
+            entity: sensor.hl_3170cdw_pf_kit_1_remaining_lifetime
+            name: Paper feed kit
+          - type: tile
+            entity: sensor.hl_3170cdw_page_counter
+            name: Pages printed

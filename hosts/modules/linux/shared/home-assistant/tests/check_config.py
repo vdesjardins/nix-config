@@ -86,6 +86,22 @@ assert not [e for e in used if e.startswith("climate.")]
 
 views = {view["path"]: view for view in dashboard["views"]}
 assert len(views) == len(dashboard["views"]), "duplicate view paths"
+assert set(views) == {
+    "home",
+    "climate",
+    "security",
+    "vacuums",
+    "energy",
+    "media",
+    "house",
+}
+linked = {
+    node["navigation_path"].removeprefix("/dashboard-home/")
+    for node in walk(dashboard)
+    if isinstance(node, dict)
+    and str(node.get("navigation_path", "")).startswith("/dashboard-home/")
+}
+assert linked == set(views) - {"home"}, f"broken or missing shortcuts: {linked}"
 assert "climate" in views, "missing climate detail view"
 climate_view = views["climate"]
 assert climate_view["type"] == "sections"
@@ -156,3 +172,13 @@ assert render(summary, [("climate", "fan_only")]) == "1 of 1 on · fan only"
 playing = sensors["Media Playing"]["state"]
 assert render(playing, [("media_player", "off")]) == "0"
 assert render(playing, [("media_player", "playing"), ("light", "playing")]) == "1"
+
+# These rooms are named after people: the card must not override the name set in
+# Home Assistant, which keeps it out of this repository.
+private_rooms = {
+    node["entity"]: node
+    for node in walk(dashboard)
+    if isinstance(node, dict) and ".bedroom_" in str(node.get("entity", ""))
+}
+assert private_rooms, "no bedroom cards found"
+assert not [e for e, card in private_rooms.items() if "name" in card]
