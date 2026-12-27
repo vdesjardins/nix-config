@@ -12,6 +12,9 @@ diagnostics=(env PYTHONPATH=scripts/flake-release-updater python3 -P -s -m flake
 trap 'echo "Validation infrastructure failed (line $LINENO)" >> "$issues"' ERR
 : >"$log"
 rm -f "$state"/validate-step-*.log
+# A git flake omits untracked files, so stage fixes that add new ones.
+# Not --intent-to-add: `git stash create` below fails on those entries.
+git add --all
 if [[ $mode == validate ]]; then
 	rm -f "$failed"
 fi

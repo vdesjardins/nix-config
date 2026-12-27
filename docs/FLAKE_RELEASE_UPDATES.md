@@ -316,7 +316,8 @@ stable-input advancement runs inside the existing scheduled workflow:
 6. `check_changes` -> `validate` (`prek run -a` + `falcon`/`v` NixOS and
    Home Manager builds) -> `pi_fix_1..3` (only on validation/package issues) ->
    `assert_clean` -> `generate_commit_msg` -> `commit_and_pr` ->
-   `notify_discord`.
+   `notify_discord`. Validation first stages every change (`git add --all`):
+   flake builds omit untracked files, so inspect fix attempts with `git diff HEAD`.
 
 ---
 

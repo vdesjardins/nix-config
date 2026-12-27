@@ -888,6 +888,8 @@ target=${!#}; target=${target##*/}; echo "$target" >> calls
         return subprocess.run(cmd, cwd=tmp_path, env=env, check=check)
 
     run("git", "init", "-q")
+    # Production keeps state and build roots outside the checkout.
+    (tmp_path / ".git/info/exclude").write_text("state/\ncalls\nformatted\n")
     (tmp_path / "sample").write_text("original\n")
     (tmp_path / "lock").touch()
     run("git", "add", "sample", "lock")
@@ -926,6 +928,41 @@ target=${!#}; target=${target##*/}; echo "$target" >> calls
         "v-system",
         "vince-v-home",
     ]
+
+
+def test_validation_sees_files_created_by_fixes(tmp_path: Path) -> None:
+    """A git flake omits untracked files, so a fix in a new file would not be built."""
+    (tmp_path / "scripts").symlink_to(REPO_ROOT / "scripts")
+    state = tmp_path / "state"
+    state.mkdir()
+    stub = tmp_path / "nix"
+    stub.write_text(
+        f"#!{shutil.which('bash')}\n"
+        "[[ $1 == develop ]] || git ls-files --error-unmatch overlay.nix\n"
+    )
+    stub.chmod(0o755)
+    env = {
+        **os.environ,
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "DAGU_VALIDATION_STATE": str(state),
+        "DAGU_VALIDATION_ROOTS": str(tmp_path / "roots"),
+    }
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, env=env, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=t@example.org"]
+        + ["commit", "-qm", "fixture", "--allow-empty"],
+        cwd=tmp_path,
+        env=env,
+        check=True,
+    )
+    (state / "failed-step.txt").write_text("vince-falcon-home\n")
+    (tmp_path / "overlay.nix").touch()
+
+    script = str(REPO_ROOT / "scripts/flake-release-updater/validate.sh")
+    result = subprocess.run(["bash", script, "revalidate"], cwd=tmp_path, env=env)
+
+    assert result.returncode == 0
+    assert (state / "failed-step.txt").read_text() == ""
 
 
 def test_dag_explicitly_uses_bash_shell() -> None:
