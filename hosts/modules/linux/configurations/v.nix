@@ -32,6 +32,11 @@ in {
 
   networking.hostName = hostname;
 
+  # Avoid waiting for wired DHCP during workstation boot, which stalls
+  # graphical.target and greetd's Type=idle timeout. tailscaled is the only
+  # system consumer of network-online.target on host v and rebinds on LinkChange.
+  systemd.network.wait-online.enable = false;
+
   # Keep images on the docker subvolume, out of /home. The daemon runs as the
   # user, so it needs to traverse the root-owned mount point.
   virtualisation.docker.rootless.daemon.settings.data-root = "/var/lib/docker/${username}";
