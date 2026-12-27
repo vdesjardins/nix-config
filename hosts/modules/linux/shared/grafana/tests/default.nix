@@ -103,6 +103,8 @@
   auditGroup = lib.findFirst (g: g.name == "audit-security") null auditHost.services.grafana.provision.alerting.rules.settings.groups;
   auditDs = lib.findFirst (d: d.uid == ifaces.datasources.auditLogs) null auditHost.services.grafana.provision.datasources.settings.datasources;
   falconAuditGroup = lib.findFirst (g: g.name == "audit-security") null flake.nixosConfigurations.falcon.config.services.grafana.provision.alerting.rules.settings.groups;
+  smartHost = evalHost [{modules.grafanaSmartAlerts.enable = true;}];
+  smartGroup = lib.findFirst (g: g.name == "smartd") null smartHost.services.grafana.provision.alerting.rules.settings.groups;
   auditFragmentText = builtins.readFile ../fragments/audit.nix;
   withEsphomeAlerts = evalHost [{modules.grafanaEsphomeAlerts.enable = true;}];
   esphomeGroup = builtins.head (builtins.filter (g: g.name == "esphome") withEsphomeAlerts.services.grafana.provision.alerting.rules.settings.groups);
@@ -142,6 +144,20 @@ in {
       (builtins.head (builtins.head base.services.grafana.provision.alerting.rules.settings.groups).rules).labels.severity
       == "info"
       && noWatchdog.services.grafana.provision.alerting.rules.settings == null;
+
+    smart-alerts-opt-in-and-follow-contract =
+      !(lib.any (g: g.name == "smartd") base.services.grafana.provision.alerting.rules.settings.groups)
+      && builtins.length smartGroup.rules == 6
+      && lib.all (r: r.labels.service == "smartd" && !(r.labels ? host) && r.noDataState == "OK" && r.annotations.summary != "") smartGroup.rules;
+
+    smart-route-repeats-daily-and-resolves = let
+      route = builtins.head policy.routes;
+    in
+      route.object_matchers
+      == [["service" "=" "smartd"]]
+      && route.repeat_interval == "24h"
+      && route.receiver == (builtins.head alerting.contactPoints.settings.contactPoints).name
+      && !receiver.disableResolveMessage;
 
     esphome-alerts-opt-in-and-follow-contract =
       !(lib.any (g: g.name == "esphome") base.services.grafana.provision.alerting.rules.settings.groups)
@@ -320,6 +336,19 @@ in {
         bash ${./alert-query-probe.sh} | tee log
         ! grep -q '^FAIL' log
         touch $out
+      '';
+
+    smart-alert-probe = let
+      inherit (pkgs) grafana;
+    in
+      pkgs.runCommand "grafana-smart-alert-probe" {
+        nativeBuildInputs = [grafana pkgs.victoriametrics pkgs.curl pkgs.jq pkgs.bash];
+        GRAFANA_HOME = "${grafana}/share/grafana";
+        PROM_PLUGIN_DIR = "${pkgs.grafanaPlugins.prometheus}";
+        PROV_RULES = asJson "smart-rules" {groups = [smartGroup];};
+      } ''
+        bash ${./smart-alert-probe.sh}
+        touch "$out"
       '';
 
     audit-alert-probe = let

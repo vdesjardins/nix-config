@@ -33,6 +33,10 @@
     };
   };
 
+  workstation = flake.nixosConfigurations.v.config;
+  falcon = flake.nixosConfigurations.falcon.config;
+  smartScrape = lib.findFirst (job: job.job_name == "smartctl") null falcon.services.victoriametrics.prometheusConfig.scrape_configs;
+
   smartdNotifyTest = pkgs.writeShellApplication {
     name = "smartd-notify-test";
     runtimeInputs = with pkgs; [
@@ -53,13 +57,38 @@ in {
     disabled-leaves-smartd-off = !disabledCfg.services.smartd.enable;
     disabled-leaves-systembus-notify-off = !disabledCfg.services.systembus-notify.enable;
 
+    metrics-are-opt-in =
+      !disabledCfg.services.prometheus.exporters.smartctl.enable
+      && !enabledCfg.services.prometheus.exporters.smartctl.enable
+      && !(enabledCfg.services.alloy.extraConfigFiles ? smartd);
+
+    workstation-wires-passage-and-alloy =
+      workstation.services.alloy.enable
+      && workstation.services.alloy.extraConfigFiles ? smartd
+      && workstation.modules.smartd.discordWebhookPassageEntry == "hosts/v/smartd/discord-webhook"
+      && lib.hasInfix "/var/lib/smartd/discord.env" workstation.system.activationScripts.smartd-secrets.text;
+
+    exporters-are-loopback-only = lib.all (host: let
+      exporter = host.services.prometheus.exporters.smartctl;
+    in
+      exporter.enable && exporter.listenAddress == "127.0.0.1" && exporter.port == 9633) [workstation falcon];
+
+    falcon-scrapes-smart-with-stable-labels-and-allowlist =
+      (builtins.head smartScrape.static_configs).labels.host
+      == "falcon"
+      && (builtins.head smartScrape.static_configs).targets == ["127.0.0.1:9633"]
+      && (builtins.head smartScrape.metric_relabel_configs).action == "keep"
+      && builtins.match (builtins.head smartScrape.metric_relabel_configs).regex "smartctl_device" == null;
+
     enabled-turns-on-smartd = enabledCfg.services.smartd.enable;
     enabled-uses-autodetect-and-never-quit =
       enabledCfg.services.smartd.autodetect
       && builtins.elem "-q" enabledCfg.services.smartd.extraOptions
       && builtins.elem "never" enabledCfg.services.smartd.extraOptions;
     enabled-persists-state-directory =
-      enabledCfg.systemd.services.smartd.serviceConfig.StateDirectory == "smartd";
+      enabledCfg.systemd.services.smartd.serviceConfig.StateDirectory
+      == "smartd"
+      && lib.hasInfix "-s /var/lib/smartd/smartd." enabledCfg.systemd.services.smartd.serviceConfig.ExecStart;
     enabled-configures-daily-exec-and-schedule =
       lib.hasInfix "-M daily -M exec " enabledCfg.services.smartd.defaults.monitored
       && lib.hasInfix "-s (S/../.././02|L/../../7/04)" enabledCfg.services.smartd.defaults.monitored;
@@ -75,6 +104,15 @@ in {
       headlessPassageCfg.system.activationScripts ? smartd-secrets
       && lib.hasInfix "hosts/home-server/smartd/discord-webhook" headlessPassageCfg.system.activationScripts.smartd-secrets.text;
   };
+
+  checks.smartd-alloy-pipeline =
+    pkgs.runCommand "test-smartd-alloy-pipeline" {
+      nativeBuildInputs = [pkgs.grafana-alloy pkgs.victoriametrics pkgs.python3 pkgs.curl pkgs.jq];
+      ALLOY_CONFIG = workstation.services.alloy.configPath;
+    } ''
+      bash ${./alloy-probe.sh}
+      touch "$out"
+    '';
 
   checks.smartd-notify-runtime = pkgs.runCommand "test-smartd-notify" {} ''
     set -euo pipefail

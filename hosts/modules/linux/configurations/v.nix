@@ -61,7 +61,11 @@ in {
       };
     };
     hangCapture.enable = true;
-    smartd.enable = true;
+    smartd = {
+      enable = true;
+      discordWebhookPassageEntry = "hosts/${hostname}/smartd/discord-webhook";
+      metricsCollector = "alloy";
+    };
     otelRelay.enable = true;
   };
 
