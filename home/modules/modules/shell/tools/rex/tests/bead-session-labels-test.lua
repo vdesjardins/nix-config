@@ -68,11 +68,7 @@ assert_eq(M.is_bead_id("bd-a1b2"), true, "bd prefix")
 assert_eq(M.is_bead_id("my_proj-9z.1"), true, "underscore prefix")
 assert_eq(M.is_bead_id("chief-of-staff"), false, "multi-hyphen non-bead name")
 assert_eq(M.is_bead_id("work"), false, "single word")
-assert_eq(
-    M.is_bead_id("nix-4xn.2 \194\183 nix-config \194\183 Verify backups"),
-    false,
-    "already formatted"
-)
+assert_eq(M.is_bead_id("nix-4xn.2 \194\183 Verify backups"), false, "already formatted")
 assert_eq(M.is_bead_id("nix-5e0 custom"), false, "contains space")
 assert_eq(M.is_bead_id("nix-5e0."), false, "trailing dot")
 assert_eq(M.is_bead_id(""), false, "empty")
@@ -91,7 +87,7 @@ do
     assert_eq(id, nil, "arbitrary suffix rejected")
     assert_eq(agent, nil, "arbitrary suffix has no agent")
 
-    id, agent = M.parse_bead_label("nix-4xn.2 (agy) \194\183 nix-config \194\183 Verify backups")
+    id, agent = M.parse_bead_label("nix-4xn.2 (agy) \194\183 Verify backups")
     assert_eq(id, nil, "already formatted suffixed label rejected")
 end
 
@@ -105,74 +101,40 @@ assert_eq(M.sanitize_text("a\0b\127c"), "a b c", "sanitize NUL/DEL")
 
 -- 3. format_label
 assert_eq(
-    M.format_label("nix-4xn.2", "nix-config", "Verify backups"),
-    "nix-4xn.2 \194\183 nix-config \194\183 Verify backups",
+    M.format_label("nix-4xn.2", "Verify backups"),
+    "nix-4xn.2 \194\183 Verify backups",
     "standard format"
 )
 assert_eq(
-    M.format_label("nix-4xn.2", nil, "Verify backups"),
-    "nix-4xn.2 \194\183 Verify backups",
-    "missing repo omits repo segment"
+    M.format_label("nix-4xn.2 (agy)", "Verify backups"),
+    "nix-4xn.2 (agy) \194\183 Verify backups",
+    "suffixed format"
 )
+assert_eq(M.format_label("nix-4xn.2", "   "), "nix-4xn.2", "blank title returns id")
 
--- Truncation preserves ID and repo, truncates title, stays <= 128 bytes and valid UTF-8.
+-- Truncation preserves ID, truncates title, stays <= 128 bytes and valid UTF-8.
 local long_title = string.rep("Verify backup integrity ", 10)
-local truncated = M.format_label("nix-4xn.2", "nix-config", long_title)
+local truncated = M.format_label("nix-4xn.2", long_title)
 assert(#truncated <= 128, "truncated label must be <= 128 bytes, got " .. #truncated)
 assert(is_valid_utf8(truncated), "truncated ASCII label must be valid UTF-8")
-assert(
-    truncated:sub(1, #"nix-4xn.2 \194\183 nix-config \194\183 ")
-        == "nix-4xn.2 \194\183 nix-config \194\183 ",
-    "ID and repo preserved"
-)
+assert(truncated:sub(1, #"nix-4xn.2 \194\183 ") == "nix-4xn.2 \194\183 ", "ID preserved")
 assert(truncated:sub(-3) == "\226\128\166", "truncated title ends with ellipsis")
 
 -- Multi-byte UTF-8 boundary check: 4-byte emoji repeated across the 128-byte boundary.
 local utf8_title = string.rep("\240\159\154\128", 40) -- 🚀 x 40 (160 bytes)
-local utf8_truncated = M.format_label("nix-5e0", "nix-config", utf8_title)
+local utf8_truncated = M.format_label("nix-5e0", utf8_title)
 assert(#utf8_truncated <= 128, "UTF-8 label must be <= 128 bytes")
 assert(is_valid_utf8(utf8_truncated), "UTF-8 label must never split a code point")
 assert(utf8_truncated:sub(1, #"nix-5e0") == "nix-5e0", "ID never truncated")
 
--- Unusually long repo still preserves full ID.
-local long_repo = string.rep("r", 120)
-local repo_truncated = M.format_label("nix-4xn.2", long_repo, "Verify backups")
-assert(#repo_truncated <= 128, "long repo label must be <= 128 bytes")
-assert(is_valid_utf8(repo_truncated), "long repo label must be valid UTF-8")
-assert(repo_truncated:sub(1, #"nix-4xn.2") == "nix-4xn.2", "ID never truncated even with huge repo")
+-- Tight byte limit with no room for ellipsis returns just the ID.
+assert_eq(
+    M.format_label("nix-4xn.2", "Verify backups", #"nix-4xn.2" + 4),
+    "nix-4xn.2",
+    "tight limit falls back to ID"
+)
 
--- 4. repo_name_from_remote
-assert_eq(
-    M.repo_name_from_remote("https://github.com/vdesjardins/nix-config.git\n"),
-    "nix-config",
-    "https .git"
-)
-assert_eq(
-    M.repo_name_from_remote("https://github.com/vdesjardins/nix-config/"),
-    "nix-config",
-    "https trailing slash"
-)
-assert_eq(
-    M.repo_name_from_remote("git@github.com:vdesjardins/nix-config.git"),
-    "nix-config",
-    "scp-like ssh"
-)
-assert_eq(
-    M.repo_name_from_remote("ssh://git@github.com/vdesjardins/nix-config.git"),
-    "nix-config",
-    "ssh url"
-)
-assert_eq(M.repo_name_from_remote("/srv/git/local-repo.git"), "local-repo", "local path")
-
--- 5. repo_name_from_common_dir
-assert_eq(
-    M.repo_name_from_common_dir("/home/vince/projects/nix-config/.git\n"),
-    "nix-config",
-    "normal .git"
-)
-assert_eq(M.repo_name_from_common_dir("/srv/bare/my-repo.git"), "my-repo", "bare .git")
-
--- 6. extract_bead_title
+-- 4. extract_bead_title
 assert_eq(
     M.extract_bead_title({ { id = "nix-5e0", title = "Verify backups" } }, "nix-5e0"),
     "Verify backups",
@@ -199,7 +161,7 @@ assert_eq(
     "blank title rejected"
 )
 
--- 7. Mock Rex controller tests
+-- 5. Mock Rex controller tests
 local function make_mock_rex()
     local handlers = {}
     local timers = {}
@@ -309,20 +271,18 @@ local function make_mock_rex()
     return mock
 end
 
--- 7a. Startup scan + session_created + non-bead preservation + fallback repo name
+-- 5a. Startup scan + session_created + non-bead preservation
 do
     local env = make_mock_rex()
     env.add_session("s1", "nix-4xn.2", "/wt/nix-config/nix-4xn.2")
     env.add_session("s2", "chief-of-staff", "/home/vince")
     env.add_session("s3", "quiet-meadow", "/wt/nix-config/nix-4xn.2")
-    env.add_session(
-        "s4",
-        "nix-111 \194\183 nix-config \194\183 Already labeled",
-        "/wt/nix-config/nix-111"
-    )
+    env.add_session("s4", "nix-111 \194\183 Already labeled", "/wt/nix-config/nix-111")
+    env.add_session("s8", "RepWise", "/home/vince/projects/RepWise")
 
-    env.set_exec(function(argv, exec_opts)
-        if argv[1] == "bd" and argv[2] == "show" then
+    env.set_exec(function(argv)
+        assert(argv[1] == "bd", "expected only bd commands, got " .. tostring(argv[1]))
+        if argv[2] == "show" then
             if argv[3] == "nix-4xn.2" then
                 return {
                     ok = true,
@@ -337,17 +297,6 @@ do
                 }
             end
             return { ok = false, code = 1, stdout = "", stderr = "not found" }
-        elseif argv[1] == "git" and argv[4] == "remote" then
-            if exec_opts == nil and argv[3] == "/wt/nix-config/nix-4xn.2" then
-                return {
-                    ok = true,
-                    code = 0,
-                    stdout = "https://github.com/vdesjardins/nix-config.git\n",
-                }
-            end
-            return { ok = false, code = 2, stdout = "" }
-        elseif argv[1] == "git" and argv[4] == "rev-parse" then
-            return { ok = true, code = 0, stdout = "/home/vince/projects/local-only/.git\n" }
         end
         return { ok = false, code = 1, stdout = "" }
     end)
@@ -359,10 +308,11 @@ do
 
     assert_eq(
         env.get_label("s1"),
-        "nix-4xn.2 \194\183 nix-config \194\183 Verify backups",
+        "nix-4xn.2 \194\183 Verify backups",
         "startup labels bead session"
     )
     assert_eq(env.get_label("s2"), "chief-of-staff", "startup leaves non-bead session untouched")
+    assert_eq(env.get_label("s8"), "RepWise", "startup leaves named project session untouched")
     assert_eq(
         env.get_label("s3"),
         "quiet-meadow",
@@ -370,12 +320,12 @@ do
     )
     assert_eq(
         env.get_label("s4"),
-        "nix-111 \194\183 nix-config \194\183 Already labeled",
+        "nix-111 \194\183 Already labeled",
         "startup leaves already-formatted session untouched"
     )
     assert_eq(ctrl.manual["s1"], nil, "own set_label does not mark session as manually renamed")
 
-    -- New session without immediate cwd: retries via rex.after and falls back to git-common-dir.
+    -- New session without immediate cwd: retries via rex.after.
     env.add_session("s5", "nix-5e0", nil)
     env.emit(
         "session_created",
@@ -388,8 +338,8 @@ do
     env.run_timers()
     assert_eq(
         env.get_label("s5"),
-        "nix-5e0 \194\183 local-only \194\183 Label Rex sessions",
-        "delayed retry labels session using git-common-dir fallback"
+        "nix-5e0 \194\183 Label Rex sessions",
+        "delayed retry labels session without repo name"
     )
 
     -- User manually renames s1 -> marked manual.
@@ -427,7 +377,7 @@ do
     )
     assert_eq(
         env.get_label("s7"),
-        "nix-4xn.2 (agy) \194\183 nix-config \194\183 Verify backups",
+        "nix-4xn.2 (agy) \194\183 Verify backups",
         "suffixed bead session keeps agent in formatted label"
     )
 
@@ -437,7 +387,7 @@ do
     assert_eq(ctrl.managed["s1"], nil, "managed cleared on destroy")
 end
 
--- 8. Direct `rex do` autostart must return nil (not a table of functions).
+-- 6. Direct `rex do` autostart must return nil (not a table of functions).
 do
     local env = make_mock_rex()
     _G.REX_BEAD_LABELS_NO_AUTOSTART = nil

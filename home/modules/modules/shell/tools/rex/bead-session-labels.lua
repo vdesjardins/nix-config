@@ -1,5 +1,6 @@
 -- Label Rex sessions whose initial label is a Beads issue ID as:
---   <bead id> · <repo> · <bead title>
+--   <bead id> · <bead title>
+-- (or `<bead id> (<agent>) · <bead title>` when an agent suffix is present).
 --
 -- Designed to run continuously via `rex do bead-session-labels.lua --all`, and
 -- also loadable with `dofile` in Lua 5.1 tests when `rex` is not defined (or
@@ -101,12 +102,11 @@ function M.parse_bead_label(label)
     return nil, nil
 end
 
--- Format `<bead id> · <repo> · <bead title>` within `max_bytes` (default 128).
--- Always truncates the title first (and repo only if needed), never the ID.
-function M.format_label(bead_id, repo, title, max_bytes)
+-- Format `<bead id> · <bead title>` within `max_bytes` (default 128).
+-- Always truncates the title, never the ID.
+function M.format_label(bead_id, title, max_bytes)
     local limit = max_bytes or MAX_LABEL_BYTES
     local id = M.sanitize_text(bead_id)
-    local clean_repo = M.sanitize_text(repo)
     local clean_title = M.sanitize_text(title)
 
     if id == "" then
@@ -118,96 +118,20 @@ function M.format_label(bead_id, repo, title, max_bytes)
     end
 
     if clean_title == "" then
-        if clean_repo == "" then
-            return id
-        end
-        local full = id .. SEPARATOR .. clean_repo
-        if #full <= limit then
-            return full
-        end
-        local budget = limit - #id - #SEPARATOR
-        if budget <= #ELLIPSIS then
-            return id
-        end
-        return id .. SEPARATOR .. truncate_with_ellipsis(clean_repo, budget)
+        return id
     end
 
-    if clean_repo == "" then
-        local prefix = id .. SEPARATOR
-        local full = prefix .. clean_title
-        if #full <= limit then
-            return full
-        end
-        local budget = limit - #prefix
-        if budget <= #ELLIPSIS then
-            return id
-        end
-        return prefix .. truncate_with_ellipsis(clean_title, budget)
-    end
-
-    local prefix = id .. SEPARATOR .. clean_repo .. SEPARATOR
+    local prefix = id .. SEPARATOR
     local full = prefix .. clean_title
     if #full <= limit then
         return full
     end
 
-    local title_budget = limit - #prefix
-    if title_budget > #ELLIPSIS then
-        return prefix .. truncate_with_ellipsis(clean_title, title_budget)
+    local budget = limit - #prefix
+    if budget <= #ELLIPSIS then
+        return id
     end
-
-    -- Fallback if repo itself is unusually long: keep full ID and fit title.
-    local min_title = #ELLIPSIS + 1
-    local repo_budget = limit - #id - #SEPARATOR - #SEPARATOR - min_title
-    if repo_budget > #ELLIPSIS then
-        local short_repo = truncate_with_ellipsis(clean_repo, repo_budget)
-        local short_prefix = id .. SEPARATOR .. short_repo .. SEPARATOR
-        return short_prefix .. truncate_with_ellipsis(clean_title, limit - #short_prefix)
-    end
-
-    local no_repo_prefix = id .. SEPARATOR
-    local no_repo_budget = limit - #no_repo_prefix
-    if no_repo_budget > #ELLIPSIS then
-        return no_repo_prefix .. truncate_with_ellipsis(clean_title, no_repo_budget)
-    end
-
-    return id
-end
-
--- Extract the repository name from a Git remote URL (HTTPS, SSH, scp-like, or
--- local path).
-function M.repo_name_from_remote(url)
-    local cleaned = M.sanitize_text(url)
-    if cleaned == "" then
-        return nil
-    end
-    cleaned = cleaned:gsub("/+$", "")
-    cleaned = cleaned:gsub("%.git$", "")
-    local name = cleaned:match("([^/:]+)$")
-    if name and name ~= "" then
-        return name
-    end
-    return nil
-end
-
--- Extract the repository name from `git rev-parse --path-format=absolute
--- --git-common-dir`.
-function M.repo_name_from_common_dir(path)
-    local cleaned = M.sanitize_text(path)
-    if cleaned == "" then
-        return nil
-    end
-    cleaned = cleaned:gsub("/+$", "")
-    if cleaned:match("/%.git$") then
-        cleaned = cleaned:gsub("/%.git$", "")
-    else
-        cleaned = cleaned:gsub("%.git$", "")
-    end
-    local name = cleaned:match("([^/]+)$")
-    if name and name ~= "" then
-        return name
-    end
-    return nil
+    return prefix .. truncate_with_ellipsis(clean_title, budget)
 end
 
 -- Extract a bead's title from decoded `bd show <id> --json` output.
@@ -245,7 +169,6 @@ end
 function M.new_controller(opts)
     opts = opts or {}
     local api = opts.rex or _G.rex
-    local git_bin = opts.git_bin or "git"
     local bd_bin = opts.bd_bin or "bd"
     local max_attempts = opts.max_attempts or 5
     local retry_delay = opts.retry_delay or 0.3
@@ -302,33 +225,6 @@ function M.new_controller(opts)
         return nil
     end
 
-    local function resolve_repo_name(cwd)
-        local remote = exec_cmd({ git_bin, "-C", cwd, "remote", "get-url", "origin" })
-        if remote then
-            local name = M.repo_name_from_remote(remote)
-            if name then
-                return name
-            end
-        end
-
-        local common_dir = exec_cmd({
-            git_bin,
-            "-C",
-            cwd,
-            "rev-parse",
-            "--path-format=absolute",
-            "--git-common-dir",
-        })
-        if common_dir then
-            local name = M.repo_name_from_common_dir(common_dir)
-            if name then
-                return name
-            end
-        end
-
-        return nil
-    end
-
     local function resolve_bead_title(cwd, bead_id)
         local stdout = exec_cmd({ bd_bin, "show", bead_id, "--json" }, cwd)
         if not stdout or stdout == "" then
@@ -381,14 +277,13 @@ function M.new_controller(opts)
             return false
         end
 
-        local repo = resolve_repo_name(cwd)
-        local target = M.format_label(expected_label, repo, title, max_label_bytes)
+        local target = M.format_label(expected_label, title, max_label_bytes)
         if target == "" or target == expected_label then
             return false
         end
 
         -- Re-verify the session still has its original bead-ID label right before
-        -- writing so a manual rename made while `bd`/`git` was running is never
+        -- writing so a manual rename made while `bd` was running is never
         -- overwritten.
         if manual[session_id] then
             return false
@@ -487,7 +382,6 @@ if _G.rex ~= nil and not _G.REX_BEAD_LABELS_NO_AUTOSTART then
     local args = type(_G.rex.args) == "table" and _G.rex.args or {}
     local ctrl = M.new_controller({
         rex = _G.rex,
-        git_bin = args.git or "git",
         bd_bin = args.bd or "bd",
     })
     ctrl.start()
