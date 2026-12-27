@@ -1,0 +1,118 @@
+# AC indoor units that share an outdoor unit must run the same mode, or the
+# others fault. The last unit changed by a person wins; units that are off are
+# left alone. This repository is public: keep entity ids generic.
+input_select:
+  ac_group_1_mode:
+    name: Bedrooms and office AC mode
+    icon: mdi:hvac
+    options: &modes [heat, cool, dry, fan_only, auto]
+  ac_group_2_mode:
+    name: Family and living room AC mode
+    icon: mdi:hvac
+    options: *modes
+
+automation:
+  - id: ac_group_enforce_mode
+    alias: AC group enforce mode
+    mode: queued
+    max: 10
+    triggers:
+      - trigger: state
+        entity_id:
+          - climate.bedroom_2_ac
+          - climate.masters_ac
+          - climate.office_ac
+          - climate.family_ac
+          - climate.living_room_ac
+        to: *modes
+    actions:
+      # Changes made by these automations have a parent context. Skipping them,
+      # and changes already superseded, stops the units chasing each other.
+      - condition: template
+        value_template: >-
+          {{ trigger.to_state.context.parent_id is none
+             and trigger.from_state is not none
+             and trigger.from_state.state not in ['unavailable', 'unknown']
+             and states(trigger.entity_id) == trigger.to_state.state }}
+      - variables:
+          group_1: &group_1
+            - climate.bedroom_2_ac
+            - climate.masters_ac
+            - climate.office_ac
+          group_2: &group_2
+            - climate.family_ac
+            - climate.living_room_ac
+          mode: "{{ trigger.to_state.state }}"
+          first_group: "{{ trigger.entity_id in group_1 }}"
+          members: "{{ group_1 if first_group else group_2 }}"
+          helper: >-
+            input_select.ac_group_{{ 1 if first_group else 2 }}_mode
+          conflicting: &conflicting >-
+            {{ expand(members)
+               | selectattr('state', 'in',
+                            ['heat', 'cool', 'dry', 'fan_only', 'auto'])
+               | rejectattr('state', 'eq', mode)
+               | map(attribute='entity_id') | list }}
+      # A person changed one of those later: that change's own run decides.
+      - condition: template
+        value_template: >-
+          {{ expand(conflicting)
+             | selectattr('last_changed', 'gt', trigger.to_state.last_changed)
+             | selectattr('context.parent_id', 'none')
+             | list | count == 0 }}
+      - if:
+          - condition: template
+            value_template: "{{ conflicting | count > 0 }}"
+        then:
+          - action: climate.set_hvac_mode
+            target:
+              entity_id: "{{ conflicting }}"
+            data:
+              hvac_mode: "{{ mode }}"
+          - action: notify.send_message
+            target:
+              entity_id: notify.pixel_10
+            data:
+              title: AC mode matched
+              message: >-
+                {{ trigger.to_state.name }} changed to
+                {{ mode | replace('_', ' ') }}, so
+                {{ conflicting | map('state_attr', 'friendly_name')
+                   | join(' and ') }}
+                {{ 'match' if conflicting | count > 1 else 'matches' }} it.
+      # Only a person's choice of group mode moves units, not this update.
+      - action: input_select.select_option
+        target:
+          entity_id: "{{ helper }}"
+        data:
+          option: "{{ mode }}"
+
+  - id: ac_group_apply_mode
+    alias: AC group apply mode
+    mode: queued
+    max: 10
+    triggers:
+      - trigger: state
+        entity_id:
+          - input_select.ac_group_1_mode
+          - input_select.ac_group_2_mode
+    actions:
+      - variables:
+          group_1: *group_1
+          group_2: *group_2
+          mode: "{{ trigger.to_state.state }}"
+          members: >-
+            {{ group_1 if trigger.entity_id == 'input_select.ac_group_1_mode'
+               else group_2 }}
+          conflicting: *conflicting
+      - condition: template
+        value_template: >-
+          {{ trigger.to_state.context.parent_id is none
+             and trigger.from_state is not none
+             and trigger.from_state.state not in ['unavailable', 'unknown']
+             and conflicting | count > 0 }}
+      - action: climate.set_hvac_mode
+        target:
+          entity_id: "{{ conflicting }}"
+        data:
+          hvac_mode: "{{ mode }}"
