@@ -1,16 +1,17 @@
 ---
 name: dispatch
-description: "Use when dispatching tasks, issues, or work items to coding agents in isolated worktrees via Rex or Herdr app (herdr-app), including Chief of Staff requests or requests prefixed with task, agent, or dispatch."
+description: "Use when dispatching tasks, issues, or work items to coding agents in isolated worktrees via Rex or Herdr app (herdr-app), when the work is already selected, including requests prefixed with task, agent, or dispatch."
 ---
 
 # Dispatch
 
 ## Overview
 
-Act as a Chief of Staff who dispatches work to a team of coding agents in
-isolated Git worktrees using the active terminal multiplexer (`rex` or
-`herdr-app`). Every dispatched task gets its own worktree, its own named Rex
-session or Herdr space, and a clear starting prompt.
+Launch an explicitly selected ticket or one-off task in an isolated Git
+worktree, with a named Rex session or Herdr space and a clear starting prompt.
+Chief of Staff chooses which work to schedule automatically. Direct dispatches
+neither check nor consume automatic scheduling capacity, and do not apply the
+scheduler's dependency checks.
 
 ## Request Aliases
 
@@ -194,9 +195,9 @@ enforcement passes those models at launch. Without a pinned model, `agy` is
 unknown, as is Claude when it reports model-specific caps. The helper does
 not read agent credential files.
 
-Chief of Staff's `dispatch-next` should choose the task and pass `--agent auto`;
-it should not implement quota selection or retry on quota deferral. Existing
-scheduling gates still apply before dispatch.
+A scheduler can pass `--agent auto` after it chooses a ticket. On quota
+deferral, leave the ticket for a later attempt rather than retrying with an
+explicit agent.
 
 ## Dispatch Log and `dispatch-ls`
 
