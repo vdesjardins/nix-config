@@ -13,5 +13,10 @@
   entity in Home Assistant before referencing it here, or use an aggregate
   (`entity_id: all`, a template sensor).
 
-A build does not validate dashboard cards. To see them, run the image pinned in
-`default.nix` with a copy of `config/` and stand-in entities, bound to loopback.
+`config/packages/ac_groups.yaml` keeps AC units that share an outdoor unit in
+one mode. It only reacts to changes made by a person (dashboard, remote): a mode
+set by another automation or script is not corrected.
+
+A build does not validate dashboard cards or automations. To try them, run the
+image pinned in `default.nix` with a copy of `config/` and stand-in entities,
+bound to loopback.

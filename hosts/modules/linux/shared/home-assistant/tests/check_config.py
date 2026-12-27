@@ -29,15 +29,29 @@ def walk(node):
         yield from walk(child)
 
 
-def render(template, states):
+def render(template, states, **variables):
     class States(list):
         def __getattr__(self, domain):
             return States(s for s in self if s.domain == domain)
 
+        def __call__(self, entity_id):
+            return next(s.state for s in self if s.entity_id == entity_id)
+
     env = jinja2.Environment()
     env.tests["eq"] = lambda value, other: value == other
-    entities = States(SimpleNamespace(domain=d, state=s) for d, s in states)
-    return env.from_string(template).render(states=entities).strip()
+    env.tests["in"] = lambda value, other: value in other
+    entities = States(
+        SimpleNamespace(domain=d.split(".")[0], entity_id=d, state=s) for d, s in states
+    )
+    return (
+        env.from_string(template)
+        .render(
+            states=entities,
+            expand=lambda ids: [s for s in entities if s.entity_id in ids],
+            **variables,
+        )
+        .strip()
+    )
 
 
 root = Path(sys.argv[1])
@@ -65,6 +79,9 @@ provided = scripts | {
     for name in names
 }
 
+groups = load(root / "packages" / "ac_groups.yaml")
+helpers = {f"input_select.{key}" for key in groups["input_select"]}
+
 dashboard = load(root / "dashboards" / "home.yaml")
 used = {
     node["entity"]
@@ -81,8 +98,13 @@ assert provided <= used | called, f"unused definitions: {provided - used - calle
 missing = {e for e in used if e.startswith("script.")} - scripts
 assert not missing, f"undefined scripts: {missing}"
 
-# Room-named climate entities must not reach this public repository.
-assert not [e for e in used if e.startswith("climate.")]
+# Room-named entities can carry people's names, which must not reach this
+# public repository: only these generic ids are allowed.
+climate_units = {
+    f"climate.{room}_ac"
+    for room in ("bedroom_2", "masters", "office", "family", "living_room")
+}
+assert {e for e in used if e.startswith("climate.")} == climate_units
 
 views = {view["path"]: view for view in dashboard["views"]}
 assert len(views) == len(dashboard["views"]), "duplicate view paths"
@@ -102,6 +124,7 @@ linked = {
     and str(node.get("navigation_path", "")).startswith("/dashboard-home/")
 }
 assert linked == set(views) - {"home"}, f"broken or missing shortcuts: {linked}"
+assert helpers <= used, f"AC group helpers not shown: {helpers - used}"
 assert "climate" in views, "missing climate detail view"
 climate_view = views["climate"]
 assert climate_view["type"] == "sections"
@@ -172,6 +195,28 @@ assert render(summary, [("climate", "fan_only")]) == "1 of 1 on · fan only"
 playing = sensors["Media Playing"]["state"]
 assert render(playing, [("media_player", "off")]) == "0"
 assert render(playing, [("media_player", "playing"), ("light", "playing")]) == "1"
+
+enforce, apply = groups["automation"]
+enforced = next(t for t in enforce["triggers"] if t["trigger"] == "state")
+assert set(enforced["entity_id"]) == climate_units
+variables = next(a["variables"] for a in enforce["actions"] if "variables" in a)
+applied = next(a["variables"] for a in apply["actions"] if "variables" in a)
+assert set(variables["group_1"] + variables["group_2"]) == climate_units
+assert not set(variables["group_1"]) & set(variables["group_2"])
+for key in ("group_1", "group_2", "conflicting"):
+    assert variables[key] == applied[key], f"automations disagree on {key}"
+
+# Units that are off or unavailable are left alone.
+units = [
+    ("climate.bedroom_2_ac", "heat"),
+    ("climate.masters_ac", "cool"),
+    ("climate.office_ac", "off"),
+    ("climate.family_ac", "unavailable"),
+]
+members = [entity for entity, _ in units]
+assert render(variables["conflicting"], units, members=members, mode="cool") == str(
+    ["climate.bedroom_2_ac"]
+)
 
 # These rooms are named after people: the card must not override the name set in
 # Home Assistant, which keeps it out of this repository.

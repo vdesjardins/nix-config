@@ -271,6 +271,68 @@ views:
       - type: grid
         cards:
           - type: heading
+            heading: Bedrooms & office
+            icon: mdi:air-conditioner
+          - type: tile
+            entity: input_select.ac_group_1_mode
+            name: Mode for this group
+            features:
+              - type: select-options
+            grid_options:
+              columns: full
+          - type: tile
+            entity: climate.bedroom_2_ac
+            state_content: [state, current_temperature]
+            features: &ac_features
+              - type: climate-hvac-modes
+              - type: target-temperature
+            grid_options:
+              columns: full
+          - type: tile
+            entity: climate.masters_ac
+            name: Master bedroom
+            state_content: [state, current_temperature]
+            features: *ac_features
+            grid_options:
+              columns: full
+          - type: tile
+            entity: climate.office_ac
+            name: Office
+            state_content: [state, current_temperature]
+            features: *ac_features
+            grid_options:
+              columns: full
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Family & living room
+            icon: mdi:air-conditioner
+          - type: tile
+            entity: input_select.ac_group_2_mode
+            name: Mode for this group
+            features:
+              - type: select-options
+            grid_options:
+              columns: full
+          - type: tile
+            entity: climate.family_ac
+            name: Family room
+            state_content: [state, current_temperature]
+            features: *ac_features
+            grid_options:
+              columns: full
+          - type: tile
+            entity: climate.living_room_ac
+            name: Living room
+            state_content: [state, current_temperature]
+            features: *ac_features
+            grid_options:
+              columns: full
+
+      - type: grid
+        cards:
+          - type: heading
             heading: Basement
             icon: mdi:home-floor-b
           - type: gauge
