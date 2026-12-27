@@ -965,6 +965,46 @@ def test_validation_sees_files_created_by_fixes(tmp_path: Path) -> None:
     assert (state / "failed-step.txt").read_text() == ""
 
 
+@pytest.mark.parametrize(
+    ("issues", "expected"),
+    [
+        ("FAILED STEP: vince-v-home\nraw log\n", "Validation failed: vince-v-home"),
+        ("UPDATE_PACKAGES ERRORS:\n", None),
+        (None, None),
+    ],
+)
+def test_failure_notification_names_failed_targets(
+    tmp_path: Path, issues: str | None, expected: str | None
+) -> None:
+    if issues is not None:
+        (tmp_path / "validate-issues.txt").write_text(issues)
+    stub = tmp_path / "curl"
+    stub.write_text(
+        f"#!{shutil.which('bash')}\n"
+        'while [[ $1 != -d ]]; do shift; done; printf %s "$2" > payload\n'
+    )
+    stub.chmod(0o755)
+    handler = _load_dag_docs()[0]["handler_on"]["failure"]["run"]
+
+    subprocess.run(
+        ["bash", "-c", handler.replace("/var/lib/dagu", str(tmp_path))],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "PATH": f"{tmp_path}:{os.environ['PATH']}",
+            "DISCORD_WEBHOOK": "unused",
+        },
+        check=True,
+    )
+
+    content = json.loads((tmp_path / "payload").read_text())["content"]
+    assert "raw log" not in content
+    if expected:
+        assert f"**Detail:** {expected}" in content
+    else:
+        assert "Detail" not in content
+
+
 def test_dag_explicitly_uses_bash_shell() -> None:
     """Both DAGs must explicitly use bash so globs like validate-step-*.log do not fail under zsh."""
     main_dag, fix_dag = _load_dag_docs()
