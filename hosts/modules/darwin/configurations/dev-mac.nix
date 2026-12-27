@@ -1,11 +1,22 @@
-{...}: let
+{lib, ...}: let
   username = "vince";
   hostname = "dev-mac";
 in {
-  system.stateVersion = 5;
-  ids.gids.nixbld = 30000;
+  system = {
+    stateVersion = 5;
+    primaryUser = username;
 
-  system.primaryUser = username;
+    # nix-darwin's power.sleep.* wraps systemsetup, which cannot target AC power
+    # independently of battery. Use pmset -c (charger only) so dev-mac stays
+    # awake and reachable over Tailscale/SSH on AC while battery sleep stays
+    # untouched, and avoid disablesleep (which blocks battery sleep too).
+    # Clamshell caveat: dev-mac is a MacBook Pro; with the lid closed on AC it
+    # only stays awake with an external display or an active caffeinate assertion.
+    activationScripts.power.text = lib.mkAfter ''
+      /usr/bin/pmset -c sleep 0 displaysleep 10 womp 1 tcpkeepalive 1 powernap 1
+    '';
+  };
+  ids.gids.nixbld = 30000;
 
   homebrew.casks = [
     "alt-tab"
