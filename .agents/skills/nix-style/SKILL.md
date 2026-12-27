@@ -43,6 +43,9 @@ Check in order, and record the result:
 
 - Update inputs only when asked, one at a time. Update packages with
   `./infra.nu nix-update`.
+- Add a package that `nix-update` cannot update (local source, or an upstream
+  without releases that is bumped by hand) to `skipped` in `infra.nu`, or the
+  scheduled update fails.
 - Freeze a release-pinned input in `flake.nix` with `# nix-update: skip`, or
   constrain it with `# nix-update: version-regex=...` (one capture group named
   `version`), in the comment block directly above the input.
