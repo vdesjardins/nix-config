@@ -3,6 +3,7 @@
 # options, no host state. Documented in docs/FALCON_MONITORING.md.
 rec {
   host = "falcon";
+  auditEventRoute = "event";
 
   # Stable Grafana data source UIDs. Rules and dashboards reference these,
   # never data source names.

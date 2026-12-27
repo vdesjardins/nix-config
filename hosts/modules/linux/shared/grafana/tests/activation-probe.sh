@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs the generated activation snippet against a fake passage: provisioning,
 # unchanged rewrite (no mtime change), rotation, and missing entry (placeholder).
-# Env: SCRIPT (activation text), SECRET_DIR (replaces the production dir), PASSAGE
-# (store path of the real passage binary to substitute).
+# Env: SCRIPT and AUDIT_SCRIPT (activation text), PASSAGE (store path of the
+# real passage binary to substitute).
 set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -63,7 +63,19 @@ t rotation-rewrites eq_file "$file" 'https://discord.example.test/api/webhooks/1
 
 rm "$FAKE_STORE/hosts/falcon/grafana/discord-webhook"
 run
+t missing-entry-keeps-existing-webhook eq_file "$file" 'https://discord.example.test/api/webhooks/1/TOKEN-B'
+rm "$file"
+run
 t missing-entry-writes-placeholder eq_file "$file" 'https://webhook-not-provisioned.invalid/'
 t missing-entry-warns-by-name grep -q 'passage secret hosts/falcon/grafana/discord-webhook not found' "$work/stderr"
 t warning-does-not-leak-urls bash -c "! grep -q TOKEN '$work/stderr'"
+sed -e "s|$PASSAGE/bin/passage|$work/bin/passage|g" -e "s|/var/lib/grafana/secrets|$work/secrets|g" "$AUDIT_SCRIPT" >"$work/activate.sh"
+run
+audit_file="$work/secrets/audit-discord-webhook"
+t audit-missing-entry-writes-own-placeholder eq_file "$audit_file" 'https://webhook-not-provisioned.invalid/'
+printf '%s\n' 'https://discord.example.test/api/webhooks/2/TOKEN-C' >"$FAKE_STORE/hosts/falcon/grafana/audit-discord-webhook"
+run
+t audit-provisions-separate-webhook eq_file "$audit_file" 'https://discord.example.test/api/webhooks/2/TOKEN-C'
+t audit-mode-is-0400 test "$(stat -c %a "$audit_file")" = 400
+t operational-secret-unchanged eq_file "$file" 'https://webhook-not-provisioned.invalid/'
 exit "$fail"
