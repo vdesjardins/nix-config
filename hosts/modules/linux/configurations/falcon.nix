@@ -101,9 +101,11 @@ in {
       ]) ["b64" "b32"];
     };
 
+    grafanaDiscordNotifications.auditEvents.enable = true;
     grafanaAuditAlerts = {
       enable = true;
       expectedHosts = [hostname "v"];
+      daemonStateHosts = [hostname];
       silentHostWindowOverrides.v = 86400;
     };
 
@@ -111,6 +113,7 @@ in {
       enable = true;
       systemdUnits = [
         "alloy.service"
+        "auditd.service"
         "cadvisor.service"
         "dagu.service"
         "dolt-beads.service"

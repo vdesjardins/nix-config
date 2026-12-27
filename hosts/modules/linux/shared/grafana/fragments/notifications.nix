@@ -12,16 +12,41 @@
   ifaces = import ../lib/interfaces.nix;
 
   contactPointName = "falcon-discord";
+  auditContactPointName = "falcon-audit-discord";
+  auditWebhookEntry = "hosts/${ifaces.host}/grafana/audit-discord-webhook";
   muteAllTiming = "falcon-mute-all";
   maintenanceTiming = "falcon-maintenance";
 
   template = lib.replaceStrings ["@GRAFANA_URL@"] [(lib.removeSuffix "/" cfg.externalUrl)] (builtins.readFile ../templates/discord.tmpl);
 
-  secretDir = dirOf cfg.webhookFile;
-
   # Unprovisioned secret: point at an unresolvable host so Grafana starts and
   # reports a failed notification instead of refusing to load provisioning.
   placeholderUrl = "https://webhook-not-provisioned.invalid/";
+
+  activateWebhook = entry: file: {
+    deps = ["users" "groups"];
+    text = ''
+      (
+        # nixos-rebuild over sudo loses $HOME, which passage needs.
+        export HOME=/root
+        install -d -m 700 -o grafana -g grafana ${lib.escapeShellArg (dirOf file)}
+        if ! url="$(${pkgs.passage}/bin/passage ${lib.escapeShellArg entry} 2>/dev/null)" || [ -z "$url" ]; then
+          echo "Warning: passage secret ${entry} not found; keeping the existing webhook or using a placeholder." >&2
+          if [ -s ${lib.escapeShellArg file} ]; then
+            exit 0
+          fi
+          url=${lib.escapeShellArg placeholderUrl}
+        fi
+        # Rewrite only on change so the restart path unit fires on rotation only.
+        if ! printf '%s\n' "$url" | ${pkgs.diffutils}/bin/cmp -s - ${lib.escapeShellArg file}; then
+          printf '%s\n' "$url" > ${lib.escapeShellArg file}.tmp
+          chown grafana:grafana ${lib.escapeShellArg file}.tmp
+          chmod 400 ${lib.escapeShellArg file}.tmp
+          mv -f ${lib.escapeShellArg file}.tmp ${lib.escapeShellArg file}
+        fi
+      )
+    '';
+  };
 
   maintenance = lib.optionals (cfg.maintenanceWindows != []) [maintenanceTiming];
 in {
@@ -38,6 +63,15 @@ in {
       type = lib.types.str;
       default = "/var/lib/grafana/secrets/discord-webhook";
       description = "Runtime file (owner grafana, mode 0400) Grafana reads the webhook URL from.";
+    };
+
+    auditEvents = {
+      enable = lib.mkEnableOption "the dedicated Discord contact point for audit event detections";
+      webhookFile = lib.mkOption {
+        type = lib.types.str;
+        default = "/var/lib/grafana/secrets/audit-discord-webhook";
+        description = "Runtime file holding the dedicated security channel webhook.";
+      };
     };
 
     externalUrl = lib.mkOption {
@@ -81,25 +115,45 @@ in {
         }
       ];
 
-      contactPoints.settings.contactPoints = [
-        {
-          orgId = 1;
-          name = contactPointName;
-          receivers = [
-            {
-              uid = contactPointName;
-              type = "discord";
-              disableResolveMessage = false;
-              settings = {
-                url = "$__file{${cfg.webhookFile}}";
-                title = ''{{ template "falcon.discord.title" . }}'';
-                message = ''{{ template "falcon.discord.message" . }}'';
-                use_discord_username = false;
-              };
-            }
-          ];
-        }
-      ];
+      contactPoints.settings.contactPoints =
+        [
+          {
+            orgId = 1;
+            name = contactPointName;
+            receivers = [
+              {
+                uid = contactPointName;
+                type = "discord";
+                disableResolveMessage = false;
+                settings = {
+                  url = "$__file{${cfg.webhookFile}}";
+                  title = ''{{ template "falcon.discord.title" . }}'';
+                  message = ''{{ template "falcon.discord.message" . }}'';
+                  use_discord_username = false;
+                };
+              }
+            ];
+          }
+        ]
+        ++ lib.optionals cfg.auditEvents.enable [
+          {
+            orgId = 1;
+            name = auditContactPointName;
+            receivers = [
+              {
+                uid = auditContactPointName;
+                type = "discord";
+                disableResolveMessage = true;
+                settings = {
+                  url = "$__file{${cfg.auditEvents.webhookFile}}";
+                  title = ''{{ template "falcon.audit.title" . }}'';
+                  message = ''{{ template "falcon.audit.message" . }}'';
+                  use_discord_username = false;
+                };
+              }
+            ];
+          }
+        ];
 
       # Grafana rejects a contact point without integrations, so info alerts
       # (kept visible in the UI, never sent) use an always-active mute timing.
@@ -138,70 +192,80 @@ in {
           group_wait = "30s";
           group_interval = "5m";
           repeat_interval = "12h";
-          routes = [
-            {
-              receiver = contactPointName;
-              object_matchers = [["service" "=" "smartd"]];
-              repeat_interval = "24h";
-            }
-            {
-              receiver = contactPointName;
-              object_matchers = [["severity" "=" "critical"]];
-              group_wait = "10s";
-              group_interval = "2m";
-              repeat_interval = "4h";
-            }
-            {
-              receiver = contactPointName;
-              object_matchers = [["severity" "=" "warning"]];
-              group_wait = "1m";
-              group_interval = "10m";
-              repeat_interval = "24h";
-              mute_time_intervals = maintenance;
-            }
-            {
-              receiver = contactPointName;
-              object_matchers = [["severity" "=" "info"]];
-              mute_time_intervals = [muteAllTiming];
-            }
-          ];
+          routes =
+            lib.optionals cfg.auditEvents.enable [
+              {
+                receiver = auditContactPointName;
+                object_matchers = [
+                  ["audit_notification" "=" ifaces.auditEventRoute]
+                  ["audit_at" "=~" ".+"]
+                ];
+                group_by = ["alertname" "host" "audit_id" "audit_at" "audit_path"];
+                group_wait = "1s";
+                # A late SYSCALL record can enrich the same event while it is still in the lookback.
+                group_interval = "2h";
+                repeat_interval = "24h";
+              }
+            ]
+            ++ [
+              {
+                receiver = contactPointName;
+                object_matchers = [["service" "=" "smartd"]];
+                repeat_interval = "24h";
+              }
+              {
+                receiver = contactPointName;
+                object_matchers = [["severity" "=" "critical"]];
+                group_wait = "10s";
+                group_interval = "2m";
+                repeat_interval = "4h";
+              }
+              {
+                receiver = contactPointName;
+                object_matchers = [["severity" "=" "warning"]];
+                group_wait = "1m";
+                group_interval = "10m";
+                repeat_interval = "24h";
+                mute_time_intervals = maintenance;
+              }
+              {
+                receiver = contactPointName;
+                object_matchers = [["severity" "=" "info"]];
+                mute_time_intervals = [muteAllTiming];
+              }
+            ];
         }
       ];
     };
 
-    system.activationScripts.grafana-discord-webhook = {
-      deps = ["users" "groups"];
-      text = ''
-        # nixos-rebuild over sudo loses $HOME, which passage needs.
-        export HOME=/root
-        install -d -m 700 -o grafana -g grafana ${lib.escapeShellArg secretDir}
-        url="$(${pkgs.passage}/bin/passage ${lib.escapeShellArg cfg.webhookPassageEntry} 2>/dev/null || true)"
-        if [ -z "$url" ]; then
-          echo "Warning: passage secret ${cfg.webhookPassageEntry} not found; Grafana Discord notifications will fail until provisioned." >&2
-          url=${lib.escapeShellArg placeholderUrl}
-        fi
-        # Rewrite only on change so the restart path unit fires on rotation only.
-        if ! printf '%s\n' "$url" | ${pkgs.diffutils}/bin/cmp -s - ${lib.escapeShellArg cfg.webhookFile}; then
-          printf '%s\n' "$url" > ${lib.escapeShellArg cfg.webhookFile}.tmp
-          chown grafana:grafana ${lib.escapeShellArg cfg.webhookFile}.tmp
-          chmod 400 ${lib.escapeShellArg cfg.webhookFile}.tmp
-          mv -f ${lib.escapeShellArg cfg.webhookFile}.tmp ${lib.escapeShellArg cfg.webhookFile}
-        fi
-        unset url
-      '';
-    };
+    system.activationScripts.grafana-discord-webhook =
+      activateWebhook cfg.webhookPassageEntry cfg.webhookFile;
+    system.activationScripts.grafana-audit-discord-webhook = lib.mkIf cfg.auditEvents.enable (
+      activateWebhook auditWebhookEntry cfg.auditEvents.webhookFile
+    );
 
     # Grafana reads the webhook only while provisioning, so a rotated secret
     # needs a restart to take effect.
-    systemd.paths.grafana-discord-webhook = {
-      wantedBy = ["multi-user.target"];
-      pathConfig.PathChanged = cfg.webhookFile;
-    };
-    systemd.services.grafana-discord-webhook = {
-      description = "Restart Grafana after the Discord webhook changed";
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = "${config.systemd.package}/bin/systemctl try-restart grafana.service";
+    systemd = {
+      paths = {
+        grafana-audit-discord-webhook = lib.mkIf cfg.auditEvents.enable {
+          wantedBy = ["multi-user.target"];
+          pathConfig = {
+            PathChanged = cfg.auditEvents.webhookFile;
+            Unit = "grafana-discord-webhook.service";
+          };
+        };
+        grafana-discord-webhook = {
+          wantedBy = ["multi-user.target"];
+          pathConfig.PathChanged = cfg.webhookFile;
+        };
+      };
+      services.grafana-discord-webhook = {
+        description = "Restart Grafana after the Discord webhook changed";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${config.systemd.package}/bin/systemctl try-restart grafana.service";
+        };
       };
     };
   };

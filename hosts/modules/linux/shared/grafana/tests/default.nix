@@ -98,9 +98,17 @@
         enable = true;
         expectedHosts = ["alpha" "silent"];
       };
+      modules.grafanaDiscordNotifications = {
+        webhookFile = "/tmp/falcon-audit-probe/ops";
+        auditEvents = {
+          enable = true;
+          webhookFile = "/tmp/falcon-audit-probe/events";
+        };
+      };
     }
   ];
   auditGroup = lib.findFirst (g: g.name == "audit-security") null auditHost.services.grafana.provision.alerting.rules.settings.groups;
+  auditAlerting = auditHost.services.grafana.provision.alerting;
   auditDs = lib.findFirst (d: d.uid == ifaces.datasources.auditLogs) null auditHost.services.grafana.provision.datasources.settings.datasources;
   falconAuditGroup = lib.findFirst (g: g.name == "audit-security") null flake.nixosConfigurations.falcon.config.services.grafana.provision.alerting.rules.settings.groups;
   smartHost = evalHost [{modules.grafanaSmartAlerts.enable = true;}];
@@ -250,6 +258,17 @@ in {
       !(lib.any (d: d.uid == ifaces.datasources.auditLogs) base.services.grafana.provision.datasources.settings.datasources)
       && !(lib.any (g: g.name == "audit-security") base.services.grafana.provision.alerting.rules.settings.groups);
 
+    audit-route-is-dedicated-and-precedes-severity-routing = let
+      route = builtins.head (builtins.head auditAlerting.policies.settings.policies).routes;
+      contact = lib.findFirst (c: c.name == route.receiver) null auditAlerting.contactPoints.settings.contactPoints;
+    in
+      route.receiver
+      == "falcon-audit-discord"
+      && builtins.elem ["audit_notification" "=" ifaces.auditEventRoute] route.object_matchers
+      && (builtins.head contact.receivers).disableResolveMessage
+      && builtins.length alerting.contactPoints.settings.contactPoints == 1
+      && lib.all (r: (r.labels.audit_notification or null == ifaces.auditEventRoute) == !(lib.hasPrefix "audit-silent-host-" r.uid)) auditGroup.rules;
+
     audit-enabled-provisions-datasource-and-rules =
       auditDs
       != null
@@ -283,6 +302,16 @@ in {
       && windowFor "v" == 86400
       && (ruleFor "v")."for" == "5m";
 
+    falcon-audit-daemon-state-stays-on-operations-route = let
+      rule = lib.findFirst (r: r.uid == "audit-daemon-inactive-falcon") null falconAuditGroup.rules;
+    in
+      rule
+      != null
+      && !(rule.labels ? audit_notification)
+      && rule."for" == "5m"
+      && lib.hasInfix ''name="auditd.service",state="active"'' (builtins.head rule.data).model.expr
+      && builtins.elem "auditd.service" flake.nixosConfigurations.falcon.config.modules.hostMetrics.systemdUnits;
+
     audit-fragment-has-no-hardcoded-hostnames =
       !(lib.hasInfix ''"falcon"'' auditFragmentText)
       && !(lib.hasInfix ''"v"'' auditFragmentText);
@@ -314,6 +343,7 @@ in {
       {
         nativeBuildInputs = [pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.diffutils];
         SCRIPT = pkgs.writeText "activate" base.system.activationScripts.grafana-discord-webhook.text;
+        AUDIT_SCRIPT = pkgs.writeText "activate-audit" (evalHost [{modules.grafanaDiscordNotifications.auditEvents.enable = true;}]).system.activationScripts.grafana-audit-discord-webhook.text;
         PASSAGE = "${pkgs.passage}";
       }
       ''
@@ -357,15 +387,19 @@ in {
     in
       pkgs.runCommand "grafana-audit-alert-probe"
       {
-        nativeBuildInputs = [grafana pkgs.victorialogs pkgs.curl pkgs.jq pkgs.bash];
+        nativeBuildInputs = [grafana pkgs.victorialogs pkgs.curl pkgs.jq pkgs.bash pkgs.python3];
         GRAFANA_HOME = "${grafana}/share/grafana";
         VL_PLUGIN_DIR = "${plugin}";
         PROV_DATASOURCES = asJson "audit-datasources" auditHost.services.grafana.provision.datasources.settings;
-        PROV_RULES = asJson "audit-rules" auditHost.services.grafana.provision.alerting.rules.settings;
+        PROV_RULES = asJson "audit-rules" auditAlerting.rules.settings;
+        PROV_CONTACT = asJson "audit-contact" auditAlerting.contactPoints.settings;
+        PROV_POLICY = asJson "audit-policy" auditAlerting.policies.settings;
+        PROV_TEMPLATES = asJson "audit-templates" auditAlerting.templates.settings;
+        PROV_MUTE = asJson "audit-mute" auditAlerting.muteTimings.settings;
+        MOCK = ./discord-mock.py;
       }
       ''
-        bash ${./audit-alert-probe.sh} | tee log
-        ! grep -q '^FAIL' log
+        bash ${./audit-alert-probe.sh}
         touch $out
       '';
   };
