@@ -8,7 +8,7 @@ description: Use when changing the flake release updater, the nix-update Dagu wo
 Follow these ADRs; to change a decision, supersede its ADR:
 
 - [CST-only fail-closed flake release updater inside the Dagu nix-update DAG](../../../docs/adr/0017-flake-release-updater-cst-and-fail-closed-policy.md)
-- [Hybrid macOS testing: local dev-mac plus GitHub-hosted macos-latest CI](../../../docs/adr/0021-hybrid-macos-testing-and-ci.md)
+- [On-demand macOS testing on dev-mac over Tailscale](../../../docs/adr/0021-hybrid-macos-testing-and-ci.md)
 
 ## Update pipeline
 
@@ -37,9 +37,9 @@ Follow these ADRs; to change a decision, supersede its ADR:
 ## CI
 
 - Add static checks as pre-commit hooks. `.github/workflows/test.yaml` already
-  runs `prek run -a` and Linux module tests on `ubuntu-latest`, plus the
-  `aarch64-darwin` isolation sweep, module tests, and `dev-mac` system build on
-  `macos-latest`; add no separate action.
+  runs `prek run -a` and Linux module tests on `ubuntu-latest`; add no separate
+  action. Darwin checks run on `dev-mac` via `make check/darwin` rather than in
+  GitHub Actions.
 
 Operator details:
 [FLAKE_RELEASE_UPDATES.md](../../../docs/FLAKE_RELEASE_UPDATES.md). Annotation

@@ -63,25 +63,3 @@ jobs:
         shell: bash
         run: |
           nix develop -c nix build .#checks.x86_64-linux.module-tests --no-link
-
-  darwin:
-    runs-on: macos-15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7.0.1
-
-      - uses: DeterminateSystems/determinate-nix-action@v3.25.0
-
-      - name: Run isolated Home Manager module sweep (aarch64-darwin)
-        shell: bash
-        run: |
-          nix develop -c python3 checks/isolated-modules.py aarch64-darwin checks/isolated-modules.py
-
-      - name: Run darwin module tests and dev-mac system build
-        shell: bash
-        run: |
-          nix develop -c nix build \
-            .#checks.aarch64-darwin.module-tests \
-            .#checks.aarch64-darwin.darwin-dev-mac \
-            --no-link

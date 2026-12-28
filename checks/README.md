@@ -105,10 +105,11 @@ Path-name collisions fail rather than overwriting a suite. The aggregate links
 all discovered checks into one output. Assertion outputs contain their results
 as JSON; failures name the suite and failed assertions.
 
-`.github/workflows/test.yaml` runs both the `x86_64-linux` aggregate on
-`ubuntu-latest` and the `aarch64-darwin` checks (`isolated-modules.py`,
-`checks.aarch64-darwin.module-tests`, and `checks.aarch64-darwin.darwin-dev-mac`)
-on `macos-latest` on pushes and pull requests targeting `main`. Existing package
+`.github/workflows/test.yaml` runs the `x86_64-linux` aggregate on
+`ubuntu-latest` on pushes and pull requests targeting `main`. Run the
+`aarch64-darwin` checks (`checks.aarch64-darwin.module-tests`,
+`checks.aarch64-darwin.darwin-dev-mac`, and `isolated-modules.py aarch64-darwin`)
+on `dev-mac` via `make check/darwin` or `make test/all`. Existing package
 `passthru.tests` discovery is unchanged.
 
 ## Current suites

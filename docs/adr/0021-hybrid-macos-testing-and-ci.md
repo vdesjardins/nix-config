@@ -1,28 +1,26 @@
 ---
 area: testing
 status: accepted
-date: 2026-12-27
+date: 2026-12-28
 ---
 
-# Hybrid macOS testing: dev-mac and GitHub-hosted CI
+# On-demand macOS testing on dev-mac over Tailscale
 
-Run `aarch64-darwin` checks locally on the `dev-mac` laptop over Tailscale/SSH
+Run `aarch64-darwin` checks directly on the `dev-mac` laptop over Tailscale/SSH
 (`make check/darwin`, `make test/all`) using the same Nix-store flake transport
-as `make dev-mac/generate`, while running pull-request and `main` CI checks on
-GitHub-hosted `macos-latest` (arm64) runners in `.github/workflows/test.yaml`.
-Because `vdesjardins/nix-config` is public, GitHub-hosted `macos-latest` minutes
-are free, always available when the laptop is asleep or travelling, and avoid
-running untrusted pull-request code on a personal laptop.
+as `make dev-mac/generate`, rather than running a macOS job in GitHub Actions.
+Darwin checks are run on demand (and when deploying to `dev-mac`) while
+GitHub Actions continues to run the `x86_64-linux` checks on `ubuntu-latest`.
 
 ## Considered Options
 
-- **Self-hosted GitHub Actions runner on `dev-mac`** — avoids remote CI compute
-  and reuses the laptop's Nix store, but blocks pull requests whenever the
-  MacBook lid is closed, asleep, or travelling, adds runner daemon maintenance,
-  and introduces PR-code execution risk on a personal machine.
-- **Local `make check/darwin` plus manual commit-status push (no macOS CI)** —
-  uses only the laptop, but cannot run automatically on GitHub-side rebases or
-  edits and stalls `wrap-up`/`ship-it` whenever `dev-mac` is offline.
+- **GitHub-hosted `macos-latest` / `macos-15` (arm64) CI job** — tried on PR
+  #477 and dropped because GitHub-hosted macOS arm64 runners repeatedly hit
+  15-minute runner acquisition cancellations (`steps: []`) due to capacity
+  constraints, blocking PR merges.
+- **Self-hosted GitHub Actions runner on `dev-mac`** — blocks pull requests
+  whenever the MacBook lid is closed, asleep, or travelling, adds runner daemon
+  maintenance, and introduces PR-code execution risk on a personal laptop.
 
 ## Consequences
 
@@ -32,8 +30,6 @@ running untrusted pull-request code on a personal laptop.
   declare `["aarch64-darwin"]`, and Linux-only Home Manager modules must be
   listed in `checks/module-independence-sweep.nix` so neither platform fails on
   the other's modules.
-- The `darwin` CI job is currently informational, matching the existing Linux
-  job (which has no required status checks configured on `main`); `wrap-up`'s
-  check-wait helper still waits on all PR check runs. Once consistently green,
-  both `pre-commit-hook` and `darwin` can be added to branch protection's
-  required status checks.
+- `isolated-modules.py aarch64-darwin` and `nix eval` of darwin check
+  derivations still run on Linux (`v`); full `aarch64-darwin` builds and
+  runtime checks run on `dev-mac` via `make check/darwin` or `make test/all`.
