@@ -17,7 +17,7 @@
     ---
 
     IMPORTANT: This command ONLY describes the current change. Never create a new change as part of this command.
-    Load the jj and conventional-commits skills and follow its instructions to:
+    Load the conventional-commits skill and follow its instructions (including its draft validator) to:
     1.  Analyze what changes are in the CURRENT change (`@`) only.
         Use `jj diff` (no revset) to capture all actual changes:
           - Run `jj diff` to see the actual changes in `@`
@@ -207,11 +207,8 @@ in {
           ⚠️ MANDATORY AFTER EVERY CHANGE - DO NOT SKIP ⚠️
           After applying each change:
           1. Run `jj diff` to see all changes made to the codebase
-          2. Run `jj describe -m "..."` to create a well-formatted conventional commit message
-          3. Follow the conventional-commits skill to craft the message:
-            - Include scope in parentheses
-            - Write concise description explaining WHY, not just WHAT
-            - Reference any related issues or decisions
+          2. Load and follow the `conventional-commits` skill (including its draft validator) to craft a message explaining WHY, not just WHAT, and referencing any related issues or decisions
+          3. Run `jj describe -m "..."` (or `jj describe --stdin` for multi-line messages) to set it
 
           ** Jujutsu Cheat Sheet **
           - Create new change: `jj new -A @`
