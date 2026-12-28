@@ -6,7 +6,6 @@
   };
 
   modules = {
-    ai.agents.herdr-app.enable = true;
     shell.tools = {
       atuin.sync.enable = true;
       rex.enable = true;

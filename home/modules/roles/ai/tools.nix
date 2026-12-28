@@ -109,13 +109,13 @@ in {
 
     herdr.enable = mkOption {
       type = types.bool;
-      default = true;
+      default = !pkgs.stdenv.hostPlatform.isDarwin;
       description = "Enable Herdr";
     };
 
     herdr-app.enable = mkOption {
       type = types.bool;
-      default = true;
+      default = !pkgs.stdenv.hostPlatform.isDarwin;
       description = "Enable the Herdr desktop app";
     };
 

@@ -38,7 +38,8 @@
   eagerAgents = ["opencode" "zaly" "nixvim"];
   enabledFor = agent: (cfg.modules.ai.registry.resolveMcp agent).rea.enabled;
 in {
-  systems = ["x86_64-linux" "aarch64-darwin"];
+  # WAITING(rea): re-enable aarch64-darwin once rea doctor and skillspector dependencies pass on darwin.
+  systems = ["x86_64-linux"];
 
   assertions = {
     independent = independence.ok || throw (builtins.toJSON independence);
