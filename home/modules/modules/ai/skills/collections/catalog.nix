@@ -27,6 +27,17 @@
     };
     writing-for-agents.path = "skills/productivity/writing-for-agents";
     wizard.path = "skills/engineering/wizard";
+    ask-matt.path = "skills/engineering/ask-matt";
+    research.path = "skills/engineering/research";
+    to-spec.path = "skills/engineering/to-spec";
+    to-tickets.path = "skills/engineering/to-tickets";
+    # Both also invoke tdd (another collection) and code-review (not cataloged).
+    implement.path = "skills/engineering/implement";
+    implement-spec.path = "skills/engineering/implement-spec";
+    triage = {
+      path = "skills/engineering/triage";
+      requires = ["grilling" "domain-modeling"];
+    };
   };
 
   pstack = {

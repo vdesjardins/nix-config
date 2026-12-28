@@ -48,6 +48,13 @@ in {
         "create-formal-verification-skill"
         "maintain-formal-verification-skill"
         "statechart"
+        "to-spec"
+        "to-tickets"
+        "implement-spec"
+        "implement"
+        "triage"
+        "research"
+        "ask-matt"
       ];
       excludedSkillsNotInstalled = !(lib.any present ["typescript-best-practices" "poteto-mode" "using-agent-skills"]);
     };
