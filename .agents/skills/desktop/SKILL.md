@@ -59,6 +59,7 @@ in daily use: cover it whenever a request says "herdr".
 | Niri workspace moves | Moves keep focus in place (`focus=false`), in binds and in session restore | [README](../../../home/modules/modules/desktop/window-managers/niri/README.md) |
 | Waybar media widget | Use native MPRIS; no polling script | [README](../../../home/modules/modules/desktop/extensions/waybar/README.md) |
 | Atuin `Ctrl+R` picker | Only agents with a plugin API can bind it; work Mac never syncs | [README](../../../home/modules/modules/shell/tools/atuin/README.md) |
+| Kanata on dev-mac | Test in the foreground and verify recovery before enabling launchd | [README](../../../home/modules/modules/darwin/kanata/README.md) |
 | Leaf | Rex config is a writable state copy; no automatic plan hooks | [README](../../../home/modules/modules/shell/tools/leaf/README.md) |
 | Terminal Browser | Its JSON config is read-only: change settings in Nix; agent skill off by default | [README](../../../home/modules/modules/shell/tools/terminal-browser/README.md) |
 | `gtm` GPU monitor | Enable only on hosts whose GPU runs real workloads | [README](../../../home/modules/modules/shell/tools/gputaskman/README.md) |
