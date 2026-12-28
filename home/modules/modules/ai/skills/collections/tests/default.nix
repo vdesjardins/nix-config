@@ -31,6 +31,7 @@ in {
         "prototype"
         "to-questionnaire"
         "writing-for-agents"
+        "wizard"
         "ketchup-video"
         "ketchup"
         "teach"

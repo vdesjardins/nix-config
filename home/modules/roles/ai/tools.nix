@@ -485,7 +485,7 @@ in {
         selections = {
           mattpocock = mkOption {
             type = types.listOf types.str;
-            default = ["diagnosing-bugs" "codebase-design" "improve-codebase-architecture" "grill-with-docs" "prototype" "retro" "to-questionnaire" "handoff"];
+            default = ["diagnosing-bugs" "codebase-design" "improve-codebase-architecture" "grill-with-docs" "prototype" "retro" "to-questionnaire" "handoff" "wizard"];
             description = "Selected Matt Pocock skills; required companions are included automatically";
           };
           pstack = mkOption {
