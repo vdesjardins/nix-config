@@ -3,11 +3,11 @@
   stdenv,
   fetchurl,
 }: let
-  version = "2.31.1";
+  version = "2.32.1";
   sources = {
     x86_64-linux = {
       url = "https://github.com/dagucloud/dagu/releases/download/v${version}/dagu_${version}_linux_amd64.tar.gz";
-      hash = "sha256-iDx3pZt78FB4e0QOHUKtkozZ3BgLjmS1RsXY/jOFTPw=";
+      hash = "sha256-Izvo2WXsSxtYAi+x1UM9jgUFbIS+z6XVWnWlSoT/LoU=";
     };
     aarch64-darwin = {
       url = "https://github.com/dagucloud/dagu/releases/download/v${version}/dagu_${version}_darwin_arm64.tar.gz";
