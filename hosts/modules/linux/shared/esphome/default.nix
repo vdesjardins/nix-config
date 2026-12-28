@@ -92,10 +92,16 @@ in {
         description = "Loopback port of the ESPHome health exporter.";
       };
 
+      extraEntityRefs = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [];
+        description = "Entity ids to check besides those the device configs name, such as the sources behind an alias.";
+      };
+
       haEntityRegistry = lib.mkOption {
         type = lib.types.nullOr lib.types.str;
         default = "/data/home-assistant/config/.storage/core.entity_registry";
-        description = "Path to Home Assistant's core.entity_registry JSON used to verify *_entity refs. Null disables the check.";
+        description = "Path to Home Assistant's core.entity_registry JSON used to verify entity refs. Null disables the check.";
       };
     };
   };
@@ -156,6 +162,7 @@ in {
                 "--entity-refs"
                 (lib.escapeShellArg entityRefsFile)
               ]
+              ++ lib.concatMap (id: ["--entity-ref" (lib.escapeShellArg id)]) cfg.healthExporter.extraEntityRefs
               ++ lib.optionals (cfg.healthExporter.haEntityRegistry != null) [
                 "--ha-registry"
                 (lib.escapeShellArg cfg.healthExporter.haEntityRegistry)

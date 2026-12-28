@@ -83,7 +83,11 @@ in {
 
   modules = {
     atuinServer.enable = true;
-    esphome.enable = true;
+    esphome = {
+      enable = true;
+      # An alias sensor outlives a rename of its source, so check the sources too.
+      healthExporter.extraEntityRefs = builtins.fromJSON (builtins.readFile ../shared/lib/climate-units.json);
+    };
     grafanaEsphomeAlerts.enable = true;
     grafanaSmartAlerts.enable = true;
     availabilityProbes.enable = true;

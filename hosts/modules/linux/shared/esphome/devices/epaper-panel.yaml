@@ -161,93 +161,93 @@ sensor:
     state_class: measurement
   - platform: homeassistant
     id: outside_temp
-    entity_id: !secret epaper_panel_outside_entity
+    entity_id: weather.forecast_home
     attribute: temperature
     internal: true
   - platform: homeassistant
     id: outside_dew
-    entity_id: !secret epaper_panel_outside_entity
+    entity_id: weather.forecast_home
     attribute: dew_point
     internal: true
   - platform: homeassistant
     id: outside_humidity
-    entity_id: !secret epaper_panel_outside_entity
+    entity_id: weather.forecast_home
     attribute: humidity
     internal: true
   - platform: homeassistant
     id: outside_wind
-    entity_id: !secret epaper_panel_outside_entity
+    entity_id: weather.forecast_home
     attribute: wind_speed
     internal: true
   - platform: homeassistant
     id: outside_cloud
-    entity_id: !secret epaper_panel_outside_entity
+    entity_id: weather.forecast_home
     attribute: cloud_coverage
     internal: true
   - platform: homeassistant
     id: ac1_now
-    entity_id: !secret epaper_panel_ac1_entity
+    entity_id: sensor.epaper_ac_1
     attribute: current_temperature
     internal: true
   - platform: homeassistant
     id: ac1_target
-    entity_id: !secret epaper_panel_ac1_entity
+    entity_id: sensor.epaper_ac_1
     attribute: temperature
     internal: true
   - platform: homeassistant
     id: ac2_now
-    entity_id: !secret epaper_panel_ac2_entity
+    entity_id: sensor.epaper_ac_2
     attribute: current_temperature
     internal: true
   - platform: homeassistant
     id: ac2_target
-    entity_id: !secret epaper_panel_ac2_entity
+    entity_id: sensor.epaper_ac_2
     attribute: temperature
     internal: true
   - platform: homeassistant
     id: ac3_now
-    entity_id: !secret epaper_panel_ac3_entity
+    entity_id: sensor.epaper_ac_3
     attribute: current_temperature
     internal: true
   - platform: homeassistant
     id: ac3_target
-    entity_id: !secret epaper_panel_ac3_entity
+    entity_id: sensor.epaper_ac_3
     attribute: temperature
     internal: true
   - platform: homeassistant
     id: ac4_now
-    entity_id: !secret epaper_panel_ac4_entity
+    entity_id: sensor.epaper_ac_4
     attribute: current_temperature
     internal: true
   - platform: homeassistant
     id: ac4_target
-    entity_id: !secret epaper_panel_ac4_entity
+    entity_id: sensor.epaper_ac_4
     attribute: temperature
     internal: true
   - platform: homeassistant
     id: ac5_now
-    entity_id: !secret epaper_panel_ac5_entity
+    entity_id: sensor.epaper_ac_5
     attribute: current_temperature
     internal: true
   - platform: homeassistant
     id: ac5_target
-    entity_id: !secret epaper_panel_ac5_entity
+    entity_id: sensor.epaper_ac_5
     attribute: temperature
     internal: true
 
 text_sensor:
   - platform: homeassistant
     id: outside_cond
-    entity_id: !secret epaper_panel_outside_entity
+    entity_id: weather.forecast_home
     internal: true
   - platform: homeassistant
     id: outside_wind_bearing
-    entity_id: !secret epaper_panel_outside_entity
+    entity_id: weather.forecast_home
     attribute: wind_bearing
     internal: true
   - platform: homeassistant
     id: outside_wind_unit
-    entity_id: !secret epaper_panel_outside_entity
+    entity_id: weather.forecast_home
     attribute: wind_speed_unit
     internal: true
   - platform: homeassistant
@@ -260,23 +260,23 @@ text_sensor:
       name: IP address
   - platform: homeassistant
     id: ac1_mode
-    entity_id: !secret epaper_panel_ac1_entity
+    entity_id: sensor.epaper_ac_1
     internal: true
   - platform: homeassistant
     id: ac2_mode
-    entity_id: !secret epaper_panel_ac2_entity
+    entity_id: sensor.epaper_ac_2
     internal: true
   - platform: homeassistant
     id: ac3_mode
-    entity_id: !secret epaper_panel_ac3_entity
+    entity_id: sensor.epaper_ac_3
     internal: true
   - platform: homeassistant
     id: ac4_mode
-    entity_id: !secret epaper_panel_ac4_entity
+    entity_id: sensor.epaper_ac_4
     internal: true
   - platform: homeassistant
     id: ac5_mode
-    entity_id: !secret epaper_panel_ac5_entity
+    entity_id: sensor.epaper_ac_5
     internal: true
 
 spi:

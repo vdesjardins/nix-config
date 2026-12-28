@@ -35,7 +35,7 @@ in {
     pkgs.runCommand "home-assistant-config-test" {
       nativeBuildInputs = [(pkgs.python3.withPackages (p: [p.jinja2 p.pyyaml]))];
     } ''
-      PYTHONDONTWRITEBYTECODE=1 python3 ${./check_config.py} ${../config}
+      PYTHONDONTWRITEBYTECODE=1 python3 ${./check_config.py} ${../config} ${../../lib/climate-units.json} ${../../esphome/devices/epaper-panel.yaml}
       touch $out
     '';
 }
