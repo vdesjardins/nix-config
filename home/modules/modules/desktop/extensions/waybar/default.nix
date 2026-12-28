@@ -272,6 +272,8 @@ in {
             # Hides Niri's empty trailing workspace. `ignore-workspaces` cannot:
             # it matches unnamed workspaces by index, which is also a name here.
             display-condition = "keep-named";
+            # The quake terminal's parking spot, toggled by keybind only.
+            ignore-workspaces = ["scratchpad"];
             format-icons = {
               "1" = "󰋜";
               "2" = "";
@@ -283,7 +285,6 @@ in {
               "8" = "";
               "9" = "";
               "10" = "";
-              scratchpad = "";
               default = "";
             };
           };
