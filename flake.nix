@@ -312,6 +312,12 @@
               project-skills = import ./checks/project-skills.nix {
                 pkgs = pkgs.${system};
               };
+              kanata-layout = {
+                enable = true;
+                name = "Validate Miryoku Kanata layout";
+                entry = "${lib.getExe pkgs.${system}.kanata} --check --cfg";
+                files = "^home/modules/modules/darwin/kanata/kanata\\.kbd$";
+              };
               prettier.enable = true;
               ruff.enable = true;
               ruff-format.enable = true;

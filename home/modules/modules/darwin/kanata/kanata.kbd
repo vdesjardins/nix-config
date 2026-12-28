@@ -1,433 +1,102 @@
-;; Miryoku layout – Kanata configuration
-;; -------------------------------------------------
-;; 1. defsrc – the set of keys that will be captured
-;; 2. deflayer – one layer per Miryoku definition
-;; 3. defalias – helper for layer switching (tap‑hold on space)
-;; -------------------------------------------------
+;; Miryoku QWERTY + NAV=VI + CLIPBOARD=MAC on ANSI macOS keyboards.
+(defcfg process-unmapped-keys yes)
 
 (defsrc
-  ;; row 1
-  bspc 1 2 3 4 5 6 7 8 9 0 - =
-  ;; row 2
-  tab q w e r t y u i o p [ ] \
-  ;; row 3
-  caps a s d f g h j k l ; ' enter
-  ;; row 4
-  lsft z x c v b n m , . / rsft
-  ;; row 5
-  lctl lmet lalt spc ralt rmet rctl
+  q w e r t   y u i o p
+  caps a s d f g   h j k l ;
+  z x c v b   n m , . /
+  lalt lmet spc   rmet ralt ret
+  f12
 )
 
-;; ------------------------------------------------------------------
-;; Base layer – the standard Miryoku “Base” layout
-;; ------------------------------------------------------------------
-(deflayer miryoku-base
-  ;; row 1
-  f u
-  ;; row 2
-  w p l y
-  ;; row 3
-  b j
-  ;; row 4
-  q
-  ;; row 5
-  s ctrl
-  ;; row 6
-  r alt
-  t shift
-  n shift
-  i alt
-  ;; row 7
-  g m
-  ;; row 8
-  a super
-  o super
-  ;; row 9
-  c
-  ;; row 10
-  < ,
-  ;; row 11
-  x d h
-  ;; row 12
-  > .
-  ;; row 13
-  v k
-  ;; row 14
-  z button
-  ? /
-  ;; row 15
-  esc media
-  ;; row 16
-  fun
-  ;; row 17
-  spc nav
-  ;; row 18
-  mouse
-  ;; row 19
-  sym
-  ;; row 20
-  num
-  ;; row 21
-  super
-  ;; row 22
-  copy
-  ;; row 23
-  copy
-)
+(defvar hrm-repress 175 hrm-hold 200 thumb-hold 180)
 
-;; ------------------------------------------------------------------
-;; Button layer – copy/cut/paste, etc.
-;; ------------------------------------------------------------------
-(deflayer miryoku-button
-  ;; row 1
-  copy copy
-  ;; row 2
-  cut paste
-  paste cut
-  ;; row 3
-  redo redo
-  ;; row 4
-  undo undo
-  ;; row 5
-  ctrl ctrl
-  ;; row 6
-  alt shift
-  shift alt
-  ;; row 7
-  super super
-  ;; row 8
-  copy copy
-  ;; row 9
-  cut paste
-  paste cut
-  ;; row 10
-  redo redo
-  ;; row 11
-  undo undo
-  ;; row 12
-  middle middle
-  ;; row 13
-  miryoku
-  ;; row 14
-  left
-  ;; row 15
-  right
-  ;; row 16
-  right
-  ;; row 17
-  left
-)
-
-;; ------------------------------------------------------------------
-;; Features layer – modifiers, media keys, etc.
-;; ------------------------------------------------------------------
-(deflayer miryoku-features
-  ;; row 1
-  copy copy
-  ;; row 2
-  cut paste
-  paste cut
-  ;; row 3
-  redo redo
-  ;; row 4
-  undo undo
-  ;; row 5
-  ctrl ctrl
-  ;; row 6
-  alt shift
-  shift alt
-  ;; row 7
-  super super
-  ;; row 8
-  copy copy
-  ;; row 9
-  cut paste
-  paste cut
-  ;; row 10
-  redo redo
-  ;; row 11
-  undo undo
-  ;; row 12
-  middle middle
-  ;; row 13
-  miryoku
-  ;; row 14
-  left
-  ;; row 15
-  right
-  ;; row 16
-  right
-  ;; row 17
-  left
-)
-
-;; ------------------------------------------------------------------
-;; Fun layer – fun keys
-;; ------------------------------------------------------------------
-(deflayer miryoku-fun
-  ;; row 1
-  copy copy
-  ;; row 2
-  cut paste
-  paste cut
-  ;; row 3
-  redo redo
-  ;; row 4
-  undo undo
-  ;; row 5
-  ctrl ctrl
-  ;; row 6
-  alt shift
-  shift alt
-  ;; row 7
-  super super
-  ;; row 8
-  copy copy
-  ;; row 9
-  cut paste
-  paste cut
-  ;; row 10
-  redo redo
-  ;; row 11
-  undo undo
-  ;; row 12
-  middle middle
-  ;; row 13
-  miryoku
-  ;; row 14
-  left
-  ;; row 15
-  right
-  ;; row 16
-  right
-  ;; row 17
-  left
-)
-
-;; ------------------------------------------------------------------
-;; Media layer – volume, media controls, etc.
-;; ------------------------------------------------------------------
-(deflayer miryoku-media
-  ;; row 1
-  copy copy
-  ;; row 2
-  cut paste
-  paste cut
-  ;; row 3
-  redo redo
-  ;; row 4
-  undo undo
-  ;; row 5
-  ctrl ctrl
-  ;; row 6
-  alt shift
-  shift alt
-  ;; row 7
-  super super
-  ;; row 8
-  copy copy
-  ;; row 9
-  cut paste
-  paste cut
-  ;; row 10
-  redo redo
-  ;; row 11
-  undo undo
-  ;; row 12
-  middle middle
-  ;; row 13
-  miryoku
-  ;; row 14
-  left
-  ;; row 15
-  right
-  ;; row 16
-  right
-  ;; row 17
-  left
-)
-
-;; ------------------------------------------------------------------
-;; Mouse layer – arrow keys, mouse buttons
-;; ------------------------------------------------------------------
-(deflayer miryoku-mouse
-  ;; row 1
-  copy copy
-  ;; row 2
-  cut paste
-  paste cut
-  ;; row 3
-  redo redo
-  ;; row 4
-  undo undo
-  ;; row 5
-  ctrl ctrl
-  ;; row 6
-  alt shift
-  shift alt
-  ;; row 7
-  super super
-  ;; row 8
-  copy copy
-  ;; row 9
-  cut paste
-  paste cut
-  ;; row 10
-  redo redo
-  ;; row 11
-  undo undo
-  ;; row 12
-  middle middle
-  ;; row 13
-  miryoku
-  ;; row 14
-  left
-  ;; row 15
-  right
-  ;; row 16
-  right
-  ;; row 17
-  left
-)
-
-;; ------------------------------------------------------------------
-;; Navigation layer – arrow keys, numpad, etc.
-;; ------------------------------------------------------------------
-(deflayer miryoku-nav
-  ;; row 1
-  copy copy
-  ;; row 2
-  cut paste
-  paste cut
-  ;; row 3
-  redo redo
-  ;; row 4
-  undo undo
-  ;; row 5
-  ctrl ctrl
-  ;; row 6
-  alt shift
-  shift alt
-  ;; row 7
-  super super
-  ;; row 8
-  copy copy
-  ;; row 9
-  cut paste
-  paste cut
-  ;; row 10
-  redo redo
-  ;; row 11
-  undo undo
-  ;; row 12
-  middle middle
-  ;; row 13
-  miryoku
-  ;; row 14
-  left
-  ;; row 15
-  right
-  ;; row 16
-  right
-  ;; row 17
-  left
-)
-
-;; ------------------------------------------------------------------
-;; Numpad layer – numpad keys
-;; ------------------------------------------------------------------
-(deflayer miryoku-num
-  ;; row 1
-  copy copy
-  ;; row 2
-  cut paste
-  paste cut
-  ;; row 3
-  redo redo
-  ;; row 4
-  undo undo
-  ;; row 5
-  ctrl ctrl
-  ;; row 6
-  alt shift
-  shift alt
-  ;; row 7
-  super super
-  ;; row 8
-  copy copy
-  ;; row 9
-  cut paste
-  paste cut
-  ;; row 10
-  redo redo
-  ;; row 11
-  undo undo
-  ;; row 12
-  middle middle
-  ;; row 13
-  miryoku
-  ;; row 14
-  left
-  ;; row 15
-  right
-  ;; row 16
-  right
-  ;; row 17
-  left
-)
-
-;; ------------------------------------------------------------------
-;; Symbol layer – punctuation, brackets, etc.
-;; ------------------------------------------------------------------
-(deflayer miryoku-sym
-  ;; row 1
-  copy copy
-  ;; row 2
-  cut paste
-  paste cut
-  ;; row 3
-  redo redo
-  ;; row 4
-  undo undo
-  ;; row 5
-  ctrl ctrl
-  ;; row 6
-  alt shift
-  shift alt
-  ;; row 7
-  super super
-  ;; row 8
-  copy copy
-  ;; row 9
-  cut paste
-  paste cut
-  ;; row 10
-  redo redo
-  ;; row 11
-  undo undo
-  ;; row 12
-  middle middle
-  ;; row 13
-  miryoku
-  ;; row 14
-  left
-  ;; row 15
-  right
-  ;; row 16
-  right
-  ;; row 17
-  left
-)
-
-;; ------------------------------------------------------------------
-;; Layer switching helper – tap space for normal space, hold to switch to nav
-;; ------------------------------------------------------------------
 (defalias
-  ;; tap-hold: tap = space, hold = layer-switch nav
-  spc (tap-hold 200 200 spc (layer-switch nav))
+  ;; Same-hand rolls tap; opposite-hand chords can resolve on key release.
+  ma (tap-hold-release-keys $hrm-repress $hrm-hold a lmet (q w e r t a s d f g z x c v b lalt lmet spc))
+  ms (tap-hold-release-keys $hrm-repress $hrm-hold s lalt (q w e r t a s d f g z x c v b lalt lmet spc))
+  md (tap-hold-release-keys $hrm-repress $hrm-hold d lctl (q w e r t a s d f g z x c v b lalt lmet spc))
+  mf (tap-hold-release-keys $hrm-repress $hrm-hold f lsft (q w e r t a s d f g z x c v b lalt lmet spc))
+  mx (tap-hold-release-keys $hrm-repress $hrm-hold x ralt (q w e r t a s d f g z x c v b lalt lmet spc))
+  mj (tap-hold-release-keys $hrm-repress $hrm-hold j rsft (y u i o p h j k l ; n m , . / rmet ralt ret))
+  mk (tap-hold-release-keys $hrm-repress $hrm-hold k rctl (y u i o p h j k l ; n m , . / rmet ralt ret))
+  ml (tap-hold-release-keys $hrm-repress $hrm-hold l lalt (y u i o p h j k l ; n m , . / rmet ralt ret))
+  mquot (tap-hold-release-keys $hrm-repress $hrm-hold ' rmet (y u i o p h j k l ; n m , . / rmet ralt ret))
+  mdot (tap-hold-release-keys $hrm-repress $hrm-hold . ralt (y u i o p h j k l ; n m , . / rmet ralt ret))
+
+  ;; A roll off Space should type a space, not fire an arrow key.
+  nav (tap-hold 0 $thumb-hold spc (layer-while-held nav))
+  mouse (tap-hold 0 $thumb-hold tab (layer-while-held mouse))
+  media (tap-hold 0 $thumb-hold esc (layer-while-held media))
+  num (tap-hold 0 $thumb-hold bspc (layer-while-held num))
+  sym (tap-hold 0 $thumb-hold ret (layer-while-held sym))
+  fun (tap-hold 0 $thumb-hold del (layer-while-held fun))
+
+  msl (movemouse-accel-left 8 450 1 12)
+  msd (movemouse-accel-down 8 450 1 12)
+  msu (movemouse-accel-up 8 450 1 12)
+  msr (movemouse-accel-right 8 450 1 12)
+  wl (mwheel-left 50 120)
+  wd (mwheel-down 50 120)
+  wu (mwheel-up 50 120)
+  wr (mwheel-right 50 120)
 )
 
-;; ------------------------------------------------------------------
-;; Optional: set the default layer to miryoku-base
-;; ------------------------------------------------------------------
-(layer-switch miryoku-base)
+(deflayer base
+  q w e r t        y u i o p
+  XX @ma @ms @md @mf g   h @mj @mk @ml @mquot
+  z @mx c v b      n m , @mdot /
+  @media @mouse @nav   @sym @num @fun
+  (layer-switch plain)
+)
+
+(deflayermap (plain) f12 (layer-switch base))
+
+;; XX prevents unused 3x5 positions from typing through on a utility layer.
+(deflayer nav
+  XX XX XX XX XX             M-S-z M-v M-c M-x M-z
+  XX lmet lalt lctl lsft XX     left down up rght (caps-word 2000)
+  XX ralt XX XX XX           home pgdn pgup end ins
+  XX XX XX                   ret bspc del
+  (layer-switch plain)
+)
+
+(deflayer mouse
+  XX XX XX XX XX             M-S-z M-v M-c M-x M-z
+  XX lmet lalt lctl lsft XX     @msl @msd @msu @msr XX
+  XX ralt XX XX XX           @wl @wd @wu @wr XX
+  XX XX XX                   mrgt mlft mmid
+  (layer-switch plain)
+)
+
+(deflayer media
+  XX XX XX XX XX             XX XX XX XX XX
+  XX lmet lalt lctl lsft XX     prev vold volu next XX
+  XX ralt XX XX XX           XX XX XX XX XX
+  XX XX XX                   XX pp mute
+  (layer-switch plain)
+)
+
+(deflayer num
+  [ 7 8 9 ]                  XX XX XX XX XX
+  XX ; 4 5 6 =                  XX rsft rctl lalt rmet
+  grv 1 2 3 bksl             XX XX XX ralt XX
+  . 0 -                      XX XX XX
+  (layer-switch plain)
+)
+
+(deflayer sym
+  S-[ S-7 S-8 S-9 S-]        XX XX XX XX XX
+  XX S-; S-4 S-5 S-6 S-=        XX rsft rctl lalt rmet
+  S-grv S-1 S-2 S-3 S-bksl   XX XX XX ralt XX
+  S-9 S-0 S--                XX XX XX
+  (layer-switch plain)
+)
+
+(deflayer fun
+  f12 f7 f8 f9 f13            XX XX XX XX XX
+  XX f11 f4 f5 f6 f14            XX rsft rctl lalt rmet
+  f10 f1 f2 f3 f15            XX XX XX ralt XX
+  esc spc tab                 XX XX XX
+  (layer-switch plain)
+)
