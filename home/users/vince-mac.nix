@@ -12,6 +12,7 @@
       rex.enable = true;
     };
     desktop.terminal.alacritty.enable = lib.mkForce false;
+    darwin.kanata.enable = true;
   };
 
   roles = {
