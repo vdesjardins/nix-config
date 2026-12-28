@@ -5,13 +5,13 @@
 }:
 stdenvNoCC.mkDerivation {
   pname = "pstack-skills";
-  version = "0-unstable-2026-12-21";
+  version = "0-unstable-2026-12-24";
 
   src = fetchFromGitHub {
     owner = "backnotprop";
     repo = "pstack";
-    rev = "8dc8b6a4d148e04599f0f09ea5043e7a8f87a343";
-    hash = "sha256-su4/CHEm1w0tcEQRNYC5BSM9LN5uY1fYBnV65Z7Lb8E=";
+    rev = "8b6f0a1f7f2bb11009816b76701f03ed5ebb56c7";
+    hash = "sha256-jXJB5oQfoTMr9ZzQRgOWAIi7Q7gq0ykFrUrEU6q2qhg=";
   };
 
   dontBuild = true;
