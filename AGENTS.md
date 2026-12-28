@@ -175,10 +175,11 @@ a package, module, or MCP server:
 
 ## Commit Policy
 
-Use the conventional-commits skill when available. Explain WHY, not just WHAT.
-Commit messages are validated by `commitizen` (`<type>(<scope>): <description>`,
-with an optional body and footer). Keep the entire commit message emoji-free,
-including the subject, body, and footers.
+Load and follow the `conventional-commits` skill (including its
+`validate_commit_msg.py --no-emoji` draft check) before creating or amending
+commits. Explain WHY, not just WHAT. Commit messages are also checked by
+`commitizen`, and the entire message (subject, body, and footers) must stay
+emoji-free.
 
 ## Issue Tracking
 
