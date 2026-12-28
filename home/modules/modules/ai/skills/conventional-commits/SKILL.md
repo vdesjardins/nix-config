@@ -28,19 +28,22 @@ changelog generation and semantic versioning.
 
 ## Type Reference
 
-| Type             | When to Use                          | SemVer |
-| ---------------- | ------------------------------------ | ------ |
-| ✨ feat          | New feature                          | MINOR  |
-| 🐛 fix           | Bug fix                              | PATCH  |
-| 📝 docs          | Documentation only                   | -      |
-| 🎨 style         | Formatting, whitespace (no code)    | -      |
-| ♻️ refactor      | Code restructuring (no feature/fix) | -      |
-| ⚡️ perf         | Performance improvement              | -      |
-| ✅ test          | Adding/fixing tests                  | -      |
-| 🏗️ build         | Build system, dependencies           | -      |
-| 👷 ci            | CI/CD configuration                  | -      |
-| 🧑‍💻 chore        | Maintenance, tooling                 | -      |
-| ⏮️ revert        | Reverting previous commit            | -      |
+Start the subject with the plain type, e.g. `feat(api): add rate limiting`.
+Keep the subject, body, and footers emoji-free.
+
+| Type     | When to Use                          | SemVer |
+| -------- | ------------------------------------ | ------ |
+| feat     | New feature                          | MINOR  |
+| fix      | Bug fix                              | PATCH  |
+| docs     | Documentation only                   | -      |
+| style    | Formatting, whitespace (no code)      | -      |
+| refactor | Code restructuring (no feature/fix)  | -      |
+| perf     | Performance improvement              | -      |
+| test     | Adding/fixing tests                  | -      |
+| build    | Build system, dependencies           | -      |
+| ci       | CI/CD configuration                  | -      |
+| chore    | Maintenance, tooling                 | -      |
+| revert   | Reverting previous commit            | -      |
 
 ## Decision Framework
 
@@ -61,7 +64,7 @@ When determining commit type, ask:
 
 ### Description (first line)
 
-- Keep under 50 characters
+- Keep the full subject to 50 characters or fewer
 - Use imperative mood ("add" not "added")
 - Don't capitalize first letter
 - No period at end
@@ -113,8 +116,23 @@ present, otherwise `git`):
 
 1. Inspect pending changes (`git diff --cached` or `jj diff`)
 2. Determine type using the decision framework
-3. Write the commit message using the repository's VCS
+3. Validate the draft with the command below, then follow the repository's own
+   checks and write the message using its VCS
 4. Verify the resulting commit message (`git log -1` or `jj show @ --no-patch`)
+
+### Validate a draft
+
+From this skill's directory, pass a UTF-8 file or omit it to read stdin:
+
+```sh
+python3 scripts/validate_commit_msg.py --no-emoji message.txt
+```
+
+The Python standard-library check emits JSON (`valid` and `errors`) and exits
+0 on success or 2 on failure. Use `--max-subject` and `--max-body-line` to
+adjust the 50-character subject and 72-character body/footer limits.
+The `--no-emoji` flag checks for common Unicode emoji throughout the message.
+The validator is a draft check, not a replacement for repository hooks.
 
 ## Quality Checks
 
@@ -124,7 +142,7 @@ Before committing, verify:
 - [ ] Type correctly categorizes the change
 - [ ] Scope (if used) is meaningful and consistent
 - [ ] Breaking changes are properly marked with `!` or footer
-- [ ] Description is clear and under 50 characters
+- [ ] Description is clear and the full subject is at most 50 characters
 - [ ] Body wraps at 72 characters (if present)
 
 ## Examples

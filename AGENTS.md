@@ -177,7 +177,8 @@ a package, module, or MCP server:
 
 Use the conventional-commits skill when available. Explain WHY, not just WHAT.
 Commit messages are validated by `commitizen` (`<type>(<scope>): <description>`,
-with an optional body and footer; do not prefix with emojis).
+with an optional body and footer). Keep the entire commit message emoji-free,
+including the subject, body, and footers.
 
 ## Issue Tracking
 
