@@ -30,6 +30,7 @@ try {
   const principles = expected.filter((name) => name.startsWith("principle-"));
   assert.equal(principles.length, 24);
   for (const name of [
+    "handoff",
     "to-questionnaire",
     "sharpen",
     "reframe",
