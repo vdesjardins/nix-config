@@ -24,9 +24,9 @@ passes. Report checks you cannot complete. Follow `.editorconfig` and the
 pre-commit configuration; these are authoritative for formatting and linting.
 Prefer targeted validation of affected packages and configurations. A build does
 not prove runtime integration works; report what was actually tested. For
-changes touching shared modules, report validation on both Linux and macOS
-(`make test/all` or the `darwin` CI job); darwin-only changes require a Mac run
-(`make check/darwin` and/or the `darwin` CI job).
+changes touching shared modules or darwin, run `make check/darwin` /
+`make test/all` when `dev-mac` is reachable (or report that macOS checks were
+deferred until testing/deploying on `dev-mac`).
 
 New modules and custom scripts/CLIs must include automated tests in
 `<module>/tests/default.nix` (automatically discovered by the flake; see
