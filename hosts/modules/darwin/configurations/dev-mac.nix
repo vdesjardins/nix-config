@@ -32,6 +32,8 @@ in {
 
   networking.hostName = hostname;
 
+  services.miryoku-kanata.enable = true;
+
   services.openssh = {
     enable = true;
     extraConfig = ''
@@ -51,6 +53,7 @@ in {
 
   imports = [
     ../../tailscale.nix
+    ../kanata
     ../shared
     (../users + "/${username}.nix")
   ];
