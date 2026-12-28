@@ -31,6 +31,9 @@ their `packages/<name>/package.nix` rather than vendoring full copies.
 Run SkillSpector directly against the built package (or local directory) to
 inspect the exact `issues` and `analysis_completeness.ledger_exceptions`:
 
+Keep `env -u PYTHONPATH`: the dev shell's `PYTHONPATH` stops most analyzers from
+loading, and the scan still exits 0 with a `CAUTION` verdict.
+
 ```bash
 nix develop -c bash -c '
   out="$(nix build .#<package> --no-link --print-out-paths)"
@@ -38,7 +41,7 @@ nix develop -c bash -c '
   trap "chmod -R u+w \"$tmp\" 2>/dev/null || true; rm -rf -- \"$tmp\"" EXIT
   cp -rL "$out/skills/<skill-name>" "$tmp/skill"
   chmod -R u+w "$tmp/skill"
-  skillspector scan "$tmp/skill" --no-llm --format json \
+  env -u PYTHONPATH skillspector scan "$tmp/skill" --no-llm --format json \
     --output "$tmp/report.json" || true
   python3 - "$tmp/report.json" << "PY"
 import json, sys
