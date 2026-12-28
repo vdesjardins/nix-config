@@ -12,11 +12,11 @@ empty selections. The AI tools role enables this selection when that role is on:
 
 | Collection | Selected skills | Required companions |
 | --- | --- | --- |
-| `mattpocock` | `diagnosing-bugs`, `codebase-design`, `improve-codebase-architecture`, `grill-with-docs`, `prototype`, `retro` | `grilling`, `domain-modeling`, `writing-for-agents` |
+| `mattpocock` | `diagnosing-bugs`, `codebase-design`, `improve-codebase-architecture`, `grill-with-docs`, `prototype`, `retro`, `to-questionnaire` | `grilling`, `domain-modeling`, `writing-for-agents` |
 | `pstack` | `why`, `benchmark-checklist`, `how`, `unslop`, `bro`, `ketchup`, `ketchup-video`, `teach`, `technical-writing`, `blast-radius`, `tdd`, `correct`, `sharpen`, `reframe`, `in-your-own-words`, `create-verification-skill`, `maintain-verification-skill`, `create-formal-verification-skill`, `maintain-formal-verification-skill`, all 24 `principle-*` skills | `how`, `why`, `unslop` are required by `teach`, `technical-writing`, and `blast-radius` and deduplicated; `ketchup` requires `bro`, and `ketchup-video` requires both; `create-formal-verification-skill` requires `maintain-formal-verification-skill` and `statechart` |
 | `addy` | `source-driven-development`, `security-and-hardening` | Security is required by source-driven development and deduplicated |
 
-That is 51 explicit selections and 55 installed skills. All 24 principles are
+That is 52 explicit selections and 56 installed skills. All 24 principles are
 explicit-only. Selecting `principle-explain-the-number` on its own also installs
 `benchmark-checklist`, so its local skill link works.
 

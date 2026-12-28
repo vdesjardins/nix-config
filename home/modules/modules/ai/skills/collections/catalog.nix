@@ -19,6 +19,7 @@
       path = "skills/engineering/retro";
       requires = ["writing-for-agents"];
     };
+    to-questionnaire.path = "skills/productivity/to-questionnaire";
     writing-for-agents.path = "skills/productivity/writing-for-agents";
   };
 
