@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Usage: behavior.sh <pi-roam store path> <daemon-check.mjs>
+# Usage: behavior.sh <pi-roam store path> <daemon-check.mjs> <version>
 set -euo pipefail
 
 # Pi Roam starts only if root or its own user owns every folder above its config,
@@ -20,6 +20,8 @@ pi-roam --pi test >/tmp/start.log 2>&1 || {
 	sed -E 's,https?://[^[:space:]]+,<url>,g' /tmp/start.log >&2
 	exit 1
 }
+
+[[ $(pi-roam --version) == "$3" ]]
 
 port=$(pi-roam list --json | jq -er '.pis[] | select(.name == "test") | .port')
 curl -fsS -o /tmp/page.html "http://127.0.0.1:$port/"
