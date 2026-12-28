@@ -1,10 +1,9 @@
 ---
 name: conventional-commits
-description: |
-  Format commit messages following Conventional Commits 1.0.0 specification.
-  Ensures consistent, semantic commit messages that support automated
-  changelog generation and semantic versioning. Works with whichever VCS
-  (Git or Jujutsu) the current repository is configured to use.
+description: >
+  Use when creating, amending, rewording, or splitting commits in Git or
+  Jujutsu (git commit, git commit --amend, jj describe), or before committing
+  changes in a landing or PR workflow.
 license: MIT
 ---
 

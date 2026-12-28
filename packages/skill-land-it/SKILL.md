@@ -108,8 +108,10 @@ untouched.
 
 ## Step 3: Commit Changes with `conventional-commits` & Validate
 
-Follow the `conventional-commits` skill for formatting and VCS handling (Git or
-Jujutsu), plus any repository-specific commit policy in `AGENTS.md`.
+**REQUIRED SUB-SKILL:** Load and follow `conventional-commits` for every commit
+(including drafting, running its `validate_commit_msg.py` draft check, and VCS
+handling for Git or Jujutsu), plus any repository-specific commit policy in
+`AGENTS.md`.
 
 ### Split disjoint aspects into separate commits
 
@@ -124,8 +126,8 @@ by logical concern before committing:
 
 ### Write meaningful commit messages
 
-- Follow `<type>(<scope>): <description>` (with repo emoji prefix if configured
-  in `AGENTS.md`).
+- Load `conventional-commits` rather than guessing the format from memory, and
+  validate each draft with its validator script before committing.
 - Explain **why** the change was made in the body when the subject line alone
   is not enough.
 
