@@ -80,6 +80,10 @@ in
       expr = audited {pstack = ["teach" "ketchup-video"];};
       expected = ["bro" "how" "ketchup" "ketchup-video" "teach" "unslop" "why"];
     };
+    testArchitectureCompanions = {
+      expr = audited {mattpocock = ["improve-codebase-architecture"];};
+      expected = ["codebase-design" "domain-modeling" "grilling" "improve-codebase-architecture"];
+    };
     testPrincipleCompanion = {
       expr = audited {pstack = ["principle-explain-the-number"];};
       expected = ["benchmark-checklist" "principle-explain-the-number"];

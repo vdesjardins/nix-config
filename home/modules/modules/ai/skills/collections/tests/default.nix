@@ -26,6 +26,7 @@ in {
         == home.roles.ai.tools.skills.collections.selections;
       defaultsInstalled = lib.all present [
         "diagnosing-bugs"
+        "improve-codebase-architecture"
         "grilling"
         "writing-for-agents"
         "ketchup-video"

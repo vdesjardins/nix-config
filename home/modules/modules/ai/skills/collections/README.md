@@ -12,11 +12,11 @@ empty selections. The AI tools role enables this selection when that role is on:
 
 | Collection | Selected skills | Required companions |
 | --- | --- | --- |
-| `mattpocock` | `diagnosing-bugs`, `codebase-design`, `grill-with-docs`, `retro` | `grilling`, `domain-modeling`, `writing-for-agents` |
+| `mattpocock` | `diagnosing-bugs`, `codebase-design`, `improve-codebase-architecture`, `grill-with-docs`, `retro` | `grilling`, `domain-modeling`, `writing-for-agents` |
 | `pstack` | `why`, `benchmark-checklist`, `how`, `unslop`, `bro`, `ketchup`, `ketchup-video`, `teach`, `technical-writing`, `blast-radius`, `tdd`, `correct`, `sharpen`, `reframe`, `in-your-own-words`, `create-verification-skill`, `maintain-verification-skill`, `create-formal-verification-skill`, `maintain-formal-verification-skill`, all 24 `principle-*` skills | `how`, `why`, `unslop` are required by `teach`, `technical-writing`, and `blast-radius` and deduplicated; `ketchup` requires `bro`, and `ketchup-video` requires both; `create-formal-verification-skill` requires `maintain-formal-verification-skill` and `statechart` |
 | `addy` | `source-driven-development`, `security-and-hardening` | Security is required by source-driven development and deduplicated |
 
-That is 49 explicit selections and 53 installed skills. All 24 principles are
+That is 50 explicit selections and 54 installed skills. All 24 principles are
 explicit-only. Selecting `principle-explain-the-number` on its own also installs
 `benchmark-checklist`, so its local skill link works.
 
@@ -108,8 +108,10 @@ selection requires it. Disabling the feature removes its owned links and resourc
 entries without disabling agents. Shared discovery conventions can expose Codex's
 `.agents/skills` links to other agents too. Pi deduplicates identical real paths.
 
-In Pi, invoke an explicit-only skill with `/skill:why`, `/skill:retro`, or
-`/skill:grill-with-docs`. Upstream `disable-model-invocation` flags are preserved.
+In Pi, invoke explicit-only skills with `/skill:<name>`, for example
+`/skill:improve-codebase-architecture`. Its upstream report template loads
+Tailwind and Mermaid from CDNs when opened. Upstream `disable-model-invocation`
+flags are preserved.
 Where upstream says to call a `Skill` tool, use the host's skill-loading equivalent
 (read the named companion's `SKILL.md` in Pi). Subagent-based optional paths need
 an appropriate extension or sequential execution. Installing skills does not

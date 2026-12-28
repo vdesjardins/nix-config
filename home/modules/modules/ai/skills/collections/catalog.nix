@@ -4,6 +4,10 @@
   mattpocock = {
     diagnosing-bugs.path = "skills/engineering/diagnosing-bugs";
     codebase-design.path = "skills/engineering/codebase-design";
+    improve-codebase-architecture = {
+      path = "skills/engineering/improve-codebase-architecture";
+      requires = ["codebase-design" "grilling" "domain-modeling"];
+    };
     grill-with-docs = {
       path = "skills/engineering/grill-with-docs";
       requires = ["grilling" "domain-modeling"];
