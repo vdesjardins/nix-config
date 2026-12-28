@@ -22,6 +22,7 @@
     };
     to-questionnaire.path = "skills/productivity/to-questionnaire";
     writing-for-agents.path = "skills/productivity/writing-for-agents";
+    wizard.path = "skills/engineering/wizard";
   };
 
   pstack = {
