@@ -147,7 +147,8 @@ in {
     independentOfSpotifyd = !enabled.config.services.spotifyd.enable && mpris.player == "playerctld";
     enabledOnThisHost = flake.homeConfigurations."vince@v".config.modules.desktop.extensions.waybar.music.enable;
     niriHidesUnnamedEmptyWorkspaces = (bar fixture)."niri/workspaces".display-condition == "keep-named";
-    niriIconsCoverConfiguredWorkspaces = lib.all (name: (bar fixture)."niri/workspaces".format-icons ? ${name}) (map toString (lib.range 1 10) ++ ["scratchpad"]);
+    niriIconsCoverConfiguredWorkspaces = lib.all (name: (bar fixture)."niri/workspaces".format-icons ? ${name}) (map toString (lib.range 1 10));
+    niriHidesScratchpad = (bar fixture)."niri/workspaces".ignore-workspaces == ["scratchpad"];
     compactNetwork =
       !(lib.hasInfix "{essid}" network.format-wifi)
       && !(lib.hasInfix "{ipaddr}" network.format-ethernet)
