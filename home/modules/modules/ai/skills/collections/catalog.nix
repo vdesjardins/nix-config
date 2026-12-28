@@ -13,6 +13,7 @@
       requires = ["grilling" "domain-modeling"];
     };
     grilling.path = "skills/productivity/grilling";
+    handoff.path = "skills/productivity/handoff";
     domain-modeling.path = "skills/engineering/domain-modeling";
     prototype.path = "skills/engineering/prototype";
     retro = {
