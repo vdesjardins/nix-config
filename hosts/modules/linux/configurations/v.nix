@@ -37,6 +37,8 @@ in {
   # system consumer of network-online.target on host v and rebinds on LinkChange.
   systemd.network.wait-online.enable = false;
 
+  # Blank the text console when tuigreet is left idle.
+  boot.kernelParams = ["consoleblank=300"];
   boot.loader.timeout = 1;
 
   # Keep images on the docker subvolume, out of /home. The daemon runs as the
