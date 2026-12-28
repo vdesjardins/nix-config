@@ -269,16 +269,21 @@ in {
 
           "niri/workspaces" = {
             format = "{icon}";
+            # Hides Niri's empty trailing workspace. `ignore-workspaces` cannot:
+            # it matches unnamed workspaces by index, which is also a name here.
+            display-condition = "keep-named";
             format-icons = {
               "1" = "󰋜";
               "2" = "";
               "3" = "";
               "4" = "";
               "5" = "";
+              "6" = "";
               "7" = "";
               "8" = "";
               "9" = "";
               "10" = "";
+              scratchpad = "";
               default = "";
             };
           };
