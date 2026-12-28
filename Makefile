@@ -89,7 +89,7 @@ check/darwin:
 		nix build --no-write-lock-file --no-link \
 			'$(DARWIN_SOURCE)#checks.aarch64-darwin.module-tests' \
 			'$(DARWIN_SOURCE)#checks.aarch64-darwin.darwin-dev-mac'
-		(cd "$$src_dir" && nix develop --no-write-lock-file '$(DARWIN_SOURCE)' -c python3 checks/isolated-modules.py aarch64-darwin checks/isolated-modules.py)
+		(cd "$$src_dir" && python3 checks/isolated-modules.py aarch64-darwin checks/isolated-modules.py)
 	else
 		bash scripts/dev-mac/check.sh
 	fi
