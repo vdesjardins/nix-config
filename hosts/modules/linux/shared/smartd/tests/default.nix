@@ -62,11 +62,18 @@ in {
       && !enabledCfg.services.prometheus.exporters.smartctl.enable
       && !(enabledCfg.services.alloy.extraConfigFiles ? smartd);
 
-    workstation-wires-passage-and-alloy =
+    workstation-ships-smart-through-alloy =
       workstation.services.alloy.enable
-      && workstation.services.alloy.extraConfigFiles ? smartd
-      && workstation.modules.smartd.discordWebhookPassageEntry == "hosts/v/smartd/discord-webhook"
-      && lib.hasInfix "/var/lib/smartd/discord.env" workstation.system.activationScripts.smartd-secrets.text;
+      && workstation.services.alloy.extraConfigFiles ? smartd;
+
+    metric-hosts-leave-discord-to-grafana = lib.all (host:
+      host.modules.smartd.discordWebhookPassageEntry
+      == null
+      && host.modules.smartd.discordWebhookEnvFile == null
+      && !(host.system.activationScripts ? smartd-secrets)) [workstation falcon];
+
+    falcon-provisions-grafana-smart-alerts =
+      lib.any (group: group.name == "smartd") falcon.services.grafana.provision.alerting.rules.settings.groups;
 
     exporters-are-loopback-only = lib.all (host: let
       exporter = host.services.prometheus.exporters.smartctl;

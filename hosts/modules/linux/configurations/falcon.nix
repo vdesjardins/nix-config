@@ -145,7 +145,6 @@ in {
     smartd = {
       enable = true;
       desktopNotify = false;
-      discordWebhookPassageEntry = "hosts/${hostname}/smartd/discord-webhook";
       metricsCollector = "victoriametrics";
     };
   };
