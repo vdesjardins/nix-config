@@ -33,6 +33,12 @@ try {
     assert(!prompt.includes(`<name>${name}</name>`));
     assert(result.skills.find((skill) => skill.name === name).disableModelInvocation);
   }
+  const architecture = result.skills.find(
+    (skill) => skill.name === "improve-codebase-architecture"
+  );
+  assert(architecture.disableModelInvocation);
+  assert(!prompt.includes("<name>improve-codebase-architecture</name>"));
+  assert.match(readFileSync(join(architecture.baseDir, "HTML-REPORT.md"), "utf8"), /Mermaid/);
   const design = result.skills.find((skill) => skill.name === "codebase-design");
   assert(readFileSync(join(design.baseDir, "DESIGN-IT-TWICE.md"), "utf8").includes("interface"));
   console.log(
