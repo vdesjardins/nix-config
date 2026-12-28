@@ -45,7 +45,8 @@ nix develop -c nix build --no-link .#checks.x86_64-linux.isolated-shell-tools-ls
   option on each importing host.
 - Do not run apply targets unless asked.
 - A build proves neither commands, permissions, listeners nor MCP handshakes.
-  Smoke-test where safe, and report what stays untested.
+  Smoke-test where safe, and report what stays untested. For user services,
+  follow the `verify-live` skill.
 
 ## Flake release updater
 

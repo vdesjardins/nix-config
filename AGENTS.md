@@ -107,6 +107,8 @@ Read the matching skill before changing an area:
 - The falcon server: `.agents/skills/falcon/SKILL.md`
 - Verify Falcon alert delivery: `.agents/skills/verify-falcon-alerting/SKILL.md`
 - Updaters, Dagu workflows, CI: `.agents/skills/automation/SKILL.md`
+- Proving a user service on the running system:
+  `.agents/skills/verify-live/SKILL.md`
 
 ADRs linked from a skill are binding. Before reporting a change as done, check
 the diff against each matching skill and its ADRs, and say which you checked.
