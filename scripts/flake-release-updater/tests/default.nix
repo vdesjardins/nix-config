@@ -27,6 +27,7 @@ in {
       export PYTHONPATH="${flake}/scripts/flake-release-updater"
 
       pytest \
+        --rootdir="${flake}/scripts/flake-release-updater" \
         -o cache_dir="$TMPDIR/pytest_cache" \
         -q \
         "${flake}/scripts/flake-release-updater/tests"

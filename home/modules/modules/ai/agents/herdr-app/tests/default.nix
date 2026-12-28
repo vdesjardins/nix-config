@@ -14,7 +14,9 @@
   activation = config: pkgs.writeText "herdr-app-activation.sh" (lib.replaceStrings [config.xdg.configHome] ["/build/config"] config.home.activation.herdrAppSettings.data);
   withoutCoreStartup = extend {modules.ai.agents.herdr-app.core.startAtLogin = lib.mkForce false;};
   coreService = cfg.systemd.user.services.herdr-core;
-  mac = flake.homeConfigurations."vince@dev-mac";
+  mac = flake.homeConfigurations."vince@dev-mac".extendModules {
+    modules = [{modules.ai.agents.herdr-app.enable = true;}];
+  };
   macWithout = settings: (mac.extendModules {modules = [settings];}).config.launchd.agents;
   macAgents = mac.config.launchd.agents;
   globalKeys = cfg.modules.ai.agents.herdr-app.keybindings.global;
