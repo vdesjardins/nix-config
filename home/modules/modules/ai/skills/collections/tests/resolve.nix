@@ -88,6 +88,10 @@ in
       expr = audited {mattpocock = ["wayfinder"];};
       expected = ["domain-modeling" "grilling" "prototype" "wayfinder"];
     };
+    testTriageCompanions = {
+      expr = audited {mattpocock = ["triage"];};
+      expected = ["domain-modeling" "grilling" "triage"];
+    };
     testPrincipleCompanion = {
       expr = audited {pstack = ["principle-explain-the-number"];};
       expected = ["benchmark-checklist" "principle-explain-the-number"];

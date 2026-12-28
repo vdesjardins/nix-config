@@ -12,11 +12,11 @@ empty selections. The AI tools role enables this selection when that role is on:
 
 | Collection | Selected skills | Required companions |
 | --- | --- | --- |
-| `mattpocock` | `diagnosing-bugs`, `codebase-design`, `improve-codebase-architecture`, `grill-with-docs`, `prototype`, `retro`, `to-questionnaire`, `handoff`, `wayfinder`, `wizard` | `grilling`, `domain-modeling`, `writing-for-agents` |
+| `mattpocock` | `diagnosing-bugs`, `codebase-design`, `improve-codebase-architecture`, `grill-with-docs`, `prototype`, `retro`, `to-questionnaire`, `handoff`, `wayfinder`, `wizard`, `to-spec`, `to-tickets`, `implement-spec`, `implement`, `triage`, `research`, `ask-matt` | `grilling`, `domain-modeling`, `writing-for-agents` |
 | `pstack` | `why`, `benchmark-checklist`, `how`, `unslop`, `bro`, `ketchup`, `ketchup-video`, `teach`, `technical-writing`, `blast-radius`, `tdd`, `correct`, `sharpen`, `reframe`, `in-your-own-words`, `create-verification-skill`, `maintain-verification-skill`, `create-formal-verification-skill`, `maintain-formal-verification-skill`, all 24 `principle-*` skills | `how`, `why`, `unslop` are required by `teach`, `technical-writing`, and `blast-radius` and deduplicated; `ketchup` requires `bro`, and `ketchup-video` requires both; `create-formal-verification-skill` requires `maintain-formal-verification-skill` and `statechart` |
 | `addy` | `source-driven-development`, `security-and-hardening` | Security is required by source-driven development and deduplicated |
 
-That is 55 explicit selections and 59 installed skills. All 24 principles are
+That is 62 explicit selections and 66 installed skills. All 24 principles are
 explicit-only. Selecting `principle-explain-the-number` on its own also installs
 `benchmark-checklist`, so its local skill link works.
 
@@ -38,6 +38,15 @@ Browse the audited catalog without fetching or installing anything:
 catalog=home/modules/modules/ai/skills/collections/catalog.nix
 nix develop -c nix eval --json --file "$catalog"
 ```
+
+`to-spec`, `to-tickets`, `implement`, `implement-spec`, and `triage` expect each
+repository to describe its issue tracker (upstream's "Other" option covers
+beads), normally in `docs/agents/issue-tracker.md`. Upstream's
+`setup-matt-pocock-skills` writes that file but is not installed. `implement` and
+`implement-spec` also call `tdd`, which the pstack selection provides, and
+`code-review`, which this module does not install. `ask-matt` names further
+skills that are not installed, and its `tdd` and `teach` resolve to the pstack
+skills.
 
 ## Select another skill
 
