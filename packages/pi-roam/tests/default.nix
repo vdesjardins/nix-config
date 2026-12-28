@@ -13,7 +13,7 @@ in {
     pkgs.runCommand "pi-roam-behavior" {
       nativeBuildInputs = [pi-roam pkgs.bubblewrap pkgs.curl pkgs.jq pkgs.nodejs_26];
     } ''
-      bash ${./behavior.sh} ${pi-roam} ${./daemon-check.mjs}
+      bash ${./behavior.sh} ${pi-roam} ${./daemon-check.mjs} ${pi-roam.version}
       touch $out
     '';
 }
