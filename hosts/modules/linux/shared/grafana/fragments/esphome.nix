@@ -96,7 +96,7 @@ in {
               service = "esphome";
               severity = "warning";
             };
-            annotations.summary = "ESPHome references missing or disabled Home Assistant entities. In Explore, query esphome_ha_entity_present == 0 to find the affected key names.";
+            annotations.summary = "ESPHome references missing or disabled Home Assistant entities. In Explore, query esphome_ha_entity_present == 0 to find the affected entity ids.";
           }
         ];
       }

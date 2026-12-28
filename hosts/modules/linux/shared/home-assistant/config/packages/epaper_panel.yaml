@@ -1,0 +1,39 @@
+# Stable names for the e-paper panel, whose firmware stores the ids it asks for.
+# After renaming an AC, update its source here; the panel needs no reflash.
+template:
+  - sensor:
+      - name: E-paper AC 1
+        unique_id: epaper_panel_ac1
+        default_entity_id: sensor.epaper_ac_1
+        state: "{{ states('climate.masters_ac') }}"
+        attributes:
+          current_temperature: "{{ state_attr('climate.masters_ac', 'current_temperature') }}"
+          temperature: "{{ state_attr('climate.masters_ac', 'temperature') }}"
+      - name: E-paper AC 2
+        unique_id: epaper_panel_ac2
+        default_entity_id: sensor.epaper_ac_2
+        state: "{{ states('climate.office_ac') }}"
+        attributes:
+          current_temperature: "{{ state_attr('climate.office_ac', 'current_temperature') }}"
+          temperature: "{{ state_attr('climate.office_ac', 'temperature') }}"
+      - name: E-paper AC 3
+        unique_id: epaper_panel_ac3
+        default_entity_id: sensor.epaper_ac_3
+        state: "{{ states('climate.family_ac') }}"
+        attributes:
+          current_temperature: "{{ state_attr('climate.family_ac', 'current_temperature') }}"
+          temperature: "{{ state_attr('climate.family_ac', 'temperature') }}"
+      - name: E-paper AC 4
+        unique_id: epaper_panel_ac4
+        default_entity_id: sensor.epaper_ac_4
+        state: "{{ states('climate.living_room_ac') }}"
+        attributes:
+          current_temperature: "{{ state_attr('climate.living_room_ac', 'current_temperature') }}"
+          temperature: "{{ state_attr('climate.living_room_ac', 'temperature') }}"
+      - name: E-paper AC 5
+        unique_id: epaper_panel_ac5
+        default_entity_id: sensor.epaper_ac_5
+        state: "{{ states('climate.bedroom_2_ac') }}"
+        attributes:
+          current_temperature: "{{ state_attr('climate.bedroom_2_ac', 'current_temperature') }}"
+          temperature: "{{ state_attr('climate.bedroom_2_ac', 'temperature') }}"

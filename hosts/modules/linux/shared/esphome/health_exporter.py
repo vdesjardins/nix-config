@@ -3,8 +3,8 @@
 Reads:
 - podman-esphome.service journald entries (mDNS `online` transitions) to track
   when deep-sleep ESPHome devices last checked in.
-- A non-secret JSON map of `*_entity` references synced from secrets.yaml,
-  cross-checked against Home Assistant's core.entity_registry JSON so renamed
+- A JSON list of the entity ids the device configs reference, plus any given
+  with `--entity-ref`, cross-checked against Home Assistant's core.entity_registry JSON so renamed
   or disabled entities alert immediately instead of silently stalling refreshes.
 """
 
@@ -103,20 +103,16 @@ def read_journal_lines(
     return proc.stdout.splitlines()
 
 
-def load_entity_refs(path: Path | None) -> dict[str, str]:
+def load_entity_refs(path: Path | None) -> list[str]:
     if path is None:
-        return {}
+        return []
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return {}
-    if not isinstance(data, dict):
-        return {}
-    return {
-        str(k): str(v)
-        for k, v in data.items()
-        if isinstance(k, str) and isinstance(v, str) and v
-    }
+        return []
+    if not isinstance(data, list):
+        return []
+    return [v for v in data if isinstance(v, str) and v]
 
 
 def load_ha_enabled_entities(path: Path | None) -> set[str] | None:
@@ -147,6 +143,7 @@ def render_metrics(
     journal_file: Path | None,
     entity_refs_path: Path | None,
     ha_registry_path: Path | None,
+    extra_refs: Iterable[str] = (),
 ) -> str:
     lines = read_journal_lines(journal_unit, lookback_seconds, journal_file)
     last_seen = parse_journal_lines(lines, devices)
@@ -181,18 +178,18 @@ def render_metrics(
         ]
     )
 
-    entity_refs = load_entity_refs(entity_refs_path)
+    entity_refs = sorted({*load_entity_refs(entity_refs_path), *extra_refs})
     if ha_entities is not None and entity_refs:
         out.extend(
             [
-                "# HELP esphome_ha_entity_present Whether the Home Assistant entity referenced by an ESPHome secret key exists and is enabled.",
+                "# HELP esphome_ha_entity_present Whether the Home Assistant entity that ESPHome depends on exists and is enabled.",
                 "# TYPE esphome_ha_entity_present gauge",
             ]
         )
-        for secret_key in sorted(entity_refs):
-            present = 1 if entity_refs[secret_key] in ha_entities else 0
+        for entity_id in entity_refs:
+            present = 1 if entity_id in ha_entities else 0
             out.append(
-                f'esphome_ha_entity_present{{secret_key="{prom_escape(secret_key)}"}} {present}'
+                f'esphome_ha_entity_present{{entity_id="{prom_escape(entity_id)}"}} {present}'
             )
 
     return "\n".join(out) + "\n"
@@ -217,6 +214,7 @@ def make_handler(args: argparse.Namespace) -> type[BaseHTTPRequestHandler]:
                 journal_file=journal_file,
                 entity_refs_path=entity_refs_path,
                 ha_registry_path=ha_registry_path,
+                extra_refs=args.entity_ref,
             ).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
@@ -240,6 +238,7 @@ def main() -> None:
     parser.add_argument("--journal-file", default=None)
     parser.add_argument("--entity-refs", default=None)
     parser.add_argument("--ha-registry", default=None)
+    parser.add_argument("--entity-ref", action="append", default=[])
     args = parser.parse_args()
 
     server = ThreadingHTTPServer((args.listen, args.port), make_handler(args))

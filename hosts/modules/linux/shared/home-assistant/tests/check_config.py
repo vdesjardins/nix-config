@@ -1,5 +1,7 @@
 """Check that the declared configuration, package and dashboard agree."""
 
+import json
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -100,10 +102,11 @@ assert not missing, f"undefined scripts: {missing}"
 
 # Room-named entities can carry people's names, which must not reach this
 # public repository: only these generic ids are allowed.
-climate_units = {
-    f"climate.{room}_ac"
-    for room in ("bedroom_2", "masters", "office", "family", "living_room")
-}
+climate_units = set(json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")))
+assert all(
+    re.fullmatch(r"climate\.(bedroom_\d|masters|office|family|living_room)_ac", unit)
+    for unit in climate_units
+), f"non-generic climate ids: {climate_units}"
 assert {e for e in used if e.startswith("climate.")} == climate_units
 
 views = {view["path"]: view for view in dashboard["views"]}
@@ -227,3 +230,26 @@ private_rooms = {
 }
 assert private_rooms, "no bedroom cards found"
 assert not [e for e, card in private_rooms.items() if "name" in card]
+
+# The panel firmware stores these ids, so every one it asks for must be provided.
+panel = load(root / "packages" / "epaper_panel.yaml")
+aliases = {
+    s["default_entity_id"]: s for block in panel["template"] for s in block["sensor"]
+}
+requested = set(
+    re.findall(
+        r"entity_id: (sensor\.\S+)", Path(sys.argv[3]).read_text(encoding="utf-8")
+    )
+)
+assert requested == set(aliases), (
+    f"panel and package disagree: {requested ^ set(aliases)}"
+)
+
+sources = set()
+for alias in aliases.values():
+    templates = [alias["state"], *alias["attributes"].values()]
+    ids = {i for t in templates for i in re.findall(r"climate\.\w+", t)}
+    assert len(ids) == 1, f"{alias['name']} mixes sources: {ids}"
+    assert set(alias["attributes"]) == {"current_temperature", "temperature"}
+    sources |= ids
+assert sources == climate_units, f"alias sources: {sources ^ climate_units}"

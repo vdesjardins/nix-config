@@ -27,16 +27,19 @@ Secrets are split into passage entries; the module concatenates them into
 | `hosts/<host>/esphome/devices/<name>` | the keys of `devices/<name>.yaml`, each prefixed with the device name |
 
 For `epaper-panel` the device entry holds `epaper_panel_api_encryption_key`,
-`epaper_panel_ip`, `epaper_panel_outside_entity` (a `weather.*` entity),
-`epaper_panel_ac1_entity` to `epaper_panel_ac5_entity` (`climate.*` entities)
-and `epaper_panel_ac1_label` to `epaper_panel_ac5_label` (short names, about
-14 characters at most). Renaming any of those entities in Home Assistant
-requires updating the passage entry, restarting `podman-esphome`, and
-re-uploading the firmware OTA; otherwise `complete` stays false and the panel
-skips redraws. The loopback health exporter (`127.0.0.1:9119`, scraped by
-VictoriaMetrics) tracks mDNS last-seen times and checks `*_entity` references
-against Home Assistant's entity registry so stale wakes or renamed entities
-trigger Grafana alerts.
+`epaper_panel_ip` and `epaper_panel_ac1_label` to `epaper_panel_ac5_label`
+(short names, about 14 characters at most).
+
+### Entity names
+
+The firmware stores the ids it asks Home Assistant for, so changing one means a
+reflash. The panel therefore reads the alias sensors `sensor.epaper_ac_1` to
+`sensor.epaper_ac_5`. After renaming an AC, update its source in
+`../home-assistant/config/packages/epaper_panel.yaml` and in
+`../lib/climate-units.json`, then deploy; no reflash is needed. The loopback
+health exporter (`127.0.0.1:9119`, scraped by VictoriaMetrics) tracks mDNS
+last-seen times and checks both the ids in the device configs and the alias
+sources against Home Assistant's entity registry.
 
 A new device is a new `devices/<name>.yaml` plus a new
 `hosts/<host>/esphome/devices/<name>` entry, with keys prefixed by `<name>_`.

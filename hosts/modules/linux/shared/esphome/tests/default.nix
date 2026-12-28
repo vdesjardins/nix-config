@@ -51,7 +51,7 @@
   fakePassage = pkgs.writeShellScriptBin "passage" ''
     case "$1" in
       good/common) printf 'wifi_ssid: "test"\nwifi_password: "secret"\n' ;;
-      good/device) printf 'dev_api_key: "k"\nepaper_panel_ac1_entity: "climate.masters_ac"\nepaper_panel_outside_entity: weather.forecast_home # comment\n' ;;
+      good/device) printf 'dev_api_key: "k"\n' ;;
       dup/device) printf 'wifi_ssid: "other"\n' ;;
       *) exit 1 ;;
     esac
@@ -96,6 +96,19 @@ in {
     in
       lib.hasInfix "id: data_complete" yaml && lib.hasInfix "id: skipped_redraws" yaml;
 
+    extra-entity-refs-reach-the-exporter =
+      lib.hasInfix "--entity-ref climate.masters_ac"
+      (evalHost {
+        modules.esphome = {
+          enable = true;
+          healthExporter.extraEntityRefs = ["climate.masters_ac"];
+        };
+      }).systemd.services.esphome-health-exporter.serviceConfig.ExecStart;
+
+    # The exporter only sees literal ids.
+    device-configs-name-entities-literally =
+      !(lib.hasInfix "entity_id: !secret" (builtins.readFile ../devices/epaper-panel.yaml));
+
     enabled-defines-container = enabledCfg.virtualisation.oci-containers.containers ? esphome;
     enabled-pins-image-tag = lib.hasPrefix "ghcr.io/esphome/esphome:20" container.image;
     enabled-dashboard-listens-on-loopback-only =
@@ -136,11 +149,11 @@ in {
 
   checks.sync-config =
     pkgs.runCommand "esphome-sync-config-test" {
-      nativeBuildInputs = [syncTest pkgs.coreutils];
+      nativeBuildInputs = [syncTest pkgs.coreutils pkgs.jq];
     } ''
       src=$TMPDIR/src; dest=$TMPDIR/dest
       mkdir -p "$src" "$dest/.esphome/build"
-      printf 'esphome:\n' > "$src/device.yaml"
+      printf 'esphome:\n    entity_id: sensor.alias_1\n    entity_id: "weather.home" # comment\n    entity_id: sun.sun\n    entity_id: !secret hidden\n' > "$src/device.yaml"
       printf '#pragma once\n' > "$src/state.h"
       chmod 0444 "$src"/*
       echo cached > "$dest/.esphome/build/keep"
@@ -156,10 +169,7 @@ in {
       test "$(stat -c %a "$dest/secrets.yaml")" = 600
       test "$(stat -c %a "$dest/device.yaml")" = 644
       test "$(stat -c %a "$refs")" = 644
-      grep -q '"epaper_panel_ac1_entity": "climate.masters_ac"' "$refs"
-      grep -q '"epaper_panel_outside_entity": "weather.forecast_home"' "$refs"
-      ! grep -q 'wifi_password' "$refs"
-      ! grep -q 'dev_api_key' "$refs"
+      test "$(jq -c . "$refs")" = '["sensor.alias_1","weather.home"]'
 
       # 2. Never touches build output.
       test "$(cat "$dest/.esphome/build/keep")" = cached
@@ -246,12 +256,12 @@ in {
 
           refs = tmp / "entity-refs.json"
           refs.write_text(
-              json.dumps({
-                  "epaper_panel_outside_entity": "weather.forecast_home",
-                  "epaper_panel_ac1_entity": "climate.masters_ac",
-                  "epaper_panel_ac2_entity": "climate.c0393756ac71",
-                  "epaper_panel_ac3_entity": "climate.disabled_ac",
-              }),
+              json.dumps([
+                  "weather.forecast_home",
+                  "climate.masters_ac",
+                  "climate.c0393756ac71",
+                  "climate.disabled_ac",
+              ]),
               encoding="utf-8",
           )
 
@@ -276,6 +286,7 @@ in {
               journal_file=journal,
               entity_refs_path=refs,
               ha_registry_path=registry,
+              extra_refs=["climate.renamed_ac", "climate.masters_ac"],
           )
 
           assert 'esphome_device_last_seen_timestamp_seconds{device="epaper-panel"} 1798212604.584' in out, out
@@ -283,10 +294,13 @@ in {
           assert 'esphome_device_last_seen_timestamp_seconds{device="missing-panel"} 0.000' in out, out
           assert 'esphome_device_seen_recently{device="missing-panel"} 0' in out, out
           assert 'esphome_ha_registry_readable 1' in out, out
-          assert 'esphome_ha_entity_present{secret_key="epaper_panel_outside_entity"} 1' in out, out
-          assert 'esphome_ha_entity_present{secret_key="epaper_panel_ac1_entity"} 1' in out, out
-          assert 'esphome_ha_entity_present{secret_key="epaper_panel_ac2_entity"} 0' in out, out
-          assert 'esphome_ha_entity_present{secret_key="epaper_panel_ac3_entity"} 0' in out, out
+          assert 'esphome_ha_entity_present{entity_id="weather.forecast_home"} 1' in out, out
+          assert 'esphome_ha_entity_present{entity_id="climate.masters_ac"} 1' in out, out
+          assert 'esphome_ha_entity_present{entity_id="climate.c0393756ac71"} 0' in out, out
+          assert 'esphome_ha_entity_present{entity_id="climate.disabled_ac"} 0' in out, out
+
+          assert 'esphome_ha_entity_present{entity_id="climate.renamed_ac"} 0' in out, out
+          assert out.count('entity_id="climate.masters_ac"') == 1, out
 
           # Missing registry fails closed cleanly without emitting false positives.
           out_missing = mod.render_metrics(

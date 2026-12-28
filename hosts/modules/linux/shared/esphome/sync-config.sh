@@ -42,24 +42,20 @@ else
 	echo "esphome: keeping existing secrets.yaml" >&2
 fi
 
-# Export non-secret `*_entity` references (never passwords/keys) so the
-# unprivileged health exporter can verify they still exist in Home Assistant.
-if [ -n "${ESPHOME_ENTITY_REFS:-}" ] && [ -f "$ESPHOME_DEST/secrets.yaml" ]; then
+# Export the entity ids the device configs ask Home Assistant for, so the
+# unprivileged health exporter can verify they still exist. sun.sun has no unique
+# id, so it is never in the entity registry.
+if [ -n "${ESPHOME_ENTITY_REFS:-}" ]; then
 	refs_dir="$(dirname "$ESPHOME_ENTITY_REFS")"
 	install -d -m 0755 "$refs_dir"
 	refs_tmp="$(mktemp "$refs_dir/.entity-refs.XXXXXX")"
 	trap 'rm -f "$tmp" "$refs_tmp"' EXIT
 	jq -Rn '
 		[inputs
-		 | select(test("^[A-Za-z_][A-Za-z0-9_]*_entity:[[:space:]]*"))
-		 | capture("^(?<k>[A-Za-z_][A-Za-z0-9_]*_entity):[[:space:]]*(?<v>[^#]+)")
-		 | .v |= (gsub("^[[:space:]]+|[[:space:]]+$"; "")
-		          | sub("^\"(?<x>.*)\"$"; "\(.x)")
-		          | sub("^\u0027(?<x>.*)\u0027$"; "\(.x)"))
-		 | select(.v != "")
-		 | {key: .k, value: .v}
-		] | from_entries
-	' <"$ESPHOME_DEST/secrets.yaml" >"$refs_tmp"
+		 | capture("^[[:space:]]*entity_id:[[:space:]]*[\"\u0027]?(?<id>[a-z_]+\\.[a-z0-9_]+)[\"\u0027]?[[:space:]]*(#.*)?$")
+		 | .id
+		] | unique - ["sun.sun"]
+	' "$ESPHOME_SRC"/*.yaml >"$refs_tmp"
 	chmod 0644 "$refs_tmp"
 	mv -f "$refs_tmp" "$ESPHOME_ENTITY_REFS"
 fi
