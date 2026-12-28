@@ -84,6 +84,10 @@ in
       expr = audited {mattpocock = ["improve-codebase-architecture"];};
       expected = ["codebase-design" "domain-modeling" "grilling" "improve-codebase-architecture"];
     };
+    testWayfinderCompanions = {
+      expr = audited {mattpocock = ["wayfinder"];};
+      expected = ["domain-modeling" "grilling" "prototype" "wayfinder"];
+    };
     testPrincipleCompanion = {
       expr = audited {pstack = ["principle-explain-the-number"];};
       expected = ["benchmark-checklist" "principle-explain-the-number"];

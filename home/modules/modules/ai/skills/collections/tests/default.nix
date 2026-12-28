@@ -30,6 +30,7 @@ in {
         "grilling"
         "prototype"
         "to-questionnaire"
+        "wayfinder"
         "writing-for-agents"
         "wizard"
         "ketchup-video"

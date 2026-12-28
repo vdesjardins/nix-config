@@ -32,6 +32,7 @@ try {
   for (const name of [
     "handoff",
     "to-questionnaire",
+    "wayfinder",
     "sharpen",
     "reframe",
     "in-your-own-words",
