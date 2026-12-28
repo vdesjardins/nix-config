@@ -28,6 +28,7 @@ in {
         "diagnosing-bugs"
         "improve-codebase-architecture"
         "grilling"
+        "prototype"
         "writing-for-agents"
         "ketchup-video"
         "ketchup"

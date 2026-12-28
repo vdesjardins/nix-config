@@ -14,6 +14,7 @@
     };
     grilling.path = "skills/productivity/grilling";
     domain-modeling.path = "skills/engineering/domain-modeling";
+    prototype.path = "skills/engineering/prototype";
     retro = {
       path = "skills/engineering/retro";
       requires = ["writing-for-agents"];
