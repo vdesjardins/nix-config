@@ -87,6 +87,10 @@
         enable = true;
         graphify.enable = false;
         open-code-review.enable = false;
+        opencode = {
+          daemon.enable = false;
+          tailscale.enable = false;
+        };
         skills = {
           officecli.enable = false; # Keep the CLI for occasional document work.
           skill-creator.enable = true;
