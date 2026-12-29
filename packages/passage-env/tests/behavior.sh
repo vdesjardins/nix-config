@@ -36,6 +36,14 @@ for entry in apis/missing apis/empty; do
 	grep -q "cannot read passage entry $entry" "$TMPDIR/err" || fail "$entry: no warning"
 done
 
+out=$(PASSAGE_ENV_REQUIRE_ALL=1 TOKEN=preset passage-env TOKEN=apis/present -- "$bash_bin" -c "$show")
+[[ $out == "stored value|unset" ]] || fail "required credential was inherited"
+for entry in apis/missing apis/empty; do
+	status=0
+	out=$(PASSAGE_ENV_REQUIRE_ALL=1 TOKEN=preset passage-env TOKEN=$entry -- "$bash_bin" -c "$show" 2>"$TMPDIR/err") || status=$?
+	[[ $status == 1 && -z $out ]] || fail "$entry: required credential did not stop launch"
+done
+
 # shellcheck disable=SC2016
 out=$(passage-env -- "$bash_bin" -c 'printf "%s,%s" "$0" "$1"' "a b" c)
 [[ $out == "a b,c" ]] || fail "arguments not preserved: $out"
