@@ -69,6 +69,15 @@ in {
   '';
 
   assertions = {
+    gtkPortalDialogsFloat =
+      lib.hasInfix ''
+        window-rule {
+            match app-id="^xdg-desktop-portal-gtk$"
+            open-floating true
+        }
+      ''
+      base.config.wayland.windowManager.niri.extraConfig;
+
     verticalMonitorDefaultsToWorkspaceTen =
       lib.hasInfix
       ''niri-focus-default-workspace" "DP-2" "10"''

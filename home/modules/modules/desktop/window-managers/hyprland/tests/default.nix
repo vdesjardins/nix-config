@@ -95,6 +95,10 @@ in {
     vince-v-has-ocr-bind = lib.hasInfix ''hl.bind("SUPER + CTRL + PRINT", (hl.dsp.exec_cmd('' vinceVLua && lib.hasInfix "ocr-region" vinceVLua;
     vince-v-has-resize-submap = lib.hasInfix ''hl.define_submap("resize", function()'' vinceVLua;
     vince-v-has-window-rules = lib.hasInfix "hl.window_rule(" vinceVLua;
+    gtk-portal-dialogs-float =
+      lib.any (rule: (rule.match.class or null) == "^xdg-desktop-portal-gtk$" && (rule.float or false))
+      vinceVConfig.wayland.windowManager.hyprland.settings.window_rule;
+
     vince-v-has-workspace-rules = lib.hasInfix "hl.workspace_rule(" vinceVLua;
     vince-v-has-monitors = lib.hasInfix "hl.monitor(" vinceVLua;
     vince-v-has-start-hook = lib.hasInfix ''hl.on("hyprland.start",'' vinceVLua;

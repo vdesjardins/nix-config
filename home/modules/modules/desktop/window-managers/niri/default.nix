@@ -937,6 +937,11 @@ in {
         spawn-sh-at-startup "${getExe pkgs.awww} img $(${pkgs.findutils}/bin/find -L ${cfg.wallpapersPath} -maxdepth 1 -type f | ${pkgs.coreutils}/bin/shuf -n 1)"
 
         window-rule {
+            match app-id="^xdg-desktop-portal-gtk$"
+            open-floating true
+        }
+
+        window-rule {
             match title="^OpenSSH Authentication Passphrase request$"
             open-floating true
             default-column-width { fixed 520; }

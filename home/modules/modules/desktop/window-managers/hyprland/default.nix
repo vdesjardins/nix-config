@@ -1291,6 +1291,10 @@ in {
 
         window_rule = [
           {
+            match.class = "^xdg-desktop-portal-gtk$";
+            float = true;
+          }
+          {
             match.class = "^(org.twosheds.iwgtk|[Bb]lueman-manager|[Bb]lueman-adapters|org.blueman.Manager|org.blueman.Adapters)$";
             float = true;
           }
