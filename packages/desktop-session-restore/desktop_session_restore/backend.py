@@ -118,6 +118,11 @@ class CompositorBackend(ABC):
     ) -> None:
         """Restore column/stack order, column widths, and floating geometry on a workspace."""
 
+    def restore_workspace_window_focus(  # noqa: B027
+        self, live_window_ids: list[int | str]
+    ) -> None:
+        """Select restored windows before reactivating the saved workspaces."""
+
     @abstractmethod
     def restore_focus(
         self,

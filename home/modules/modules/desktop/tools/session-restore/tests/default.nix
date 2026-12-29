@@ -69,6 +69,12 @@
 in {
   systems = ["x86_64-linux"];
 
+  checks.login-restore = pkgs.runCommand "session-restore-login-regressions" {} ''
+    export PYTHONPATH="${flake.outPath}/packages/desktop-session-restore:${flake.outPath}/packages/desktop-session-restore/tests"
+    ${pkgs.python3}/bin/python3 -m unittest discover -s ${./.} -v
+    touch "$out"
+  '';
+
   assertions = {
     independent = result.ok || throw (builtins.toJSON result);
 

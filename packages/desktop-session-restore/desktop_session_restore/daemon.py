@@ -330,8 +330,20 @@ class SessionRestoreDaemon:
         for win in saved_windows:
             saved_by_app.setdefault(win.app_id.lower(), []).append(win)
 
+        steam_saved = saved_by_app.get("steam", [])
+        restoring_steam_main = len(steam_saved) == 1 and steam_saved[0].title == "Steam"
+
+        def live_candidates() -> list[WindowState]:
+            windows = self._filter_windows(self.backend.get_windows())
+            if not restoring_steam_main:
+                return windows
+            # Steam's updater uses the same app ID as the main window.
+            return [
+                w for w in windows if w.app_id.lower() != "steam" or w.title == "Steam"
+            ]
+
         # Inspect currently open windows for duplicate-safe already_open detection.
-        initial_live = self._filter_windows(self.backend.get_windows())
+        initial_live = live_candidates()
         self._enrich_live_cwds(initial_live)
         initial_live_ids = {w.window_id for w in initial_live}
         live_by_app_initial: dict[str, list[WindowState]] = {}
@@ -403,11 +415,11 @@ class SessionRestoreDaemon:
                     expected_counts[app_key] = already_count + launched_count
 
             if expected_counts:
-                self._wait_for_windows(expected_counts)
+                self._wait_for_windows(expected_counts, live_candidates)
             self.backend.finish_launch()
 
         # Re-read live windows after launches settle.
-        live_now = self._filter_windows(self.backend.get_windows())
+        live_now = live_candidates()
         self._enrich_live_cwds(live_now)
         live_by_app_now: dict[str, list[WindowState]] = {}
         for win in live_now:
@@ -502,8 +514,20 @@ class SessionRestoreDaemon:
                     "Failed applying layout on %s/%s: %s", mapped_out, ws_ref, exc
                 )
 
-        # Restore focus silently in the background.
         if restore_saved_focus:
+            saved_active_ids = {
+                ws.active_window_id
+                for ws in target.workspaces
+                if ws.active_window_id is not None
+            }
+            self.backend.restore_workspace_window_focus(
+                [
+                    live_id
+                    for _, placements in placements_by_workspace.values()
+                    for live_id, saved in placements
+                    if saved.window_id in saved_active_ids or saved.is_focused
+                ]
+            )
             active_by_output: dict[str, str] = {}
             for ws in target.workspaces:
                 if ws.is_active:
@@ -527,11 +551,15 @@ class SessionRestoreDaemon:
         self._notify_fn(report)
         return report
 
-    def _wait_for_windows(self, expected_counts: dict[str, int]) -> None:
+    def _wait_for_windows(
+        self,
+        expected_counts: dict[str, int],
+        live_candidates: Callable[[], list[WindowState]],
+    ) -> None:
         deadline = self._clock() + self.config.launch_timeout_seconds
         poll_interval = 0.25
         while self._clock() < deadline:
-            live = self._filter_windows(self.backend.get_windows())
+            live = live_candidates()
             counts: dict[str, int] = {}
             for win in live:
                 key = win.app_id.lower()
