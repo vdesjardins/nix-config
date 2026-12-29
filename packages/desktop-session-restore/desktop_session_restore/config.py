@@ -42,9 +42,10 @@ class Config:
 
     def is_excluded(self, app_id: str) -> bool:
         """Return True if app_id matches any exclude_app_ids entry (case-insensitive or glob)."""
-        if not app_id:
-            return True
         lowered = app_id.lower()
+        # The portal's windows are request-scoped dialogs, not app sessions.
+        if not lowered or lowered == "xdg-desktop-portal-gtk":
+            return True
         for pattern in self.exclude_app_ids:
             pat = pattern.strip()
             if not pat:

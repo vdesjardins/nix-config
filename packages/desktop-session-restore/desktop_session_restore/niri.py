@@ -845,6 +845,21 @@ class NiriBackend(CompositorBackend):
         if touched_focus and previous_focus is not None:
             self._action("focus-window", "--id", str(previous_focus))
 
+    def restore_workspace_window_focus(self, live_window_ids: list[int | str]) -> None:
+        if not live_window_ids:
+            return
+        errors = (subprocess.SubprocessError, OSError, RuntimeError, ValueError)
+        try:
+            active_ids = {ws.active_window_id for ws in self.get_workspaces()}
+        except errors:
+            active_ids = set()
+        for wid in live_window_ids:
+            if wid not in active_ids:
+                try:
+                    self._action("focus-window", "--id", str(wid))
+                except errors as exc:
+                    logger.debug("Failed focusing window %s: %s", wid, exc)
+
     def restore_focus(
         self,
         active_workspaces_by_output: dict[str, str],
