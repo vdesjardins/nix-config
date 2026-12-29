@@ -47,6 +47,7 @@
     services.sqlite-backups = {
       enable = true;
       passagePrefix = "hosts/v/backups";
+      passageIdentityFile = "/home/vince/.config/passage/identities/unattended.agekey";
       repositoryPrefix = "s3:s3.ca-east-006.backblazeb2.com/kube-backups-v/backups";
     };
     services.google-drive = {
