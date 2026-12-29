@@ -1,4 +1,6 @@
-{pkgs, ...}: {
+{pkgs, ...}: let
+  mcpIdentity = "/home/vince/.config/passage/identities/mcp.agekey";
+in {
   home = {
     username = "vince";
     homeDirectory = "/home/vince";
@@ -10,6 +12,20 @@
       antigravity.enable = true;
       codex.enable = true;
       claude-code.enable = true;
+    };
+    ai.mcp = {
+      github = {
+        passageIdentityFile = mcpIdentity;
+        personalAccessTokenPassageEntry = "hosts/v/mcp/github/token";
+      };
+      grafana = {
+        passageIdentityFile = mcpIdentity;
+        grafanaServiceAccountTokenPassageEntry = "hosts/v/mcp/grafana/service-account-token";
+      };
+      home-assistant = {
+        passageIdentityFile = mcpIdentity;
+        tokenPassageEntry = "hosts/v/mcp/home-assistant/token";
+      };
     };
     shell.tools = {
       atuin.sync.enable = true;
