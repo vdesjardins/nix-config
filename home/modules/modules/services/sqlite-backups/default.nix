@@ -13,6 +13,14 @@
   credentialsDir = name: "${config.xdg.configHome}/restic-backups/${name}";
   snapshot = name: "${config.xdg.cacheHome}/restic-backups-${name}/sqlite/${database name}";
   passageEntry = name: key: "${cfg.passagePrefix}/${name}/${key}";
+  passageCommand = lib.escapeShellArgs (
+    [
+      (lib.getExe' pkgs.coreutils "env")
+      "PASSAGE_AGE=${lib.getExe pkgs.rage}"
+    ]
+    ++ lib.optional (cfg.passageIdentityFile != null) "PASSAGE_IDENTITIES_FILE=${cfg.passageIdentityFile}"
+    ++ [(lib.getExe pkgs.passage) "show" "--"]
+  );
   ping = name: suffix:
     pkgs.writeShellScript "${name}-healthchecks-ping" ''
       if ! { printf 'url = "%s%s"\n' "$(< ${lib.escapeShellArg "${credentialsDir name}/healthchecks-url"})" "${suffix}" |
@@ -29,6 +37,11 @@ in {
       description = "Passage prefix containing per-database backup credentials and Healthchecks URLs.";
       example = "hosts/v/backups";
     };
+    passageIdentityFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Absolute path to a runtime Passage identity used only for backup credential reads. Null keeps the standard Passage identity selection.";
+    };
     repositoryPrefix = lib.mkOption {
       type = lib.types.str;
       description = "Restic B2 repository prefix, with a separate repository for each database.";
@@ -43,7 +56,7 @@ in {
         initialize = true;
         repository = "${cfg.repositoryPrefix}/${name}";
         paths = [(snapshot name)];
-        passwordCommand = "${lib.getExe' pkgs.coreutils "env"} PASSAGE_AGE=${lib.getExe pkgs.rage} ${lib.getExe pkgs.passage} ${passageEntry name "restic"}";
+        passwordCommand = "${passageCommand} ${lib.escapeShellArg (passageEntry name "restic")}";
         environmentFile = "${credentialsDir name}/env";
         timerConfig = {
           OnCalendar = "*-*-* 02:00:00";
@@ -86,7 +99,7 @@ in {
           mkdir -p "$directory"
           chmod 700 "$directory"
           read_secret() {
-            PASSAGE_AGE=${lib.getExe pkgs.rage} ${lib.getExe pkgs.passage} "$1"
+            ${passageCommand} "$1"
           }
           key_id="$(read_secret ${lib.escapeShellArg (passageEntry name "b2.key-id")})"
           key="$(read_secret ${lib.escapeShellArg (passageEntry name "b2.key")})"
