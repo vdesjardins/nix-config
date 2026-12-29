@@ -9,6 +9,7 @@
   inherit (lib.types) bool int str attrsOf listOf either;
 
   cfg = config.modules.desktop.extensions.dunst;
+  dunstctl = lib.getExe' pkgs.dunst "dunstctl";
 in {
   options.modules.desktop.extensions.dunst = {
     enable = mkEnableOption "dunst notifications";
@@ -23,6 +24,24 @@ in {
   };
 
   config = mkIf cfg.enable {
+    modules.desktop.window-managers = let
+      closeTitle = "Dismiss All Notifications";
+      historyTitle = "Recall Last Notification";
+      bind = title: {
+        inherit title;
+        category = "Notifications";
+      };
+    in {
+      niri.keybindings = {
+        "Mod+Ctrl+Space" = bind closeTitle // {action.spawn = [dunstctl "close-all"];};
+        "Mod+Ctrl+Grave" = bind historyTitle // {action.spawn = [dunstctl "history-pop"];};
+      };
+      hyprland.keybindings = {
+        "SUPER + CTRL + space" = bind closeTitle // {exec = "${dunstctl} close-all";};
+        "SUPER + CTRL + grave" = bind historyTitle // {exec = "${dunstctl} history-pop";};
+      };
+    };
+
     services.dunst = {
       inherit (cfg) enable;
 
@@ -68,7 +87,8 @@ in {
 
             sort = "yes";
 
-            idle_threshold = 120;
+            # Keep timed notifications expiring even while the session is idle.
+            idle_threshold = 0;
 
             line_height = 0;
 
