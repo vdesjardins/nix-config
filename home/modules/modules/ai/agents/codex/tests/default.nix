@@ -107,7 +107,8 @@ in {
 
       nix = trusted(sys.argv[1], ":pre_tool_use:0:0")
       theirs = trusted(sys.argv[2], ":pre_tool_use:0:0")
-      command = json.load(open(sys.argv[3]))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+      their_group = json.load(open(sys.argv[3]))["hooks"]["PreToolUse"][0]
+      command = their_group["hooks"][0]["command"]
       expected_command = json.load(open(sys.argv[4]))["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
       assert command.endswith("atuin hook codex") and expected_command.endswith("atuin hook codex")
       assert list(nix) == list(theirs) == ["pre_tool_use:0:0"], (nix, theirs)
@@ -115,7 +116,7 @@ in {
       import hashlib
       h = hashlib.sha256(json.dumps({"event_name": "pre_tool_use", "hooks": [{"async": False, "command": expected_command, "timeout": 600, "type": "command"}], "matcher": "^Bash$"}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
       assert nix["pre_tool_use:0:0"] == "sha256:" + h
-      h = hashlib.sha256(json.dumps({"event_name": "pre_tool_use", "hooks": [{"async": False, "command": command, "timeout": 600, "type": "command"}], "matcher": "^Bash$"}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+      h = hashlib.sha256(json.dumps({"event_name": "pre_tool_use", "hooks": [{"async": False, "command": command, "timeout": 600, "type": "command"}], "matcher": their_group["matcher"]}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
       assert theirs["pre_tool_use:0:0"] == "sha256:" + h
       PY
       touch "$out"
