@@ -1,6 +1,10 @@
 {...}: let
   username = "vince";
   hostname = "v";
+  unattendedIdentity = "/home/${username}/.config/passage/identities/unattended.agekey";
+  mcpIdentity = "/home/${username}/.config/passage/identities/mcp.agekey";
+  backupEntries = name:
+    map (key: "hosts/${hostname}/backups/${name}/${key}") ["restic" "b2.key-id" "b2.key" "healthchecks-url"];
 in {
   imports = [
     ../../shared.nix
@@ -24,6 +28,7 @@ in {
     ../shared/gaming.nix
     ../shared/wifi.nix
     ../shared/otel-relay
+    ../shared/unit-health
     ./services.nix
     (../users + "/${username}.nix")
   ];
@@ -68,6 +73,51 @@ in {
       metricsCollector = "alloy";
     };
     otelRelay.enable = true;
+
+    # Units whose absence the user would miss. Every other unit is still
+    # reported when it fails or restarts repeatedly.
+    unitHealth = {
+      enable = true;
+      user = username;
+      criticalUnits = {
+        system = [
+          "auditd.service"
+          "smartd.service"
+          "sshd.service"
+          "systemd-networkd.service"
+          "systemd-resolved.service"
+          "tailscaled.service"
+        ];
+        user = [
+          "automation-ssh-agent.service"
+          "google-drive.service"
+          "openclaw-gateway.service"
+          "rex.service"
+          "spotifyd.service"
+          "syncthing.service"
+        ];
+      };
+      userTimers = {
+        "keepassxc-auto-commit-periodic.timer" = 3600;
+        "restic-backups-bookmarks.timer" = 129600;
+        "restic-backups-repwise.timer" = 129600;
+      };
+      spotifyConnectUnits = ["spotifyd.service"];
+      secretChecks = {
+        backups = {
+          identityFile = unattendedIdentity;
+          entries = backupEntries "bookmarks" ++ backupEntries "repwise";
+        };
+        mcp = {
+          identityFile = mcpIdentity;
+          entries = map (entry: "hosts/${hostname}/mcp/${entry}") [
+            "github/token"
+            "grafana/service-account-token"
+            "home-assistant/token"
+          ];
+        };
+      };
+    };
   };
 
   # Prevent D3cold on the ASMedia ASM4242 USB4/PCIe bridge (0000:17:00.0),
