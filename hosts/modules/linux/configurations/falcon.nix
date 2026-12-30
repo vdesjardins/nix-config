@@ -59,7 +59,8 @@ in {
             type filter hook input priority filter; policy accept;
             iifname "lo" accept
             iifname "enp1s0" ip saddr 10.0.0.0/24 ip daddr 10.0.0.50 meta l4proto { tcp, udp } th dport { 10514, 10516 } accept
-            meta l4proto { tcp, udp } th dport { 10514, 10516 } counter drop
+            iifname "enp1s0" ip saddr 10.0.0.1 ip daddr 10.0.0.50 meta l4proto { tcp, udp } th dport 10518 accept
+            meta l4proto { tcp, udp } th dport { 10514, 10516, 10518 } counter drop
             iifname != "tailscale0" tcp dport { 10428, 19428 } counter drop
           }
         '';
