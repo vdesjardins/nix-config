@@ -261,10 +261,10 @@ steps:
       COMMIT_SHA=$(git rev-parse HEAD)
 
       AI_ASSISTED="false"
-      SUMMARY="Clean update passed all checks"
+      SUMMARY="Clean update passed x86_64-linux validation (prek, falcon-system, v-system, vince-falcon-home, vince-v-home, module-tests)"
       if [ -f /var/lib/dagu/ai-assisted ]; then
         AI_ASSISTED="true"
-        SUMMARY="AI-assisted update passed all checks"
+        SUMMARY="AI-assisted update passed x86_64-linux validation (prek, falcon-system, v-system, vince-falcon-home, vince-v-home, module-tests)"
       fi
 
       # Validate and render PR body BEFORE pushing to remote
@@ -404,7 +404,8 @@ steps:
         - Each follow-up bead must identify the affected package/module and triggering update, describe the failure and any temporary workaround applied, and state what must be fixed or verified to restore and re-enable the original package or tests.
         - Under **Follow-up beads** in `/var/lib/dagu/ai-fix-notes.md`, reference each created or updated open bead ID alongside the workaround (or note clearly if `bd` could not be reached so a human can file it).
         These notes are public PR text: omit credentials, environment values, and raw logs.
-        Diagnose and fix the root cause so prek run -a and all x86_64-linux builds pass.
+        Diagnose and fix the root cause so prek run -a, all x86_64-linux builds, and checks.x86_64-linux.module-tests pass.
+        Fix failing tests (or the code they exercise) rather than disabling, skipping, or relaxing assertions; only defer with a tracked workaround when the root cause is an upstream defect that cannot be fixed here.
         Do NOT guess, invent, or rewrite unsupported or ambiguous release refs in `flake.nix`.
         If UPDATE_PACKAGES ERRORS are present, also tune infra.nu or the failing package's update configuration/derivation so future `./infra.nu nix-update` runs succeed cleanly.
         Verify only the specific failing package, derivation, or check rather than rebuilding full closures; the revalidate step will test the previously-failed target first before running remaining targets.
