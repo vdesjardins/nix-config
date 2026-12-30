@@ -76,6 +76,22 @@
       };
     };
 
+  collectorMissingRule = host:
+    rule {
+      id = "collector-missing-${host}";
+      title = "collector not reporting (${host})";
+      severity = "warning";
+      # Fires when the host ships other metrics (e.g. smartd) without unit_health,
+      # catching a missing collector or scrape config well before missingAfter.
+      expr = ''(count by (host) ({host="${host}", __name__!~"unit_health_.*"}) > 0) unless (count by (host) (unit_health_last_run_timestamp_seconds{host="${host}"}) > 0)'';
+      summary = "${host} is shipping other metrics but no unit health: the collector or its Alloy scrape is missing or broken.";
+      hold = "10m";
+      labels = {
+        inherit host;
+        service = "unit-health";
+      };
+    };
+
   unit = "{{ $labels.scope }} unit {{ $labels.unit }} on {{ $labels.host }}";
 in {
   options.modules.grafanaUnitHealthAlerts = {
@@ -162,7 +178,7 @@ in {
               labels.service = "unit-health";
             })
           ]
-          ++ map missingRule cfg.expectedHosts;
+          ++ lib.concatMap (host: [(missingRule host) (collectorMissingRule host)]) cfg.expectedHosts;
       }
     ];
   };
