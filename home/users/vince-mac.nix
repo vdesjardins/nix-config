@@ -10,6 +10,10 @@
       atuin.sync.enable = true;
       rex = {
         enable = true;
+        hosts = {
+          v = ["ssh://vince@v.cerberus-pollux.ts.net"];
+          falcon = ["ssh://admin@falcon.cerberus-pollux.ts.net"];
+        };
         server.tailscale = {
           enable = true;
           hostname = "rex-dev-mac";
@@ -18,8 +22,11 @@
         };
       };
     };
-    desktop.terminal.alacritty.enable = lib.mkForce false;
     darwin.kanata.enable = true;
+    desktop.terminal = {
+      alacritty.enable = lib.mkForce false;
+      rex-client.enable = true;
+    };
   };
 
   roles = {
