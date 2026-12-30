@@ -55,16 +55,33 @@ keep startup on demand.
 ## dev-mac remote access
 
 The `vince@dev-mac` Home Manager generation installs the pinned Darwin Rex CLI,
-Herdr desktop app, and core. Its login agents keep Rex running and start Herdr
-core via `hc server start`; Herdr manages the core's process lifecycle. The
-Herdr window is not started automatically. Open it from Finder when needed, or
-request that macOS open it via SSH. The login agents require a macOS GUI session
-and do not run at the FileVault unlock screen or after logout.
+Herdr desktop app, and core. Its login agents keep Rex running (with its
+embedded Tailscale node `rex-dev-mac.cerberus-pollux.ts.net`, matching `rex-v`
+on `v`) and start Herdr core via `hc server start`; Herdr manages the core's
+process lifecycle. The Herdr window is not started automatically. Open it from
+Finder when needed, or request that macOS open it via SSH. The login agents
+require a macOS GUI session and do not run at the FileVault unlock screen or
+after logout.
 
-From v, with the existing `dev-mac` SSH host and its verified host key:
+After applying `vince@dev-mac` on `dev-mac`, restart the running Rex agent if
+it was started before Tailscale was enabled (`rex server stop` lets `launchd`
+restart it via `KeepAlive`), then enroll the embedded Tailscale node once by
+opening the sign-in URL shown by `rex server status` on `dev-mac`.
+
+From v, once `ssh dev-mac rex server status` reports
+`tailscale: running · rex-dev-mac.cerberus-pollux.ts.net`, point the `dev-mac`
+host entry at the Tailscale endpoint first and keep `ssh://dev-mac` as a
+fallback:
 
 ```sh
-rex hosts add dev-mac ssh://dev-mac # once per Rex home
+# Fresh Rex home:
+rex hosts add dev-mac https://rex-dev-mac.cerberus-pollux.ts.net ssh://dev-mac
+
+# Existing dev-mac host entry:
+rex hosts edit dev-mac \
+  --endpoint https://rex-dev-mac.cerberus-pollux.ts.net \
+  --endpoint ssh://dev-mac
+
 rex hosts check
 rex -S dev-mac session ls
 ssh dev-mac hc server status
@@ -73,17 +90,20 @@ ssh dev-mac herdr-app status
 ssh dev-mac herdr-app ls
 ```
 
-The Rex host entry also lets an SSH-capable Rex GUI open remote sessions. Herdr's
-CLI drives the window on the Mac, not a mirrored window on v. To see its current
-frame without enabling screen sharing, run `ssh dev-mac herdr-app shot
-/tmp/dev-mac-herdr.png`, then copy the image with `scp` and delete it when done.
-The frame can contain sensitive terminal output.
+The Rex host entry also lets a Rex GUI open remote sessions over Tailscale (or
+SSH as fallback). Herdr's CLI drives the window on the Mac, not a mirrored
+window on v. To see its current frame without enabling screen sharing, run
+`ssh dev-mac herdr-app shot /tmp/dev-mac-herdr.png`, then copy the image with
+`scp` and delete it when done. The frame can contain sensitive terminal output.
 
-**Trust boundary:** Rex uses its owner-only Unix socket (mode `0600`); Herdr
-uses its local window IPC. Neither listens on a network port. Only the existing
-native OpenSSH service is reachable over the tailnet: `ts-40a` grants
-`tag:ai-host` → `tag:dev-mac` TCP 22, and `sshd` also restricts the source
-addresses and requires the provisioned public key. Do not add direct Rex/Herdr
-ports, Funnel, or broader SSH grants. Treat access as full shell access as
-`vince`, including access to terminal input/output and the account's files.
-Home Manager does not change the SSH listener or Tailnet policy.
+**Trust boundary:** Rex keeps its owner-only Unix socket (mode `0600`) and
+exposes its API over HTTPS through its embedded Tailscale node (`rex-dev-mac`,
+restricted to the enrolling Tailscale account because
+`allowTailnetMembers = false`). Herdr uses its local window IPC and listens on
+no network port; Herdr commands still traverse the existing native OpenSSH
+service (`ts-40a` grants `tag:ai-host` → `tag:dev-mac` TCP 22, and `sshd`
+restricts source addresses and requires the provisioned public key). Do not add
+plain TCP/anonymous Rex listeners, direct Herdr ports, Funnel, or broader SSH
+grants. Treat access as full shell access as `vince`, including access to
+terminal input/output and the account's files. Home Manager does not change the
+SSH listener or Tailnet policy.
