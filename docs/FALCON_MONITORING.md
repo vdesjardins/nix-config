@@ -737,3 +737,26 @@ datasource rather than the default logs tenant.
 Noise expectations and incident triage: Obsidian note
 `Falcon audit alert triage`. Deployment observation:
 `Falcon audit notification burst - 2026-12-27`.
+
+## Workstation unit health (nix-a5ma.2)
+
+`modules.unitHealth` runs on `v` once a minute as the user and writes
+`unit_health_*` series that the local Alloy relay ships to Falcon.
+`modules.grafanaUnitHealthAlerts` turns them into alerts in the `Unit Health`
+folder. `service` is the unit name without its suffix, not an `SVC-*` id.
+
+- **Critical units** (must stay active, `critical`): the list is in
+  `hosts/modules/linux/configurations/v.nix`. It holds only units that should
+  run whenever `v` is up; `v` has lingering on, so logging out stops none.
+  Session units (bar, idle, clipboard) and socket-activated units stay out.
+- **Every other unit** alerts (`warning`) when failed, or after three automatic
+  restarts in 15 minutes. Deliberate restarts, such as a switch, do not count.
+- **Application checks** (`critical`): spotifyd answers Spotify Connect
+  discovery locally, and the backup and MCP identities decrypt their Passage
+  entries. A local answer does not prove a phone can reach the device.
+- **Timers** (`warning`): the two restic backups within 36 h, the KeePassXC
+  commit within 1 h. A failed backup run also appears as a failed unit.
+- **Silence:** a powered-off `v` raises nothing for 24 h, then one
+  `no health data` warning.
+
+Expect an alert about 4-6 minutes after a critical unit stops.

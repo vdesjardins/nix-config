@@ -21,6 +21,8 @@ The maintained source of recipes for the `verify-live` skill.
 
 - [User services](./user-services.md): start and wiring checks for any unit,
   with a worked behavior proof for the Rex session closer.
+- [Unit health alerts](./unit-health-alerts.md): stopping a unit on `v` reaches
+  Discord.
 
 Falcon alerting is proven in a sandbox by the
 [verify-falcon-alerting](../../verify-falcon-alerting/SKILL.md) skill.
