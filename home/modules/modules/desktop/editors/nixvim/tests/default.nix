@@ -47,6 +47,9 @@ in {
     enabled-backend-selected = enabled.programs.nixvim.plugins.smart-splits.settings.mux.backend == "smart-splits-backend-tmux";
     enabled-clipboard-wl-copy = enabled.programs.nixvim.clipboard.providers.wl-copy.enable;
     enabled-clipboard-osc52-config = lib.hasInfix "vim.ui.clipboard.osc52" enabled.programs.nixvim.extraConfigLuaPre;
+    enabled-project-nvim-patched =
+      enabled.programs.nixvim.plugins.project-nvim.enable
+      && (enabled.programs.nixvim.plugins.project-nvim.package.patches or []) != [];
   };
   checks = {
     smart-splits-tmux = pkgs.runCommand "smart-splits-tmux" {nativeBuildInputs = [pkgs.python3];} ''
@@ -57,6 +60,10 @@ in {
     '';
     clipboard-osc52 = pkgs.runCommand "clipboard-osc52" {nativeBuildInputs = [pkgs.python3];} ''
       python3 -I ${./clipboard-osc52.py} ${pkgs.neovim}/bin/nvim ${../clipboard.lua}
+      touch $out
+    '';
+    project-history = pkgs.runCommand "project-history" {nativeBuildInputs = [pkgs.python3];} ''
+      python3 -I ${./project-history.py} ${pkgs.neovim}/bin/nvim ${enabled.programs.nixvim.plugins.project-nvim.package}
       touch $out
     '';
   };
