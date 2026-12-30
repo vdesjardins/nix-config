@@ -17,6 +17,7 @@
     && (pkgs.stdenv.hostPlatform.isLinux
       || !(builtins.elem name [
         "ai/tools/hex"
+        "desktop/extensions/dconf"
         "desktop/extensions/dunst"
         "desktop/extensions/rofi"
         "desktop/extensions/swayidle"
