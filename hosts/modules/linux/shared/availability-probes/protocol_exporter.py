@@ -11,9 +11,11 @@ failure (``connect``, ``handshake``, ``auth``, ``query``).
 import argparse
 import fcntl
 import hashlib
+import http.client
 import json
 import os
 import socket
+import ssl
 import struct
 import sys
 import time
@@ -26,6 +28,10 @@ from pathlib import Path
 SIOCGIFADDR = 0x8915
 MYSQL_CAPS = 0x1 | 0x200 | 0x8000 | 0x80000  # long password, 4.1, secure, plugin
 MQTT_BAD_CREDENTIALS = (4, 5)
+FRIGATE_RECORD_DIR = "/media/frigate/recordings"
+FRIGATE_CACHE_DIR = "/tmp/cache"
+# Frigate hashes each login with 600k PBKDF2 rounds, so sessions are reused.
+FRIGATE_TOKENS = {}
 
 
 class ProbeError(Exception):
@@ -281,10 +287,217 @@ def probe_frigate(spec, result, credentials_dir):
     result.ok("streams")
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def frigate_opener():
+    # 8971 serves a self-signed certificate. Nix only allows a loopback URL
+    # here, and redirects are refused so the token cannot leave it.
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    return urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPSHandler(context=context),
+        NoRedirect,
+    )
+
+
+def frigate_login(opener, base, secret, timeout):
+    user, _, password = secret.partition(":")
+    if not user or not password:
+        raise ProbeError("credential", "credential is not user:password")
+    request = urllib.request.Request(
+        base + "/api/login",
+        data=json.dumps({"user": user, "password": password}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            cookies = response.headers.get_all("Set-Cookie") or []
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        raise ProbeError("auth", f"login rejected: HTTP {exc.code}") from exc
+    except (OSError, http.client.HTTPException) as exc:
+        raise ProbeError("connect", f"login request failed: {exc}") from exc
+    for cookie in cookies:
+        name, _, value = cookie.split(";", 1)[0].partition("=")
+        if name.strip() == "frigate_token" and value:
+            return value
+    raise ProbeError("auth", "login returned no session token")
+
+
+def frigate_stats(spec, secret):
+    opener = frigate_opener()
+    base = spec["api_url"].rstrip("/")
+    cached = FRIGATE_TOKENS.get(base)
+    token = cached[1] if cached and cached[0] == secret else None
+    while True:
+        fresh = token is None
+        if fresh:
+            token = frigate_login(opener, base, secret, spec["timeout"])
+            FRIGATE_TOKENS[base] = (secret, token)
+        request = urllib.request.Request(
+            base + "/api/stats", headers={"Authorization": f"Bearer {token}"}
+        )
+        try:
+            with opener.open(request, timeout=spec["timeout"]) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as exc:
+            exc.close()
+            if exc.code != 401:
+                raise ProbeError("stats", f"stats request: HTTP {exc.code}") from exc
+            FRIGATE_TOKENS.pop(base, None)
+            if fresh:
+                raise ProbeError("auth", "session token rejected") from exc
+            token = None
+        except (OSError, http.client.HTTPException) as exc:
+            raise ProbeError("connect", f"stats request failed: {exc}") from exc
+        except ValueError as exc:
+            raise ProbeError("stats", "stats reply is not JSON") from exc
+
+
+def number(mapping, key):
+    value = mapping.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return value
+
+
+def check_cameras(spec, stats, result):
+    degraded = []
+    for camera in spec["cameras"]:
+        info = (stats.get("cameras") or {}).get(camera) or {}
+        values = {
+            key: number(info, key)
+            for key in ("camera_fps", "detection_fps", "process_fps")
+        }
+        for key, value in values.items():
+            if value is not None:
+                result.extra.append(
+                    (f"falcon_frigate_{key}", {"camera": camera}, value)
+                )
+        # detection_fps is legitimately zero while a scene is still.
+        healthy = all(
+            values[key] is not None and values[key] >= spec["min_camera_fps"]
+            for key in ("camera_fps", "process_fps")
+        )
+        result.extra.append(
+            ("falcon_frigate_camera_healthy", {"camera": camera}, int(healthy))
+        )
+        if not healthy:
+            degraded.append(camera)
+    return "degraded cameras: " + ",".join(degraded) if degraded else None
+
+
+def check_detectors(spec, stats, result, snapshot_time):
+    detectors = stats.get("detectors") or {}
+    if not detectors:
+        return "no detector reported"
+    stalled = []
+    for name, info in detectors.items():
+        speed = number(info, "inference_speed")
+        started = number(info, "detection_start")
+        bad = (
+            speed is None
+            or started is None
+            or speed > spec["max_inference_ms"]
+            # Against the snapshot, not the clock: a cached snapshot that caught
+            # an inference in progress would otherwise look stalled.
+            or (started > 0 and snapshot_time - started > spec["max_detection_seconds"])
+        )
+        if speed is not None:
+            result.extra.append(
+                (
+                    "falcon_frigate_detector_inference_seconds",
+                    {"detector": name},
+                    speed / 1000,
+                )
+            )
+        result.extra.append(
+            ("falcon_frigate_detector_stalled", {"detector": name}, int(bad))
+        )
+        if bad:
+            stalled.append(name)
+    return "stalled or slow detectors: " + ",".join(stalled) if stalled else None
+
+
+def check_storage(spec, stats, result):
+    storage = (stats.get("service") or {}).get("storage") or {}
+    problems = []
+    for path in (FRIGATE_RECORD_DIR, FRIGATE_CACHE_DIR):
+        info = storage.get(path) or {}
+        total, free = number(info, "total"), number(info, "free")
+        if total is None or free is None or total <= 0:
+            problems.append(f"{path} unavailable")
+            continue
+        for key, value in (("total", total), ("free", free)):
+            result.extra.append(
+                (
+                    f"falcon_frigate_storage_{key}_bytes",
+                    {"path": path},
+                    int(value * 2**20),
+                )
+            )
+        if path == FRIGATE_RECORD_DIR and free < spec["min_recordings_free_mib"]:
+            problems.append(f"{path} nearly full")
+        if path == FRIGATE_CACHE_DIR and free / total < spec["min_cache_free_ratio"]:
+            problems.append(f"{path} nearly full")
+    return ", ".join(problems) or None
+
+
+def probe_frigate_api(spec, result, credentials_dir):
+    secret = read_credential(spec.get("credential"), credentials_dir)
+    if not secret:
+        raise ProbeError("credential", "credential is empty or not configured")
+    result.ok("credential")
+    stats = frigate_stats(spec, secret)
+    result.ok("connect")
+    result.ok("auth")
+    result.authenticated = 1
+    if not isinstance(stats, dict):
+        raise ProbeError("stats", "stats reply is not an object")
+    now = time.time()
+    updated = number(stats.get("service") or {}, "last_updated")
+    if updated is None:
+        raise ProbeError("stats", "stats have no update time")
+    result.extra.append(("falcon_frigate_stats_age_seconds", {}, now - updated))
+    if now - updated > spec["max_stats_age_seconds"]:
+        raise ProbeError("stats", "stats are stale")
+    result.ok("stats")
+    # Every check runs so that one failure does not hide another's metrics.
+    failures = []
+    for stage, problem in (
+        ("cameras", check_cameras(spec, stats, result)),
+        ("detector", check_detectors(spec, stats, result, updated)),
+        ("storage", check_storage(spec, stats, result)),
+    ):
+        if problem:
+            failures.append((stage, problem))
+        else:
+            result.ok(stage)
+    if failures:
+        raise ProbeError(failures[0][0], "; ".join(p for _, p in failures))
+
+
 PROBES = {
     "mysql": (probe_mysql, ["resolve", "connect", "handshake", "auth", "query"]),
     "mqtt": (probe_mqtt, ["resolve", "connect", "handshake", "auth"]),
     "frigate": (probe_frigate, ["resolve", "connect", "streams"]),
+    "frigate-api": (
+        probe_frigate_api,
+        [
+            "credential",
+            "connect",
+            "auth",
+            "stats",
+            "cameras",
+            "detector",
+            "storage",
+        ],
+    ),
 }
 
 
