@@ -18,11 +18,13 @@ if [[ $1 == --session ]]; then
 	# No input has reached the virtual display since it started.
 	sleep 2
 	for i in {1..10}; do
-		dunstify -a vesktop -u normal -t 2000 "Grafana test" "Alert $i"
+		dunstify -a vesktop -u normal -t 500 "Grafana test" "Alert $i"
 	done
-	[[ $(dunstctl count displayed) == 10 ]]
-	for _ in {1..40}; do
-		[[ $(dunstctl count displayed) == 0 ]] && break
+	displayed=$(dunstctl count displayed)
+	waiting=$(dunstctl count waiting)
+	[[ $displayed == 4 && $waiting == 6 ]]
+	for _ in {1..60}; do
+		[[ $(dunstctl count displayed) == 0 && $(dunstctl count waiting) == 0 ]] && break
 		sleep 0.1
 	done
 	displayed=$(dunstctl count displayed)
@@ -30,6 +32,10 @@ if [[ $1 == --session ]]; then
 	history=$(dunstctl count history)
 	printf 'After idle burst: displayed=%s waiting=%s history=%s\n' "$displayed" "$waiting" "$history"
 	[[ $displayed == 0 && $waiting == 0 && $history == 10 ]]
+	if grep -E 'Legacy height|legacy offset' "$3"; then
+		echo "Unexpected Dunst legacy config warning" >&2
+		exit 1
+	fi
 
 	dunstctl history-pop
 	[[ $(dunstctl count displayed) == 1 ]]
