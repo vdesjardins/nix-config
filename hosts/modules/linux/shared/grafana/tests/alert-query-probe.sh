@@ -5,7 +5,7 @@
 set -euo pipefail
 
 work=$(mktemp -d)
-trap 'kill $(jobs -p) 2>/dev/null || true; chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
+trap 'kill $(jobs -p) 2>/dev/null || true; wait; chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
 vl=127.0.0.1:19428
 gf=127.0.0.1:13000
 auth=(-u admin:admin)
