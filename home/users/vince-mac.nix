@@ -8,7 +8,13 @@
   modules = {
     shell.tools = {
       atuin.sync.enable = true;
-      rex.enable = true;
+      rex = {
+        enable = true;
+        server.tailscale = {
+          enable = true;
+          hostname = "rex-dev-mac";
+        };
+      };
     };
     desktop.terminal.alacritty.enable = lib.mkForce false;
     darwin.kanata.enable = true;

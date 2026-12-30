@@ -8,8 +8,27 @@
   cfg = home.config;
   extend = settings: (home.extendModules {modules = [settings];}).config;
   mac = flake.homeConfigurations."vince@dev-mac";
-  macWithout = settings: (mac.extendModules {modules = [settings];}).config.launchd.agents;
+  macExtend = settings: (mac.extendModules {modules = [settings];}).config;
+  macWithout = settings: (macExtend settings).launchd.agents;
   macAgent = mac.config.launchd.agents.rex;
+  macWithoutTailscale = macExtend {modules.shell.tools.rex.server.tailscale.enable = lib.mkForce false;};
+  macWithAllTailscaleOpts = macExtend {
+    modules.shell.tools.rex.server.tailscale = {
+      enable = lib.mkForce true;
+      hostname = lib.mkForce "rex-test";
+      controlUrl = lib.mkForce "https://headscale.example.com";
+      allowTailnetMembers = lib.mkForce true;
+      authKeyFile = lib.mkForce "/run/secrets/rex-ts-key";
+      advertiseTags = lib.mkForce ["tag:rex" "tag:dev"];
+    };
+  };
+  macWithInvalidTags = macExtend {
+    modules.shell.tools.rex.server.tailscale = {
+      enable = lib.mkForce true;
+      allowTailnetMembers = lib.mkForce false;
+      advertiseTags = lib.mkForce ["tag:rex"];
+    };
+  };
   withoutRex = extend {modules.shell.tools.rex.enable = lib.mkForce false;};
   withoutCloser = extend {modules.shell.tools.rex.closeEmptySessions.enable = lib.mkForce false;};
   withoutServer = extend {modules.shell.tools.rex.server.enable = lib.mkForce false;};
@@ -72,10 +91,36 @@
 in {
   systems = ["x86_64-linux"];
   assertions = {
-    darwinRexStartsWithoutNetworkListener =
+    darwinRexTailscaleConfigured =
       macAgent.enable
       && macAgent.config.KeepAlive
-      && lib.drop 1 macAgent.config.ProgramArguments == ["server" "run" "--socket-mode" "0600"];
+      && lib.drop 1 macAgent.config.ProgramArguments
+      == ["server" "run" "--socket-mode" "0600" "--tailscale" "--tailscale-hostname" "rex-dev-mac"];
+    darwinRexTailscaleCanBeDisabled =
+      lib.drop 1 macWithoutTailscale.launchd.agents.rex.config.ProgramArguments
+      == ["server" "run" "--socket-mode" "0600"];
+    darwinRexTailscaleAllOptions =
+      lib.drop 1 macWithAllTailscaleOpts.launchd.agents.rex.config.ProgramArguments
+      == [
+        "server"
+        "run"
+        "--socket-mode"
+        "0600"
+        "--tailscale"
+        "--tailscale-hostname"
+        "rex-test"
+        "--tailscale-control-url"
+        "https://headscale.example.com"
+        "--tailscale-allow-tailnet-members"
+        "--tailscale-auth-key-file"
+        "/run/secrets/rex-ts-key"
+        "--tailscale-advertise-tag"
+        "tag:rex"
+        "--tailscale-advertise-tag"
+        "tag:dev"
+      ];
+    darwinRexTailscaleTagsRequireAllowTailnetMembers =
+      !(builtins.tryEval (builtins.length macWithInvalidTags.assertions)).success;
     darwinRexServerCanBeDisabled =
       !(macWithout {modules.shell.tools.rex.server.enable = lib.mkForce false;} ? rex)
       && !(macWithout {modules.shell.tools.rex.enable = lib.mkForce false;} ? rex);
