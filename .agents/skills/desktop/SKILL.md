@@ -58,6 +58,7 @@ in daily use: cover it whenever a request says "herdr".
 | Area | Rule | Details |
 | --- | --- | --- |
 | Niri workspace moves | Moves keep focus in place (`focus=false`), in binds and in session restore | [README](../../../home/modules/modules/desktop/window-managers/niri/README.md) |
+| Quickshell shell | Opt-in Niri-only shell; keep `notifications.enable = false` while Dunst owns D-Bus | [README](../../../home/modules/modules/desktop/extensions/quickshell/README.md) |
 | Waybar media widget | Use native MPRIS; no polling script | [README](../../../home/modules/modules/desktop/extensions/waybar/README.md) |
 | Atuin `Ctrl+R` picker | Only agents with a plugin API can bind it; work Mac never syncs | [README](../../../home/modules/modules/shell/tools/atuin/README.md) |
 | Kanata on dev-mac | Test in the foreground and verify recovery before enabling launchd | [README](../../../home/modules/modules/darwin/kanata/README.md) |

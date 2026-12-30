@@ -19,6 +19,7 @@
         "ai/tools/hex"
         "desktop/extensions/dconf"
         "desktop/extensions/dunst"
+        "desktop/extensions/quickshell"
         "desktop/extensions/rofi"
         "desktop/extensions/swayidle"
         "desktop/extensions/swaylock"

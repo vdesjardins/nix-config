@@ -1,0 +1,5 @@
+singleton Theme 1.0 Theme.qml
+singleton Manifest 1.0 Manifest.qml
+singleton NiriService 1.0 NiriService.qml
+singleton MediaService 1.0 MediaService.qml
+singleton AudioService 1.0 AudioService.qml
