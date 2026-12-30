@@ -9,7 +9,13 @@
   inherit (lib.types) bool int str attrsOf listOf either;
 
   cfg = config.modules.desktop.extensions.dunst;
-  dunstctl = lib.getExe' pkgs.dunst "dunstctl";
+  # Fix Dunst 1.13.2 Wayland layer-surface wedge when a compositor clamps
+  # requested height (e.g. Niri/Smithay) or when hiding while dirty/waiting on
+  # a frame callback.
+  dunstPkg = pkgs.dunst.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [./wayland-layer-teardown.patch];
+  });
+  dunstctl = lib.getExe' dunstPkg "dunstctl";
 in {
   options.modules.desktop.extensions.dunst = {
     enable = mkEnableOption "dunst notifications";
@@ -44,6 +50,7 @@ in {
 
     services.dunst = {
       inherit (cfg) enable;
+      package = dunstPkg;
 
       iconTheme = {
         package = pkgs.papirus-icon-theme;
@@ -59,12 +66,12 @@ in {
             follow = "mouse";
 
             width = 300;
-            height = 300;
+            height = "(0, 300)";
 
             origin = "bottom-right";
-            offset = "10x30";
+            offset = "(10, 30)";
             scale = 0;
-            notification_limit = 0;
+            notification_limit = 5;
             progress_bar = "true";
 
             progress_bar_height = 10;

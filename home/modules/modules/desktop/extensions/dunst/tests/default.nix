@@ -48,12 +48,34 @@ in {
     hyprlandBindings =
       hasHyprBind "SUPER + CTRL + space" "close-all"
       && hasHyprBind "SUPER + CTRL + grave" "history-pop";
+    modernDunstConfig =
+      cfg.services.dunst.settings.global.data.notification_limit
+      == 5
+      && cfg.services.dunst.settings.global.data.height == "(0, 300)"
+      && cfg.services.dunst.settings.global.data.offset == "(10, 30)";
   };
-  checks.burst =
-    pkgs.runCommand "dunst-notification-burst" {
-      nativeBuildInputs = [cfg.services.dunst.package pkgs.dbus pkgs.xorg-server];
-    } ''
-      timeout 30 bash ${./burst.sh} ${cfg.xdg.configFile."dunst/dunstrc".source}
-      touch "$out"
-    '';
+  checks = {
+    burst =
+      pkgs.runCommand "dunst-notification-burst" {
+        nativeBuildInputs = [cfg.services.dunst.package pkgs.dbus pkgs.xorg-server];
+      } ''
+        timeout 30 bash ${./burst.sh} ${cfg.xdg.configFile."dunst/dunstrc".source}
+        touch "$out"
+      '';
+    wayland-burst =
+      pkgs.runCommand "dunst-wayland-notification-burst" {
+        nativeBuildInputs = [
+          cfg.services.dunst.package
+          cfg.wayland.windowManager.niri.package
+          pkgs.dbus
+          pkgs.sway-unwrapped
+        ];
+        __EGL_VENDOR_LIBRARY_FILENAMES = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
+        LIBGL_DRIVERS_PATH = "${pkgs.mesa}/lib/dri";
+        GBM_BACKENDS_PATH = "${pkgs.mesa}/lib/gbm";
+      } ''
+        timeout 30 bash ${./wayland-burst.sh} ${cfg.xdg.configFile."dunst/dunstrc".source}
+        touch "$out"
+      '';
+  };
 }

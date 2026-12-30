@@ -1,0 +1,78 @@
+diff --git a/src/wayland/wl.c b/src/wayland/wl.c
+index 1111111..2222222 100644
+--- a/src/wayland/wl.c
++++ b/src/wayland/wl.c
+@@ -126,6 +126,7 @@ static void surface_handle_closed(void) {
+         if (ctx.configured) {
+                 ctx.configured = false;
+                 ctx.width = ctx.height = 0;
++                ctx.req_width = ctx.req_height = 0;
+                 ctx.dirty = true;
+         }
+ 
+@@ -489,6 +490,12 @@ void wl_deinit(void) {
+         // this also disconnects the wl_display
+         g_clear_pointer(&ctx.esrc, g_water_wayland_source_free);
+         ctx.display = NULL;
++        ctx.configured = false;
++        ctx.dirty = false;
++        ctx.width = ctx.height = 0;
++        ctx.req_width = ctx.req_height = 0;
++        ctx.surface_output = NULL;
++        ctx.layer_surface_output = NULL;
+ }
+ 
+ static void schedule_frame_and_commit(void);
+@@ -526,7 +533,12 @@ static void send_frame(void) {
+                         wl_surface_destroy(ctx.surface);
+                         ctx.surface = NULL;
+                 }
++                if (ctx.frame_callback != NULL) {
++                        wl_callback_destroy(ctx.frame_callback);
++                        ctx.frame_callback = NULL;
++                }
+                 ctx.width = ctx.height = 0;
++                ctx.req_width = ctx.req_height = 0;
+                 ctx.surface_output = NULL;
+                 ctx.configured = false;
+         }
+@@ -602,11 +614,13 @@ static void send_frame(void) {
+         // As we directly do a commit+roundtrip, mutter will complain, as the missing
+         // buffer causes a 0,0 intersection and also causes a size of 0,0 in the
+         // configure event.
+-        if (ctx.layer_surface && (ctx.height != height || ctx.width != width)) {
++        if (ctx.layer_surface && (ctx.req_height != height || ctx.req_width != width)) {
+                 // TODO If the surface is already configured we should rather
+                 // adjust to the size the compositor requested instead of just trying
+                 // to set our preferred size again.
+                 struct dimensions dim = ctx.cur_dim;
++                ctx.req_width = dim.w;
++                ctx.req_height = dim.h;
+                 // Set window size
+                 zwlr_layer_surface_v1_set_size(ctx.layer_surface,
+                                 dim.w, dim.h);
+@@ -715,7 +729,11 @@ void wl_win_show(window win) {
+ void wl_win_hide(window win) {
+         LOG_I("Wayland: Hiding window");
+         ctx.cur_dim.h = 0;
+-        set_dirty();
++        if (ctx.frame_callback) {
++                wl_callback_destroy(ctx.frame_callback);
++                ctx.frame_callback = NULL;
++        }
++        send_frame();
+         wl_display_roundtrip(ctx.display);
+ }
+ 
+diff --git a/src/wayland/wl_ctx.h b/src/wayland/wl_ctx.h
+index 1111111..2222222 100644
+--- a/src/wayland/wl_ctx.h
++++ b/src/wayland/wl_ctx.h
+@@ -54,6 +54,7 @@ struct wl_ctx {
+         struct dimensions cur_dim;
+ 
+         int32_t width, height;
++        int32_t req_width, req_height;
+         struct pool_buffer buffers[2];
+         struct pool_buffer *current_buffer;
+         struct wl_cursor_theme *cursor_theme;
