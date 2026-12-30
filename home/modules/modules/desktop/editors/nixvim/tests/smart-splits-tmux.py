@@ -1,7 +1,7 @@
 """Drive real tmux key bindings against Neovim with smart-splits v3 + backend-tmux.
 
 Keys must come from an attached client: `tmux send-keys` bypasses key tables.
-Usage: smart-splits-tmux.py TMUX NVIM SMART_SPLITS_NVIM BACKEND_TMUX TMUX_CONF
+Usage: smart-splits-tmux.py TMUX NVIM SMART_SPLITS_NVIM BACKEND_TMUX TMUX_CONF SETTINGS_JSON
 """
 
 import os
@@ -11,9 +11,12 @@ import sys
 import tempfile
 import time
 
-tmux_bin, nvim_bin, core_plugin, backend_plugin, tmux_conf = sys.argv[1:6]
+tmux_bin, nvim_bin, core_plugin, backend_plugin, tmux_conf, settings_json = sys.argv[
+    1:7
+]
 tmp = tempfile.mkdtemp()
 sock = os.path.join(tmp, "sock")
+notify_log = os.path.join(tmp, "notifies.log")
 env = {
     **os.environ,
     "HOME": tmp,
@@ -26,12 +29,19 @@ env.pop("TMUX_PANE", None)
 
 with open(os.path.join(tmp, "init.lua"), "w") as f:
     f.write(f"""
+local orig_notify = vim.notify
+vim.notify = function(msg, level, opts)
+  local fh = io.open("{notify_log}", "a")
+  if fh then
+    fh:write(string.format("[%s] %s\\n", tostring(level), tostring(msg)))
+    fh:close()
+  end
+  return orig_notify(msg, level, opts)
+end
 vim.opt.rtp:append("{core_plugin}")
 vim.opt.rtp:append("{backend_plugin}")
-require("smart-splits").setup({{
-  mux = {{ backend = "smart-splits-backend-tmux" }},
-  resize = {{ amount = 1 }},
-}})
+local settings = vim.json.decode(table.concat(vim.fn.readfile("{settings_json}"), "\\n"))
+require("smart-splits").setup(settings)
 local ss = require("smart-splits")
 vim.keymap.set("n", "<A-l>", ss.resize_right)
 vim.keymap.set("n", "<A-L>", function() ss.resize_right(5) end)
@@ -69,6 +79,50 @@ def check(name, ok):
     results.append((name, ok))
     print(("PASS" if ok else "FAIL"), name)
 
+
+def read_notifies():
+    if not os.path.exists(notify_log):
+        return ""
+    with open(notify_log) as f:
+        return f.read().strip()
+
+
+# Verify outside-tmux startup emits no smart-splits warning and checkhealth is clean.
+outside_health = os.path.join(tmp, "outside-health.txt")
+subprocess.run(
+    [
+        nvim_bin,
+        "--headless",
+        "-u",
+        f"{tmp}/init.lua",
+        "-c",
+        (
+            "lua vim.wait(300); vim.cmd('checkhealth smart-splits'); "
+            "vim.wait(2000, function() return #vim.api.nvim_buf_get_lines(0, 0, -1, false) > 3 end); "
+            f"vim.fn.writefile(vim.api.nvim_buf_get_lines(0, 0, -1, false), '{outside_health}')"
+        ),
+        "-c",
+        "qa!",
+    ],
+    env=env,
+    check=True,
+    capture_output=True,
+    text=True,
+)
+outside_notifies = read_notifies()
+check("outside tmux: no smart-splits startup warning", outside_notifies == "")
+if outside_notifies:
+    print("  unexpected notifications:\n" + outside_notifies)
+with open(outside_health) as f:
+    outside_health_text = f.read()
+check(
+    "outside tmux: :checkhealth smart-splits has no WARNING or ERROR",
+    "WARNING" not in outside_health_text
+    and "ERROR" not in outside_health_text
+    and "config is valid" in outside_health_text,
+)
+if os.path.exists(notify_log):
+    os.remove(notify_log)
 
 tmux(
     "-f",
@@ -139,6 +193,29 @@ for label, pane, seq in [
     key(seq)
     step = 5 if label.startswith("coarse") else 1
     check(f"{label}: {step} column(s)", abs(width() - before) == step)
+
+inside_notifies = read_notifies()
+check("inside tmux: no smart-splits startup warning", inside_notifies == "")
+if inside_notifies:
+    print("  unexpected notifications:\n" + inside_notifies)
+
+inside_health = os.path.join(tmp, "inside-health.txt")
+tmux(
+    "send-keys",
+    "-t",
+    "0",
+    f":lua vim.cmd('checkhealth smart-splits'); vim.wait(2000, function() return #vim.api.nvim_buf_get_lines(0, 0, -1, false) > 3 end); vim.fn.writefile(vim.api.nvim_buf_get_lines(0, 0, -1, false), '{inside_health}')",
+    "Enter",
+)
+wait(lambda: os.path.exists(inside_health), "inside tmux checkhealth output")
+with open(inside_health) as f:
+    inside_health_text = f.read()
+check(
+    "inside tmux: :checkhealth smart-splits clean and tmux backend in use",
+    "WARNING" not in inside_health_text
+    and "ERROR" not in inside_health_text
+    and "smart-splits-backend-tmux: in use" in inside_health_text,
+)
 
 tmux("kill-server")
 sys.exit(0 if all(ok for _, ok in results) else 1)

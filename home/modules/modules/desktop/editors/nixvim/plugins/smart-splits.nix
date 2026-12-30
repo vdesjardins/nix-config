@@ -23,7 +23,12 @@ in {
     plugins.smart-splits = {
       enable = true;
       settings = {
-        mux.backend = "smart-splits-backend-tmux";
+        mux = {
+          backend = "smart-splits-backend-tmux";
+          # Neovim is also used outside tmux (e.g. Rex, Ghostty); silence the
+          # expected "no backend detected" warning while keeping backend errors.
+          warn_if_unusable = false;
+        };
         resize.amount = 1;
       };
     };
