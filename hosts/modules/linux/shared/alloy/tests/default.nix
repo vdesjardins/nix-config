@@ -25,7 +25,7 @@
   falcon = flake.nixosConfigurations.falcon.config;
   configText = builtins.readFile ../config/config.alloy;
   omadaBlock = builtins.elemAt (builtins.split "loki.source.syslog \"receiver_omada\"" configText) 2;
-  omadaListeners = builtins.elemAt (builtins.split "loki.relabel \"syslog\"" omadaBlock) 0;
+  omadaListeners = builtins.elemAt (builtins.split "loki.source.syslog \"receiver_unifi\"" omadaBlock) 0;
 in {
   systems = ["x86_64-linux" "aarch64-linux"];
 
@@ -55,6 +55,14 @@ in {
   };
 
   checks = {
+    unifi-udp-ingest =
+      pkgs.runCommand "alloy-unifi-udp-ingest" {
+        nativeBuildInputs = [pkgs.grafana-alloy pkgs.victorialogs pkgs.curl pkgs.bash pkgs.coreutils pkgs.jq];
+      } ''
+        bash ${./unifi-ingest.sh} ${../config}
+        touch $out
+      '';
+
     # The pinned NixOS nftables module syntax-checks this derivation at build time.
     falcon-ingress-rules = pkgs.runCommand "falcon-ingress-rules" {} ''
       cp ${pkgs.lib.last (pkgs.lib.splitString " " (builtins.elemAt falcon.systemd.services.nftables.serviceConfig.ExecStart 1))} $out

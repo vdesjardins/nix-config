@@ -60,11 +60,45 @@ loki.source.syslog "receiver_omada" {
   forward_to = [loki.process.syslog.receiver]
 }
 
+// The UniFi gateway sends CEF activity events and iptables-style firewall
+// lines, some without a syslog header, so neither RFC parser accepts them all.
+loki.source.syslog "receiver_unifi" {
+  listener {
+    address = "0.0.0.0:10518"
+    protocol = "udp"
+    syslog_format = "raw"
+    labels = {
+      component = "loki.source.syslog",
+      job = "syslog-unifi",
+      vendor = "ubiquiti",
+      product = "unifi",
+      host = "ucg-max",
+    }
+  }
+  listener {
+    address = "0.0.0.0:10518"
+    protocol = "tcp"
+    syslog_format = "raw"
+    labels = {
+      component = "loki.source.syslog",
+      job = "syslog-unifi",
+      vendor = "ubiquiti",
+      product = "unifi",
+      host = "ucg-max",
+    }
+  }
+
+  relabel_rules = loki.relabel.syslog.rules
+  forward_to = [loki.process.syslog.receiver]
+}
+
 loki.relabel "syslog" {
   forward_to = []
 
   rule {
     source_labels = ["__syslog_message_hostname"]
+    // Raw listeners parse no hostname; keep their static host label.
+    regex         = "(.+)"
     target_label  = "host"
   }
 
@@ -129,6 +163,128 @@ loki.process "syslog" {
         omada_entity_type = "",
         omada_entity_id   = "",
         omada_interface   = "",
+      }
+    }
+  }
+
+  stage.match {
+    selector = "{job=\"syslog-unifi\"} |= \"CEF:0|\""
+    pipeline_name = "unifi_cef"
+
+    stage.static_labels {
+      values = {
+        log_type = "activity",
+      }
+    }
+
+    // CEF:0|vendor|product|version|event id|name|severity|extension
+    stage.regex {
+      expression = "CEF:0\\|[^|]*\\|[^|]*\\|[^|]*\\|(?P<unifi_event_id>[^|]*)\\|(?P<unifi_event_name>[^|]*)\\|(?P<unifi_severity>[^|]*)\\|"
+    }
+
+    // Extension values may contain spaces; each one ends at the next key.
+    stage.regex {
+      expression = "[|\\s]UNIFIcategory=(?P<unifi_category>.*?)(?:\\s+[A-Za-z][A-Za-z0-9]*=|$)"
+    }
+    stage.regex {
+      expression = "[|\\s]UNIFIpolicyName=(?P<unifi_policy>.*?)(?:\\s+[A-Za-z][A-Za-z0-9]*=|$)"
+    }
+    stage.regex {
+      expression = "[|\\s]UNIFIclientMac=(?P<unifi_client_mac>.*?)(?:\\s+[A-Za-z][A-Za-z0-9]*=|$)"
+    }
+    stage.regex {
+      expression = "[|\\s]src=(?P<src_ip>.*?)(?:\\s+[A-Za-z][A-Za-z0-9]*=|$)"
+    }
+    stage.regex {
+      expression = "[|\\s]dst=(?P<dst_ip>.*?)(?:\\s+[A-Za-z][A-Za-z0-9]*=|$)"
+    }
+    stage.regex {
+      expression = "[|\\s]proto=(?P<protocol>.*?)(?:\\s+[A-Za-z][A-Za-z0-9]*=|$)"
+    }
+    stage.regex {
+      expression = "[|\\s]spt=(?P<src_port>.*?)(?:\\s+[A-Za-z][A-Za-z0-9]*=|$)"
+    }
+    stage.regex {
+      expression = "[|\\s]dpt=(?P<dst_port>.*?)(?:\\s+[A-Za-z][A-Za-z0-9]*=|$)"
+    }
+    stage.regex {
+      expression = "[|\\s]act=(?P<action>.*?)(?:\\s+[A-Za-z][A-Za-z0-9]*=|$)"
+    }
+    stage.structured_metadata {
+      values = {
+        unifi_event_id   = "",
+        unifi_event_name = "",
+        unifi_severity   = "",
+        unifi_category   = "",
+        unifi_policy     = "",
+        unifi_client_mac = "",
+        src_ip           = "",
+        dst_ip           = "",
+        protocol         = "",
+        src_port         = "",
+        dst_port         = "",
+        action           = "",
+      }
+    }
+  }
+
+  stage.match {
+    selector = "{job=\"syslog-unifi\"} |~ \"\\\\[[A-Za-z0-9_-]+\\\\] .*IN=\""
+    pipeline_name = "unifi_firewall"
+
+    stage.static_labels {
+      values = {
+        log_type = "firewall",
+      }
+    }
+
+    // The rule tag is <zones>-<A|D|R>-<index>, for example WAN_LOCAL-D-2000.
+    stage.regex {
+      expression = "\\[(?P<firewall_rule>[A-Za-z0-9_]+-(?P<action>[ADR])-[0-9]+)\\]"
+    }
+
+    stage.template {
+      source   = "action"
+      template = "{{ if eq .Value \"A\" }}allow{{ else if eq .Value \"D\" }}drop{{ else if eq .Value \"R\" }}reject{{ end }}"
+    }
+
+    stage.regex {
+      expression = "DESCR=\"(?P<firewall_description>[^\"]*)\""
+    }
+
+    stage.regex {
+      expression = "\\bIN=(?P<in_interface>\\S+)"
+    }
+    stage.regex {
+      expression = "\\bOUT=(?P<out_interface>\\S+)"
+    }
+    stage.regex {
+      expression = "\\bSRC=(?P<src_ip>\\S+)"
+    }
+    stage.regex {
+      expression = "\\bDST=(?P<dst_ip>\\S+)"
+    }
+    stage.regex {
+      expression = "\\bPROTO=(?P<protocol>\\S+)"
+    }
+    stage.regex {
+      expression = "\\bSPT=(?P<src_port>\\S+)"
+    }
+    stage.regex {
+      expression = "\\bDPT=(?P<dst_port>\\S+)"
+    }
+    stage.structured_metadata {
+      values = {
+        firewall_rule        = "",
+        firewall_description = "",
+        action               = "",
+        in_interface         = "",
+        out_interface        = "",
+        src_ip               = "",
+        dst_ip               = "",
+        protocol             = "",
+        src_port             = "",
+        dst_port             = "",
       }
     }
   }
