@@ -96,7 +96,7 @@
     };
 
     gputaskman = {
-      url = "github:shanselman/gputaskman/v0.8.0";
+      url = "github:shanselman/gputaskman/v0.9.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
