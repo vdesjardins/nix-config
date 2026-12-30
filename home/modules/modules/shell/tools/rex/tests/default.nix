@@ -2,15 +2,81 @@
   flake,
   lib,
   pkgs,
+  system,
   ...
 }: let
+  # Installed defaults and script checks stay on the real hosts; option,
+  # service and disable variants run on focused fixtures so each variant does
+  # not re-evaluate a full home.
   home = flake.homeConfigurations."vince@v";
   cfg = home.config;
-  extend = settings: (home.extendModules {modules = [settings];}).config;
   mac = flake.homeConfigurations."vince@dev-mac";
-  macExtend = settings: (mac.extendModules {modules = [settings];}).config;
-  macWithout = settings: (macExtend settings).launchd.agents;
   macAgent = mac.config.launchd.agents.rex;
+
+  root = ../../../..;
+  rexModules = [
+    (root + "/ai/registry")
+    (root + "/ai/agents/antigravity")
+    (root + "/ai/agents/claude-code")
+    (root + "/ai/agents/codex")
+    (root + "/ai/tools/diagnose-crash")
+    (root + "/shell/nushell")
+    (root + "/shell/tools/rex")
+  ];
+  fixture = flake.inputs.home-manager.lib.homeManagerConfiguration {
+    inherit pkgs;
+    extraSpecialArgs = {
+      inherit (flake) inputs;
+      my-packages = flake.packages.${system};
+    };
+    modules =
+      rexModules
+      ++ [
+        {
+          home = {
+            username = "rex-test";
+            homeDirectory = "/home/rex-test";
+            stateVersion = "24.11";
+            sessionVariables = {
+              EDITOR = "nvim";
+              VISUAL = "nvim";
+            };
+          };
+          modules = {
+            ai.agents = {
+              antigravity.enable = true;
+              claude-code.enable = true;
+              codex.enable = true;
+            };
+            shell.tools.rex.enable = true;
+          };
+        }
+      ];
+  };
+  fixtureCfg = fixture.config;
+  extend = settings: (fixture.extendModules {modules = [settings];}).config;
+
+  macFixture = flake.inputs.home-manager.lib.homeManagerConfiguration {
+    inherit (mac) pkgs;
+    extraSpecialArgs = {
+      inherit (flake) inputs;
+      my-packages = flake.packages.aarch64-darwin;
+    };
+    modules =
+      rexModules
+      ++ [
+        {
+          home = {
+            username = "rex-test";
+            homeDirectory = "/Users/rex-test";
+            stateVersion = "24.11";
+          };
+          modules.shell.tools.rex.enable = true;
+        }
+      ];
+  };
+  macExtend = settings: (macFixture.extendModules {modules = [settings];}).config;
+  macWithout = settings: (macExtend settings).launchd.agents;
   macWithoutTailscale = macExtend {
     modules.shell.tools.rex.server.tailscale = {
       enable = lib.mkForce false;
@@ -222,7 +288,7 @@ in {
     agentIntegrationCanBeTurnedOff = noHooks withoutAgents && !(withoutAgents.modules.ai.registry.skills ? rex);
     # Claude's settings.json is merged, so the emptied lists must stay declared.
     claudeHookListsStayManaged = withoutRex.programs.claude-code.settings.hooks.UserPromptSubmit == [];
-    rexDoesNotDependOnCodex = claudeHooks withoutCodex "SessionStart" == claudeHooks cfg "SessionStart";
+    rexDoesNotDependOnCodex = claudeHooks withoutCodex "SessionStart" == claudeHooks fixtureCfg "SessionStart";
   };
   checks = {
     rexSkillStatus = status "default" cfg;
