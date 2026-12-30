@@ -66,7 +66,12 @@ after logout.
 After applying `vince@dev-mac` on `dev-mac`, restart the running Rex agent if
 it was started before Tailscale was enabled (`rex server stop` lets `launchd`
 restart it via `KeepAlive`), then enroll the embedded Tailscale node once by
-opening the sign-in URL shown by `rex server status` on `dev-mac`.
+opening the sign-in URL shown by `rex server status` on `dev-mac`. Ensure the
+Tailscale ACL policy declares `tag:rex-dev-mac` and `tag:rex-v` and grants TCP
+443 (`tag:ai-host` → `tag:rex-dev-mac`, `tag:dev-mac` → `tag:rex-v`, plus owner
+devices as needed). For an already-enrolled `rex-v` node, apply `tag:rex-v` in
+the Tailscale admin console because `advertiseTags` applies only at initial
+enrollment.
 
 From v, once `ssh dev-mac rex server status` reports
 `tailscale: running · rex-dev-mac.cerberus-pollux.ts.net`, point the `dev-mac`
@@ -98,12 +103,14 @@ window on v. To see its current frame without enabling screen sharing, run
 
 **Trust boundary:** Rex keeps its owner-only Unix socket (mode `0600`) and
 exposes its API over HTTPS through its embedded Tailscale node (`rex-dev-mac`,
-restricted to the enrolling Tailscale account because
-`allowTailnetMembers = false`). Herdr uses its local window IPC and listens on
-no network port; Herdr commands still traverse the existing native OpenSSH
-service (`ts-40a` grants `tag:ai-host` → `tag:dev-mac` TCP 22, and `sshd`
-restricts source addresses and requires the provisioned public key). Do not add
-plain TCP/anonymous Rex listeners, direct Herdr ports, Funnel, or broader SSH
-grants. Treat access as full shell access as `vince`, including access to
-terminal input/output and the account's files. Home Manager does not change the
-SSH listener or Tailnet policy.
+tagged `tag:rex-dev-mac`, matching `rex-v` / `tag:rex-v` on `v`). Because `v`
+(`tag:ai-host`) and `dev-mac` (`tag:dev-mac`) are tagged devices rather than
+untagged user nodes, both Rex servers set `allowTailnetMembers = true` and rely
+on Tailscale ACLs to restrict TCP 443 callers. Herdr uses its local window IPC
+and listens on no network port; Herdr commands still traverse the existing native
+OpenSSH service (`ts-40a` grants `tag:ai-host` → `tag:dev-mac` TCP 22, and
+`sshd` restricts source addresses and requires the provisioned public key). Do
+not add plain TCP/anonymous Rex listeners, direct Herdr ports, Funnel, or
+broader SSH grants. Treat access as full shell access as `vince`, including
+access to terminal input/output and the account's files. Home Manager does not
+change the SSH listener or Tailnet policy.
