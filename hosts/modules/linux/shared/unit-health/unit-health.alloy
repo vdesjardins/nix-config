@@ -1,0 +1,30 @@
+prometheus.exporter.unix "unit_health" {
+  set_collectors = ["textfile"]
+
+  textfile {
+    directory = "@directory@"
+  }
+}
+
+prometheus.scrape "unit_health" {
+  targets = prometheus.exporter.unix.unit_health.targets
+  job_name = "unit-health"
+  scrape_interval = "1m"
+  forward_to = [prometheus.relabel.unit_health.receiver]
+}
+
+prometheus.relabel "unit_health" {
+  forward_to = [otelcol.receiver.prometheus.unit_health.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex = "unit_health_.*"
+    action = "keep"
+  }
+}
+
+otelcol.receiver.prometheus "unit_health" {
+  output {
+    metrics = [otelcol.processor.memory_limiter.relay.input]
+  }
+}
