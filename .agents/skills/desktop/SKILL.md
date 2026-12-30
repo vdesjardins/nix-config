@@ -11,6 +11,7 @@ Follow these ADRs; to change a decision, supersede its ADR:
 - [Terminal Browser skill-only integration and inline 30 fps render defaults](../../../docs/adr/0009-terminal-browser-skill-and-render-defaults.md)
 - [Leaf writable Rex config copy and manual plan review](../../../docs/adr/0010-leaf-writable-rex-state-and-manual-plan-review.md)
 - [Firefox session-restore daemon process isolation and resigned extensions](../../../docs/adr/0011-firefox-session-restore-daemon-isolation.md)
+- [Unified Niri-only Quickshell desktop shell](../../../docs/adr/0023-unified-quickshell-desktop-shell.md)
 
 ## Pane keybindings
 
