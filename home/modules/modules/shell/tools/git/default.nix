@@ -109,7 +109,7 @@ in {
 
           branch = {
             autosetuprebase = "always";
-            sort = "-commiterdate";
+            sort = "-committerdate";
           };
 
           tag = {
