@@ -11,7 +11,7 @@ in {
   files = "(^|/)(SKILL\\.md|(skills/[^/]+|packages/skill-[^/]+)/)";
   entry = lib.concatStringsSep " " [
     (lib.getExe pkgs.python3)
-    (lib.escapeShellArg (toString ./skillspector-local-skills.py))
+    (lib.escapeShellArg "${./skillspector-local-skills.py}")
     "--scanner"
     (lib.escapeShellArg (lib.getExe skillspector))
     "--excluded"
