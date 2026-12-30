@@ -13,6 +13,8 @@
         server.tailscale = {
           enable = true;
           hostname = "rex-dev-mac";
+          allowTailnetMembers = true;
+          advertiseTags = ["tag:rex-dev-mac"];
         };
       };
     };

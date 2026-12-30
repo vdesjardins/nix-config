@@ -41,6 +41,8 @@ in {
         server.tailscale = {
           enable = true;
           hostname = "rex-v";
+          allowTailnetMembers = true;
+          advertiseTags = ["tag:rex-v"];
         };
       };
     };

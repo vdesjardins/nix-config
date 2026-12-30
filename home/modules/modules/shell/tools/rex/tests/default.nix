@@ -11,7 +11,13 @@
   macExtend = settings: (mac.extendModules {modules = [settings];}).config;
   macWithout = settings: (macExtend settings).launchd.agents;
   macAgent = mac.config.launchd.agents.rex;
-  macWithoutTailscale = macExtend {modules.shell.tools.rex.server.tailscale.enable = lib.mkForce false;};
+  macWithoutTailscale = macExtend {
+    modules.shell.tools.rex.server.tailscale = {
+      enable = lib.mkForce false;
+      allowTailnetMembers = lib.mkForce false;
+      advertiseTags = lib.mkForce [];
+    };
+  };
   macWithAllTailscaleOpts = macExtend {
     modules.shell.tools.rex.server.tailscale = {
       enable = lib.mkForce true;
@@ -95,7 +101,18 @@ in {
       macAgent.enable
       && macAgent.config.KeepAlive
       && lib.drop 1 macAgent.config.ProgramArguments
-      == ["server" "run" "--socket-mode" "0600" "--tailscale" "--tailscale-hostname" "rex-dev-mac"];
+      == [
+        "server"
+        "run"
+        "--socket-mode"
+        "0600"
+        "--tailscale"
+        "--tailscale-hostname"
+        "rex-dev-mac"
+        "--tailscale-allow-tailnet-members"
+        "--tailscale-advertise-tag"
+        "tag:rex-dev-mac"
+      ];
     darwinRexTailscaleCanBeDisabled =
       lib.drop 1 macWithoutTailscale.launchd.agents.rex.config.ProgramArguments
       == ["server" "run" "--socket-mode" "0600"];
@@ -181,7 +198,8 @@ in {
     rexTailscaleConfigured =
       cfg.services.rex.tailscale.enable
       && cfg.services.rex.tailscale.hostname == "rex-v"
-      && !cfg.services.rex.tailscale.allowTailnetMembers
+      && cfg.services.rex.tailscale.allowTailnetMembers
+      && cfg.services.rex.tailscale.advertiseTags == ["tag:rex-v"]
       && cfg.services.rex.tailscale.authKeyFile == null;
     disablingRexRemovesProgramAndService =
       !withoutRex.programs.rex.enable
