@@ -58,7 +58,8 @@ in {
       && !(hasPlugin withoutRex)
       && !(withoutRex.home.sessionVariables ? REX_CONFIG);
     sharedRexConfig = cfg.services.rex.environment.REX_CONFIG == cfg.home.sessionVariables.REX_CONFIG;
-    upstreamSkillsRegistered = builtins.length (skills cfg) == 7;
+    upstreamSkillsRegistered =
+      lib.all (name: lib.elem name (skills cfg)) ["leaf" "leaf-plan" "leaf-review"];
   };
 
   checks.integration =
