@@ -14,6 +14,7 @@ DEFAULT_TARGETS: tuple[str, ...] = (
     "v-system",
     "vince-falcon-home",
     "vince-v-home",
+    "module-tests",
 )
 
 # Patterns that identify high-signal Nix build/eval/lint error lines.

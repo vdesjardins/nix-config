@@ -40,6 +40,7 @@ for target in "${targets[@]}"; do
 		host=${target#vince-}
 		cmd=(nix build ".#homeConfigurations.\"vince@${host%-home}\".activationPackage" --out-link "$roots/$target")
 		;;
+	module-tests) cmd=(nix build .#checks.x86_64-linux.module-tests --out-link "$roots/$target") ;;
 	*) exit 2 ;;
 	esac
 	step_log=$state/validate-step-$target.log

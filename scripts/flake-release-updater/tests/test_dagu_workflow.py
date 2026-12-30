@@ -183,6 +183,8 @@ def test_dag_structure_ordering_and_gating() -> None:
     assert "gh pr list --head chore/nix-update --state open" in commit_run
     assert "FIRST=\"${MSG%%$'\\n'*}\"" in commit_run
     assert "head -n 1" not in commit_run
+    assert "passed all checks" not in commit_run
+    assert ", ".join(validate_diagnostics.DEFAULT_TARGETS) in commit_run
 
     # check_changes fails closed on git status error
     check_run = steps["check_changes"]["run"]
@@ -201,6 +203,8 @@ def test_dag_structure_ordering_and_gating() -> None:
     ):
         assert required in pi_fix_prompt
     assert "unsupported or ambiguous release refs" in pi_fix_prompt
+    assert "checks.x86_64-linux.module-tests" in pi_fix_prompt
+    assert "Fix failing tests" in pi_fix_prompt
 
 
 def test_dag_simulation_pi_release_and_lock_success() -> None:
@@ -817,6 +821,15 @@ def test_validate_diagnostics_order_targets_for_revalidation() -> None:
         "falcon-system",
         "v-system",
         "vince-falcon-home",
+        "module-tests",
+    ]
+    assert validate_diagnostics.order_targets_for_revalidation("module-tests") == [
+        "prek",
+        "module-tests",
+        "falcon-system",
+        "v-system",
+        "vince-falcon-home",
+        "vince-v-home",
     ]
     assert validate_diagnostics.order_targets_for_revalidation("prek") == list(
         validate_diagnostics.DEFAULT_TARGETS
@@ -963,6 +976,92 @@ def test_validation_sees_files_created_by_fixes(tmp_path: Path) -> None:
 
     assert result.returncode == 0
     assert (state / "failed-step.txt").read_text() == ""
+
+
+def test_validation_runner_records_module_tests_failing_dependency_and_nix_log(
+    tmp_path: Path,
+) -> None:
+    """A failing module-tests dependency must fail validate.sh and surface its nix log."""
+    scripts = REPO_ROOT / "scripts"
+    (tmp_path / "scripts").symlink_to(scripts)
+    state = tmp_path / "state"
+    state.mkdir()
+
+    dep_drv = "/nix/store/11111111111111111111111111111111-codex-hook-trust.drv"
+    wrapper_drv = "/nix/store/22222222222222222222222222222222-module-tests.drv"
+
+    stub = tmp_path / "nix"
+    stub.write_text(
+        f"#!{shutil.which('bash')}\n"
+        + f"""
+case "$1" in
+  develop)
+    echo prek >> calls
+    exit 0
+    ;;
+  log)
+    if [[ "$2" == "{dep_drv}" ]]; then
+      printf '%s\\n' 'running codex-hook-trust...' 'FAIL: codex PreToolUse hook matcher mismatch'
+      exit 0
+    fi
+    exit 1
+    ;;
+  build)
+    target=${{!#}}; target=${{target##*/}}
+    echo "$target" >> calls
+    if [[ "$2" == ".#checks.x86_64-linux.module-tests" ]]; then
+      cat >&2 <<'EOF'
+error: Cannot build '{dep_drv}'.
+       Reason: builder failed with exit code 1.
+       For full logs, run:
+         nix log {dep_drv}
+error: Cannot build '{wrapper_drv}'.
+       Reason: 1 dependency failed.
+EOF
+      exit 1
+    fi
+    exit 0
+    ;;
+esac
+exit 2
+"""
+    )
+    stub.chmod(0o755)
+    env = {
+        **os.environ,
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "DAGU_VALIDATION_STATE": str(state),
+        "DAGU_VALIDATION_ROOTS": str(tmp_path / "roots"),
+    }
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, env=env, check=True)
+    (tmp_path / ".git/info/exclude").write_text("state/\ncalls\n")
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=t@example.org"]
+        + ["commit", "-qm", "fixture", "--allow-empty"],
+        cwd=tmp_path,
+        env=env,
+        check=True,
+    )
+
+    script = str(scripts / "flake-release-updater/validate.sh")
+    res = subprocess.run(["bash", script, "validate"], cwd=tmp_path, env=env)
+    assert res.returncode == 1
+    assert (state / "failed-step.txt").read_text().splitlines() == ["module-tests"]
+
+    report = (state / "validate-issues.txt").read_text()
+    assert "FAILED STEP: module-tests\n" in report
+    assert "FAILED COMMAND: nix build .#checks.x86_64-linux.module-tests" in report
+    assert "=== FAILING DERIVATIONS ===" in report
+    assert f"- {dep_drv}" in report
+    assert f"--- nix log {dep_drv}" in report
+    assert "FAIL: codex PreToolUse hook matcher mismatch" in report
+
+    # Revalidate runs prek first, then previously failed module-tests, and fails fast.
+    (tmp_path / "calls").unlink()
+    reval = subprocess.run(["bash", script, "revalidate"], cwd=tmp_path, env=env)
+    assert reval.returncode == 1
+    assert (tmp_path / "calls").read_text().splitlines() == ["prek", "module-tests"]
 
 
 @pytest.mark.parametrize(
