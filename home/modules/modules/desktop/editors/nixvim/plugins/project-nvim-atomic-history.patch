@@ -1,0 +1,239 @@
+--- a/lua/project/util/history.lua
++++ b/lua/project/util/history.lua
+@@ -31,6 +31,77 @@
+ ---@class Project.Util.History
+ local M = {}
+ 
++---@param target_path string
++---@param content string
++local function write_file_atomic(target_path, content)
++  local dir = vim.fn.fnamemodify(target_path, ':h')
++  local tmp_path = ('%s/.%s.%d.%d.tmp'):format(
++    dir,
++    vim.fn.fnamemodify(target_path, ':t'),
++    vim.fn.getpid(),
++    vim.uv.hrtime()
++  )
++  local fd = assert(
++    vim.uv.fs_open(tmp_path, 'wx', Path.open_mode('644') or tonumber('644', 8)),
++    ('Unable to open temporary history file: `%s`'):format(tmp_path)
++  )
++  local ok_write, write_err = pcall(function()
++    assert(vim.uv.fs_write(fd, content), 'Unable to write to temporary history file')
++  end)
++  local ok_close = pcall(vim.uv.fs_close, fd)
++  if not ok_write then
++    pcall(vim.uv.fs_unlink, tmp_path)
++    error(write_err)
++  end
++  if not ok_close then
++    pcall(vim.uv.fs_unlink, tmp_path)
++    error('Unable to close file descriptor for temporary history file')
++  end
++  local renamed, rename_err = vim.uv.fs_rename(tmp_path, target_path)
++  if not renamed then
++    pcall(vim.uv.fs_unlink, tmp_path)
++    error(('Unable to replace history file: %s'):format(tostring(rename_err)))
++  end
++end
++
++---@param path string
++---@return ProjectHistoryEntry[]|nil data
++---@return string|nil err
++local function read_history_entries(path)
++  local fd = path == Path.historyfile and (M.open_history('r')) or (Path.open_file(path, 'r'))
++  if not fd then
++    return nil, 'Unable to open history file'
++  end
++
++  local stat = vim.uv.fs_fstat(fd)
++  if not stat then
++    pcall(vim.uv.fs_close, fd)
++    return nil, 'Stat for history file unavailable'
++  end
++
++  if stat.size == 0 then
++    pcall(vim.uv.fs_close, fd)
++    return {}, nil
++  end
++
++  local raw_data, read_err = vim.uv.fs_read(fd, stat.size, 0)
++  pcall(vim.uv.fs_close, fd)
++  if not raw_data then
++    return nil, ('Unable to read history file: %s'):format(tostring(read_err))
++  end
++
++  if vim.trim(raw_data) == '' then
++    return {}, nil
++  end
++
++  local ok, data = pcall(vim.json.decode, raw_data) ---@type boolean, ProjectHistoryEntry[]|nil|?
++  if not ok or type(data) ~= 'table' then
++    return nil, ('Unable to decode JSON data from history file: (`stat.size = %s`)'):format(stat.size)
++  end
++
++  return data, nil
++end
++
+ ---Projects from current neovim session.
+ --- ---
+ local session_projects ---@type ProjectHistoryEntry[]
+@@ -139,9 +210,7 @@
+   elseif not force and vim.fn.confirm('Are you sure you want to clear the project history?', '&Yes\n&No', 2) ~= 1 then
+     Log.info('(project.util.history.clear_historyfile): Aborting.')
+   else
+-    local fd = assert(Path.open_file(Path.historyfile, 'w'), 'Unable to open history file')
+-    assert(vim.uv.fs_write(fd, '[]'), 'Unable to clear history file')
+-    assert(vim.uv.fs_close(fd), 'Unable to close file descriptor for history file')
++    write_file_atomic(Path.historyfile, '[]')
+ 
+     Log.notify_warn('(project.util.history.clear_historyfile): History file cleared successfully.')
+ 
+@@ -162,9 +231,7 @@
+   Path.create_path()
+ 
+   if not Path.exists(Path.historyfile) then
+-    local fd = assert(vim.uv.fs_open(Path.historyfile, 'w', tonumber('644')), 'Unable to open history file')
+-    assert(vim.uv.fs_write(fd, '[]'), 'Unable to write to empty history file')
+-    assert(vim.uv.fs_close(fd), 'Unable to close file descriptor for history file')
++    write_file_atomic(Path.historyfile, '[]')
+   end
+   return Path.open_file(Path.historyfile, mode)
+ end
+@@ -443,11 +510,14 @@
+     return
+   end
+ 
++  local history_dir = vim.fn.fnamemodify(Path.historyfile, ':h')
++  local history_name = vim.fn.fnamemodify(Path.historyfile, ':t')
+   event = assert(vim.uv.new_fs_event(), 'Unable to create fs event for history file')
+-  event:start(Path.historyfile, {}, function(err, _, events)
+-    if not err and events.change then
+-      recent_projects = {}
+-      M.read_history()
++  event:start(history_dir, {}, function(err, filename, events)
++    if not err and (filename == nil or filename == history_name) and (events.change or events.rename) then
++      vim.schedule(function()
++        M.read_history()
++      end)
+     end
+   end)
+ 
+@@ -456,32 +526,21 @@
+ end
+ 
+ function M.read_history()
+-  local fd, stat = M.open_history('r')
+-  assert(fd ~= nil, 'Unable to open history file')
+-  if not stat then
+-    Log.notify_error('(project.util.history.read_history): Stat for history file unavailable')
+-    assert(vim.uv.fs_close(fd), 'Unable to close file descriptor for history file')
+-    return
+-  end
+-
++  local data, err = read_history_entries(Path.historyfile)
+   setup_watch()
+-
+-  if stat.size == 0 and #session_projects > 0 then
+-    Log.warn('(project.util.history.read_history): History file is empty, deferring call')
+-    vim.defer_fn(M.write_history, 10000)
+-  else
+-    local raw_data = assert(vim.uv.fs_read(fd, stat.size), 'Unable to read history file')
+-    local ok, data = pcall(vim.json.decode, raw_data) ---@type boolean, ProjectHistoryEntry[]|nil|?
+-    assert(vim.uv.fs_close(fd), 'Unable to close file descriptor for history file')
+-    assert(ok and data, ('Unable to decode JSON data from history file: (`stat.size = %s`)'):format(stat.size))
+-
+-    local data_str, name_list = '', {} ---@type string, string[]
+-    for _, v in ipairs(data) do
++  if not data then
++    Log.warn(('(project.util.history.read_history): %s'):format(err))
++    return
++  end
++
++  local data_str, name_list = '', {} ---@type string, string[]
++  for _, v in ipairs(data) do
++    if type(v) == 'table' and type(v.path) == 'string' then
+       data_str = ('%s%s%s'):format(data_str, data_str == '' and '' or '\n', v.path)
+       table.insert(name_list, v.name)
+     end
+-    M.deserialize_history(data_str, name_list)
+-  end
++  end
++  M.deserialize_history(data_str, name_list)
+ end
+ 
+ ---@overload fun(): recents: ProjectHistoryEntry[]
+@@ -564,24 +623,15 @@
+   )
+ 
+   if not Path.exists(path) then
+-    assert(vim.fn.writefile({ '[', ']' }, path) == 0, 'History file unavailable')
++    write_file_atomic(path, '[]')
+   end
+ 
+   historysize = (config.history and config.history.size and config.history.size >= 0) and config.history.size or 100
+ 
+-  ---@type boolean, integer|nil|?, uv.fs_stat.result|nil|?
+-  local ok, fd, stat = pcall(unpack(path == Path.historyfile and {
+-    M.open_history,
+-    'r',
+-  } or { Path.open_file, path, 'r' }))
+-
+-  local file_history = {} ---@type ProjectHistoryEntry[]
+-  if ok and fd and stat then
+-    local data = assert(vim.uv.fs_read(fd, stat.size), 'Unable to read data from history file')
+-    assert(vim.uv.fs_close(fd), 'Unable to close file descriptor for history file')
+-
+-    ok, file_history = pcall(vim.json.decode, data) ---@type boolean, ProjectHistoryEntry[]|nil|?
+-    assert(ok and file_history, 'Unable to decode JSON data')
++  local file_history, read_err = read_history_entries(path)
++  if not file_history then
++    Log.warn(('(project.util.history.write_history): %s; starting from empty history'):format(read_err))
++    file_history = {}
+   end
+ 
+   local res, i = M.get_recent_projects(nil, nil, false), 1
+@@ -620,18 +670,13 @@
+     Log.notify_error('(project.util.history.write_history): No data available to write')
+     vim.g.project_history_no_data_notified = 1
+   elseif #file_history > 0 then
+-    ok, fd = pcall(unpack(path == Path.historyfile and { M.open_history, 'w' } or { Path.open_file, path, 'w' }))
+-    assert(ok and fd ~= nil, 'Unable to open historyfile for writing')
+-
+     local success, out = pcall(vim.json.encode, file_history) ---@type boolean, string|nil|?
+     if not (success and out) then
+-      assert(vim.uv.fs_close(fd), 'Unable to close file descriptor for history file')
+       Log.error('(project.util.history.write_history): Unable to encode JSON data')
+       error('Unable to encode JSON data')
+     end
+ 
+-    assert(vim.uv.fs_write(fd, out), 'Unable to write to history file')
+-    assert(vim.uv.fs_close(fd), 'Unable to close file descriptor for history file')
++    write_file_atomic(path, out)
+   end
+ end
+ 
+@@ -666,18 +711,11 @@
+     return
+   end
+ 
+-  local fd, stat = M.open_history('r')
+-  assert(fd ~= nil, 'Unable to open history file')
+-  if not stat then
+-    Log.notify_error('(project.util.history.open_win): Stat for history file unavailable')
+-    assert(vim.uv.fs_close(fd), 'Unable to close file descriptor')
+-    return
+-  end
+-
+-  local raw_data = assert(vim.uv.fs_read(fd, stat.size), 'Unable to read history file')
+-  local ok, data = pcall(vim.json.decode, raw_data) ---@type boolean, ProjectHistoryEntry[]|nil|?
+-  assert(vim.uv.fs_close(fd), 'Unable to close file descriptor')
+-  assert(ok and data, 'Unable to decode JSON data')
++  local data, read_err = read_history_entries(Path.historyfile)
++  if not data then
++    Log.notify_error(('(project.util.history.open_win): %s'):format(read_err))
++    return
++  end
+ 
+   local bufnr = vim.api.nvim_create_buf(true, true)
+   vim.api.nvim_buf_set_name(bufnr, 'Project History')
