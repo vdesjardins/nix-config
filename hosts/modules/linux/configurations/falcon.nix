@@ -91,6 +91,10 @@ in {
     };
     grafanaEsphomeAlerts.enable = true;
     grafanaSmartAlerts.enable = true;
+    grafanaUnitHealthAlerts = {
+      enable = true;
+      expectedHosts = ["v"];
+    };
     availabilityProbes.enable = true;
 
     auditd = {

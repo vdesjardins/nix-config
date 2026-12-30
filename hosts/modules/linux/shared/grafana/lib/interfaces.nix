@@ -50,6 +50,7 @@ rec {
     pipeline = "Falcon Observability";
     external = "Falcon External";
     security = "Falcon Security";
+    units = "Unit Health";
   };
 
   # Labels for every scrape target. Apply them in `static_configs.labels`:
