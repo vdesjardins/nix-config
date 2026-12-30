@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -76,6 +77,11 @@ def evaluate(system, groups):
 
 
 def main(system, files):
+    # A build sandbox has no nix to evaluate with; the isolated-* flake checks
+    # cover the same sweep there.
+    if "NIX_BUILD_TOP" in os.environ and shutil.which("nix") is None:
+        print("Skipped: nix is unavailable inside a build sandbox.")
+        return 0
     groups = candidates(files)
     if groups == []:
         return 0
