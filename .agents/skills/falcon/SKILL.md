@@ -67,7 +67,7 @@ Host entry point: `hosts/modules/linux/configurations/falcon.nix`.
   `hosts/modules/linux/shared/availability-probes/falcon-targets.nix`, and clear
   a target's `enable` when its service goes away.
 - Workstation units are alerted here from `unit_health_*` series: choose what
-  is critical in the watched host's `modules.unitHealth`, not in the rules.
+  is critical in the watched host's `unitHealth` settings, not in the rules.
 - Interfaces, series and probe semantics:
   [FALCON_MONITORING.md](../../../docs/FALCON_MONITORING.md).
 
