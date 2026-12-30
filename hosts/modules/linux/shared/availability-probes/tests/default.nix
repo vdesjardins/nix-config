@@ -224,7 +224,15 @@ in {
     in
       unit.LoadCredential
       == ["m:/run/secrets/mqtt-probe"]
+      && cfg.systemd.paths.falcon-protocol-exporter-credentials.pathConfig.PathChanged == ["/run/secrets/mqtt-probe"]
       && !(lib.hasInfix "mqtt-probe" (builtins.readFile (lib.head (lib.splitString " " (lib.removePrefix "" (lib.elemAt (lib.splitString " --config " unit.ExecStart) 1))))));
+
+    no-credential-watch-without-credentials =
+      !(mixed.systemd.paths ? falcon-protocol-exporter-credentials)
+      && !(mixed.systemd.services ? falcon-protocol-exporter-credentials);
+
+    falcon-mqtt-probe-uses-the-broker-monitor-credential =
+      lib.hasInfix "${falconTargets.mqtt-backend.credentialFile}.tmp" falcon.system.activationScripts.mosquitto-secrets.text;
 
     falcon-registers-every-critical-service = let
       services = lib.unique (map (t: t.service) (builtins.attrValues falconTargets));

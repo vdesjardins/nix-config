@@ -213,15 +213,15 @@ in {
           interface = "tailscale0";
           port = 3307;
         };
-        # Anonymous MQTT is disabled. Without a monitoring credential the probe
-        # accepts the broker's own CONNACK refusal and reports authenticated=0.
-        # Set credentialFile (`user:password`) once a dedicated user exists.
+        # Logs in as the topic-less monitoring account that mosquitto.nix
+        # provisions.
         mqtt-backend = {
           service = "mqtt";
           kind = "mqtt";
           tier = "C1";
           address = "127.0.0.1";
           port = 1883;
+          credentialFile = "/var/lib/mosquitto-monitor/credential";
         };
         frigate-streams = {
           service = "frigate";

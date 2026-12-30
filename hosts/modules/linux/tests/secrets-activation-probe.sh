@@ -2,11 +2,13 @@
 # Exercises the generated activation snippets for snmp-exporter, mosquitto, and
 # users/admin against a fake passage binary: provisioning, permissions,
 # idempotency (no rewrite when unchanged), rotation, missing-entry handling,
-# and the snmp_exporter start-time config render against a real snmpd.
+# the snmp_exporter start-time config render against a real snmpd, and the
+# Mosquitto ACL and monitoring login against a real broker.
 set -euo pipefail
 
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+broker=
+trap '[ -z "$broker" ] || kill "$broker" 2>/dev/null || true; rm -rf "$work"' EXIT
 fail=0
 
 # shellcheck disable=SC2329
@@ -181,7 +183,7 @@ printf '%s\n' "$pw1" >"$FAKE_STORE/hosts/test-host/mosquitto/pwfile"
 run_script "$work/mosquitto-activate.sh"
 t mosquitto-provisions-pwfile eq_file "$mosquitto_pw" "$pw1"
 t mosquitto-mode-is-0400 test "$(stat -c %a "$mosquitto_pw")" = 400
-t mosquitto-no-warnings-when-present test ! -s "$work/stderr"
+t mosquitto-no-warnings-when-present bash -c "! grep -q 'mosquitto/pwfile not found' '$work/stderr'"
 
 touch -d '2001-01-01' "$mosquitto_pw" 2>/dev/null || true
 before=$(stat -c %Y "$mosquitto_pw")
@@ -197,6 +199,81 @@ rm "$FAKE_STORE/hosts/test-host/mosquitto/pwfile"
 run_script "$work/mosquitto-activate.sh"
 t mosquitto-missing-preserves-existing eq_file "$mosquitto_pw" "$pw2"
 t mosquitto-warning-does-not-leak bash -c "! grep -q 'FAKE-HASH' '$work/stderr'"
+
+# --- 2b. mosquitto monitoring account ---
+acl="$work/mosquitto/aclfile"
+monitor="$work/mosquitto-monitor/credential"
+entry="$FAKE_STORE/hosts/test-host/mosquitto/monitor-password"
+
+t monitor-missing-creates-empty-credential test -f "$monitor" -a ! -s "$monitor"
+
+printf 'FAKE-MONITOR-PW\nnotes: second line\n' >"$entry"
+run_script "$work/mosquitto-activate.sh"
+t monitor-provisions-credential eq_file "$monitor" falcon-probe:FAKE-MONITOR-PW
+t monitor-credential-mode-is-0400 test "$(stat -c %a "$monitor")" = 400
+
+rm "$entry"
+run_script "$work/mosquitto-activate.sh"
+t monitor-missing-preserves-existing eq_file "$monitor" falcon-probe:FAKE-MONITOR-PW
+t monitor-warning-does-not-leak bash -c "! grep -q 'FAKE-MONITOR-PW' '$work/stderr'"
+
+: >"$work/pwfile.real"
+for user in root ha-user falcon-probe; do
+	mosquitto_passwd -b "$work/pwfile.real" "$user" "pw-$user" 2>/dev/null
+done
+cp "$work/pwfile.real" "$FAKE_STORE/hosts/test-host/mosquitto/pwfile"
+printf 'pw-falcon-probe\n' >"$entry"
+run_script "$work/mosquitto-activate.sh"
+t acl-grants-existing-users bash -c "grep -qx 'user root' '$acl' && grep -qx 'user ha-user' '$acl'"
+t acl-omits-monitor-user bash -c "! grep -q falcon-probe '$acl'"
+
+port=18883
+cat >"$work/broker.conf" <<CONF
+listener $port 127.0.0.1
+allow_anonymous false
+password_file $mosquitto_pw
+acl_file $acl
+CONF
+mosquitto -c "$work/broker.conf" >"$work/broker.log" 2>&1 &
+broker=$!
+for _ in $(seq 50); do
+	(exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null && break
+	sleep 0.1
+done
+
+mqtt() {
+	local tool=$1 user=$2
+	shift 2
+	"$tool" -h 127.0.0.1 -p "$port" -u "$user" -P "pw-$user" "$@"
+}
+mqtt mosquitto_pub ha-user -q 1 -r -t home/state -m on
+t acl-existing-user-reads mqtt mosquitto_sub root -t home/state -C 1 -W 3
+t acl-monitor-cannot-read bash -c "! mosquitto_sub -h 127.0.0.1 -p $port -u falcon-probe -P pw-falcon-probe -t '#' -C 1 -W 2"
+mqtt mosquitto_pub falcon-probe -q 1 -r -t home/command -m on || true
+t acl-monitor-cannot-write bash -c "! mosquitto_sub -h 127.0.0.1 -p $port -u root -P pw-root -t home/command -C 1 -W 2"
+
+probe() {
+	python3 -I - "$PROTOCOL_EXPORTER" "$port" "$1" <<'PY'
+import importlib.util
+import sys
+
+spec = importlib.util.spec_from_file_location("exporter", sys.argv[1])
+exporter = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(exporter)
+target = {"kind": "mqtt", "host": "127.0.0.1", "port": int(sys.argv[2]),
+          "interface": None, "timeout": 3, "credential": "credential"}
+print(exporter.run_probe(target, sys.argv[3])[1].__dict__)
+PY
+}
+good=$(probe "$work/mosquitto-monitor")
+echo "$good"
+t monitor-probe-authenticates grep -Eq "'authenticated': 1" <<<"$good"
+mkdir "$work/wrong"
+echo 'falcon-probe:wrong' >"$work/wrong/credential"
+bad=$(probe "$work/wrong")
+echo "$bad"
+t monitor-wrong-password-fails-at-auth grep -q "'auth'" <<<"$bad"
+t monitor-wrong-password-not-authenticated grep -Eq "'authenticated': 0" <<<"$bad"
 
 # --- 3. users/admin ---
 sed \
