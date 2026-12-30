@@ -13,6 +13,10 @@ Follow these ADRs; to change a decision, supersede its ADR:
 - [Dedicated Tailscale node for Falcon's SQLite Atuin sync server](../../../docs/adr/0015-falcon-dedicated-atuin-tailscale-node.md)
 - [Local Alloy OTLP relay and strict privacy defaults for agent telemetry](../../../docs/adr/0016-agent-telemetry-otlp-relay-and-privacy.md)
 - [Falcon scoped nftables ingestion filter without enabling the NixOS firewall](../../../docs/adr/0018-falcon-scoped-nftables-ingestion-filter.md)
+- [Falcon incidents: unprivileged Investigator, owner-started Fixer](../../../docs/adr/0022-falcon-incident-investigator-fixer-split.md)
+
+Incident vocabulary: [GLOSSARY.md](../../../GLOSSARY.md).
+
 Host entry point: `hosts/modules/linux/configurations/falcon.nix`.
 
 ## Deploying
