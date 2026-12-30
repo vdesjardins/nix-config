@@ -3,7 +3,15 @@
 # failing nginx/DNS/TLS path is distinguishable from a failing backend:
 #   proxy   public https vhost, certificate verified, expiry from the same probe
 #   backend loopback or tailnet endpoint, nothing newly exposed
-{lib, ...}: let
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
+  probes = config.modules.availabilityProbes;
+  frigateCredential = "/var/lib/falcon-probes/frigate";
+  frigateEntry = "hosts/${config.networking.hostName}/frigate/probe-user";
   domain = "kube-stack.org";
   vhost = name: "https://${name}.${domain}";
 
@@ -37,7 +45,16 @@
       loopbackSelfSigned = selfSigned;
     };
   };
+  frigateStats = probes.enable && probes.targets.frigate-stats.enable;
 in {
+  system.activationScripts.frigate-probe-credential = lib.mkIf frigateStats {
+    text = ''
+      # nixos-rebuild over sudo loses $HOME, which passage needs.
+      HOME=/root PATH=$PATH:${pkgs.diffutils}/bin ${pkgs.bash}/bin/bash ${./provision-credential.sh} \
+        ${pkgs.passage}/bin/passage ${lib.escapeShellArg frigateEntry} ${frigateCredential}
+    '';
+  };
+
   modules.availabilityProbes = {
     frigate = {
       streams = ["doorbell" "doorbell-sub" "backyard" "backyard-sub"];
@@ -228,6 +245,13 @@ in {
           kind = "frigate";
           layer = "backend";
           tier = "C1";
+        };
+        frigate-stats = {
+          service = "frigate";
+          kind = "frigate-api";
+          layer = "backend";
+          tier = "C1";
+          credentialFile = frigateCredential;
         };
       }
     ];

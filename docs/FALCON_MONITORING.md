@@ -424,7 +424,8 @@ Enabled for Falcon in `falcon.nix`. Nothing was applied, so every row below is
 **Components.** Blackbox Exporter 0.30.0 (nixpkgs module, `127.0.0.1:9115`)
 for HTTP, TCP banner and DNS; a small protocol exporter
 (`protocol_exporter.py`, `127.0.0.1:9118`, `DynamicUser`, no capabilities) for
-MySQL, MQTT and Frigate. VictoriaMetrics scrapes both through jobs
+MySQL, MQTT and Frigate (go2rtc and the authenticated API). VictoriaMetrics
+scrapes both through jobs
 `probe-http`, `probe-tcp`, `probe-dns`, `probe-protocol` (30 s, 12 s scrape
 timeout; every target has its own timeout, default 5 s). The jobs are added from
 the probe module's own `scrape_configs` entries, so `victoriametrics.nix` is not
@@ -439,7 +440,7 @@ be steered at other hosts. No new listener leaves loopback.
 | --- | --- |
 | `up{job=~"probe-.*"} == 0` | The prober itself is down or unreachable. Says nothing about the service. |
 | `probe_success == 0` (`probe-http/tcp/dns`) | The check failed. `probe_http_status_code`, `probe_failed_due_to_regex`, `probe_ssl_earliest_cert_expiry`, `probe_dns_lookup_time_seconds`, `probe_duration_seconds` say why. |
-| `falcon_probe_success == 0` (`probe-protocol`) | Check failed. `falcon_probe_failed_stage{stage}` is one of `resolve` (dependency, e.g. `tailscale0` has no IPv4), `connect`, `handshake` (not the expected protocol), `auth`, `query`, `streams`. |
+| `falcon_probe_success == 0` (`probe-protocol`) | Check failed. `falcon_probe_failed_stage{stage}` is one of `resolve` (dependency, e.g. `tailscale0` has no IPv4), `connect`, `handshake` (not the expected protocol), `auth`, `query`, `streams`, or for `frigate-stats`: `credential`, `stats`, `cameras`, `detector`, `storage`. |
 | `layer="proxy"` fails, `layer="backend"` passes for a `service` | nginx, DNS, TLS or certificate path. Not the backend. |
 | `layer="backend"` fails | The application. Proxy failure follows as a consequence. |
 | `falcon_probe_authenticated == 0` while success is 1 | Weaker check (see MQTT). |
@@ -461,6 +462,7 @@ rejects the flag on non-loopback URLs. Its `omada-proxy` twin verifies TLS.
 | `frigate-proxy` | proxy | `/` 200, body `Frigate` (login page) | C1 |
 | `frigate-backend` | backend | go2rtc `:1984/api` 200 (already published, unauthenticated) | C1 |
 | `frigate-streams` | backend | go2rtc `/api/streams`: each of `doorbell`, `doorbell-sub`, `backyard`, `backyard-sub` has a producer and a consumer | C1 |
+| `frigate-stats` | backend | login on `https://127.0.0.1:8971`, `/api/stats`: camera FPS, detector, storage (see below) | C1 |
 | `vm-*`, `vl-*` | both | `/health` 200, body `OK` | C1 |
 | `vt-backend` | backend | `:10428/health` | C2 |
 | `dagu-*` | both | proxy `/` body `Dagu`; backend `:8091/api/v1/metrics` body `dagu_` | C1 |
@@ -491,11 +493,41 @@ criterion: the pinned config retains recordings by motion, so a quiet camera has
 no fresh segment. A camera whose stream lost its RTSP producer, or that Frigate
 stopped consuming, fails the probe.
 
+`frigate-stats` logs in as a `viewer` and reads `/api/stats` (field names checked
+against Frigate v0.18.4 source; Falcon runs the floating `stable-rocm` tag). The
+session token is reused until rejected. The certificate is not verified, and a
+module assertion limits `frigate.apiUrl` to loopback https. The three checks run
+independently, each with its own `falcon_probe_stage_success{stage}`;
+`falcon_probe_failed_stage` names the first that failed.
+
+| Stage | Fails when | Metrics |
+| --- | --- | --- |
+| `stats` | the snapshot is older than 120 s | `falcon_frigate_stats_age_seconds` |
+| `cameras` | a camera is missing, or `camera_fps` or `process_fps` is below 1 | `falcon_frigate_{camera_fps,process_fps,detection_fps,camera_healthy}{camera}` |
+| `detector` | none reported, inference above 100 ms, or one detection running over 10 s | `falcon_frigate_detector_{inference_seconds,stalled}{detector}` |
+| `storage` | recordings or `/tmp/cache` unreported, under 5 GiB free for recordings, or under 10% free in the cache | `falcon_frigate_storage_{total,free}_bytes{path}` |
+
+`detection_fps` is not judged: it is zero while nothing moves.
+`/api/stats` has no recording write errors. Frigate publishes per-camera
+recording status only on MQTT (`<camera>/status/record`), which this probe does
+not read.
+
+**Provisioning `frigate-stats`** (manual; until then it fails with
+`stage="credential"` or `stage="auth"`):
+
+1. In Frigate, Settings > Users, add a user with the `viewer` role and a password
+   of at least 12 characters.
+2. `passage insert -m hosts/falcon/frigate/probe-user` with one line,
+   `user:password`, then `git push`.
+3. On Falcon, `sudo git -C /root/.passage/store pull --ff-only`, then apply.
+
+Activation writes `/var/lib/falcon-probes/frigate` (`0600 root:root`, empty when
+the entry is absent) and `falcon-protocol-exporter-credentials.path`
+restarts the exporter when it changes.
+
 **Limitations and remaining steps.**
 
-- Frigate's own stats (per-camera FPS, detector, recording write errors) need the
-  authenticated API on 8971 (port 5000 is deliberately unpublished). Not done;
-  needs a Frigate user and a runtime secret file.
+- Frigate recording write errors are not probed (see **Frigate** above).
 - Dolt login with an empty password follows the repo's DAG convention; if Dolt
   rejects it the probe reports `stage="auth"`.
 - Home Assistant API health beyond the login page needs a long-lived token.
@@ -520,7 +552,8 @@ failures for non-loopback self-signed, undeclared proxy vhost, store-path
 credentials, timeouts, duplicate endpoints; Falcon coverage), a protocol
 exporter suite against fake MySQL/MQTT/go2rtc servers (healthy, login refused,
 wrong protocol, closed port, silent server bounded by timeout, missing
-interface, missing credential) and a Blackbox suite against loopback fixtures
+interface, missing credential), a fake TLS Frigate API, the credential
+provisioning script and a Blackbox suite against loopback fixtures
 (match, redirect, wrong body, 401, 404, closed port, banner). These prove
 semantics on fixtures only.
 
@@ -532,6 +565,7 @@ ssh $FALCON "curl -s '$B?module=ha-backend&target=http://127.0.0.1:8123/' \
   | grep -E '^probe_(success|http_status_code)'"
 ssh $FALCON 'curl -s "http://127.0.0.1:9118/probe?target=dolt-backend"'
 ssh $FALCON 'curl -s "http://127.0.0.1:9118/probe?target=frigate-streams"'
+ssh $FALCON 'curl -s "http://127.0.0.1:9118/probe?target=frigate-stats"'
 Q='probe_success or falcon_probe_success'
 ssh $FALCON "curl -s '$VM/api/v1/query' --data-urlencode 'query=$Q'"
 Q='(probe_ssl_earliest_cert_expiry - time()) / 86400'
@@ -660,6 +694,7 @@ activation scripts (matching `grafana`, `harmonia`, `external-heartbeat`, and
 | `snmp-exporter.nix` | `snmp-exporter/trendnet-switch-v2`, `snmp-exporter/omada-eap-v2`, `snmp-exporter/ucg-v2` | `/var/lib/snmp-exporter/env` | `0600` `root:root` | `snmp-exporter-secrets.path` -> `restart prometheus-snmp-exporter.service` |
 | `mosquitto.nix` | `mosquitto/pwfile` | `/var/lib/mosquitto/pwfile` (bind-mounted `:ro`) | `0400` `1883:1883` | `mosquitto-secrets.path` -> `try-restart podman-mosquitto.service` |
 | `mosquitto.nix` | `mosquitto/monitor-password` | `/var/lib/mosquitto-monitor/credential` | `0400` `root:root` | `falcon-protocol-exporter-credentials.path` -> `try-restart falcon-protocol-exporter.service` |
+| `availability-probes/falcon-targets.nix` | `frigate/probe-user` | `/var/lib/falcon-probes/frigate` | `0600` `root:root` | `falcon-protocol-exporter-credentials.path` -> `try-restart falcon-protocol-exporter.service` |
 | `users/admin.nix` | `users/admin/password-hash` | `/var/lib/user-secrets/admin-password-hash` | `0400` `root:root` | Runs before `users` activation (`users.deps`) |
 
 - **`snmp-exporter.nix`** keeps `${SNMP_COMMUNITY_*}` placeholders in the

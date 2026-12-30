@@ -250,6 +250,48 @@ in {
     falcon-no-credentials-in-config =
       lib.all (t: t.credentialFile == null || !(lib.hasPrefix builtins.storeDir t.credentialFile)) (builtins.attrValues falconTargets);
 
+    frigate-api-requires-credential = failsWith [
+      {
+        modules.availabilityProbes = {
+          frigate.cameras = ["cam"];
+          targets.bad = {
+            service = "f";
+            kind = "frigate-api";
+          };
+        };
+      }
+    ];
+
+    frigate-api-must-be-loopback = failsWith [
+      {
+        modules.availabilityProbes = {
+          frigate.cameras = ["cam"];
+          frigate.apiUrl = "https://example.org:8971";
+          targets.bad = {
+            service = "f";
+            kind = "frigate-api";
+            credentialFile = "/run/secrets/frigate";
+          };
+        };
+      }
+    ];
+
+    falcon-frigate-stats-credential-is-provisioned = let
+      file = falconTargets.frigate-stats.credentialFile;
+    in
+      lib.elem "frigate-stats:${file}" protocolUnit.LoadCredential
+      && lib.hasInfix file falcon.system.activationScripts.frigate-probe-credential.text
+      && lib.elem file falcon.systemd.paths.falcon-protocol-exporter-credentials.pathConfig.PathChanged;
+
+    falcon-frigate-credential-removed-with-its-target = let
+      off =
+        (flake.nixosConfigurations.falcon.extendModules {
+          modules = [{modules.availabilityProbes.targets.frigate-stats.enable = false;}];
+        }).config;
+    in
+      !(off.system.activationScripts ? frigate-probe-credential)
+      && !(lib.elem falconTargets.frigate-stats.credentialFile off.systemd.paths.falcon-protocol-exporter-credentials.pathConfig.PathChanged);
+
     falcon-protocol-exporter-is-sandboxed =
       protocolUnit.DynamicUser
       && protocolUnit.CapabilityBoundingSet == ""
@@ -257,7 +299,12 @@ in {
   };
 
   checks = {
-    protocol-exporter = pkgs.runCommand "availability-probes-protocol-exporter" {nativeBuildInputs = [python];} ''
+    provision-credential = pkgs.runCommand "availability-probes-provision-credential" {nativeBuildInputs = [pkgs.bash pkgs.diffutils];} ''
+      bash ${./provision-credential.sh} ${../provision-credential.sh}
+      touch $out
+    '';
+
+    protocol-exporter = pkgs.runCommand "availability-probes-protocol-exporter" {nativeBuildInputs = [python pkgs.openssl];} ''
       python3 -I ${./test_protocol_exporter.py} ${../protocol_exporter.py}
       touch $out
     '';

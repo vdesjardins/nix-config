@@ -11,7 +11,7 @@
   enabledTargets = lib.filterAttrs (_: t: t.enable) cfg.targets;
   ofKind = kinds: lib.filterAttrs (_: t: lib.elem t.kind kinds) enabledTargets;
   blackboxKinds = ["http" "tcp" "dns"];
-  protocolKinds = ["mysql" "mqtt" "frigate"];
+  protocolKinds = ["mysql" "mqtt" "frigate" "frigate-api"];
   credentialTargets = lib.filterAttrs (_: t: t.credentialFile != null) (ofKind protocolKinds);
 
   isLoopback = url: let
@@ -78,6 +78,16 @@
       go2rtc_url = cfg.frigate.go2rtcUrl;
       inherit (cfg.frigate) streams cameras;
       recordings_dir = cfg.frigate.recordingsDir;
+    }
+    // lib.optionalAttrs (t.kind == "frigate-api") {
+      api_url = cfg.frigate.apiUrl;
+      inherit (cfg.frigate) cameras;
+      min_camera_fps = cfg.frigate.minCameraFps;
+      max_inference_ms = cfg.frigate.maxInferenceMs;
+      max_detection_seconds = 10;
+      max_stats_age_seconds = 120;
+      min_recordings_free_mib = cfg.frigate.minRecordingsFreeMiB;
+      min_cache_free_ratio = 0.1;
     };
 
   protocolConfig = pkgs.writeText "protocol-exporter.json" (builtins.toJSON {
@@ -173,7 +183,7 @@
       };
       kind = lib.mkOption {
         type = lib.types.enum (blackboxKinds ++ protocolKinds);
-        description = "Probe type. http/tcp/dns use Blackbox Exporter; mysql/mqtt/frigate use the protocol exporter.";
+        description = "Probe type. http/tcp/dns use Blackbox Exporter; mysql/mqtt/frigate/frigate-api use the protocol exporter.";
       };
       layer = lib.mkOption {
         type = lib.types.enum ["proxy" "backend" "dns" "dependency"];
@@ -284,11 +294,31 @@ in {
       cameras = lib.mkOption {
         type = lib.types.listOf lib.types.str;
         default = [];
-        description = "Cameras whose newest recording age is reported (informational: motion-mode retention).";
+        description = "Cameras checked by frigate-api targets; frigate targets report their newest recording age.";
       };
       recordingsDir = lib.mkOption {
         type = lib.types.str;
         default = "/data/frigate/data/recordings";
+      };
+      apiUrl = lib.mkOption {
+        type = lib.types.str;
+        default = "https://127.0.0.1:8971";
+        description = "Authenticated Frigate endpoint for frigate-api targets. Loopback https only: its certificate is not verified.";
+      };
+      minCameraFps = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 1;
+        description = "A camera whose capture or processing FPS is lower is degraded.";
+      };
+      maxInferenceMs = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 100;
+        description = "Detector inference time above this fails the probe.";
+      };
+      minRecordingsFreeMiB = lib.mkOption {
+        type = lib.types.ints.unsigned;
+        default = 5120;
+        description = "Free space below this on the recordings filesystem fails the probe.";
       };
     };
     targets = lib.mkOption {
@@ -323,6 +353,18 @@ in {
       {
         assertion = bad (t: lib.elem t.kind ["mysql" "mqtt"] && (t.port == null || (t.address == null && t.interface == null))) == {};
         message = "availabilityProbes: mysql/mqtt targets need `port` and `address` or `interface`: ${names (bad (t: lib.elem t.kind ["mysql" "mqtt"] && (t.port == null || (t.address == null && t.interface == null))))}";
+      }
+      {
+        assertion = bad (t: t.kind == "frigate-api" && t.credentialFile == null) == {};
+        message = "availabilityProbes: frigate-api targets need `credentialFile`: ${names (bad (t: t.kind == "frigate-api" && t.credentialFile == null))}";
+      }
+      {
+        assertion = ofKind ["frigate-api"] == {} || cfg.frigate.cameras != [];
+        message = "availabilityProbes: frigate-api targets need `frigate.cameras`";
+      }
+      {
+        assertion = ofKind ["frigate-api"] == {} || (lib.hasPrefix "https://" cfg.frigate.apiUrl && isLoopback cfg.frigate.apiUrl);
+        message = "availabilityProbes: frigate.apiUrl must be a loopback https URL";
       }
       {
         assertion = bad (t: t.credentialFile != null && lib.hasPrefix builtins.storeDir t.credentialFile) == {};

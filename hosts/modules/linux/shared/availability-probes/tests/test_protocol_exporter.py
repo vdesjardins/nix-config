@@ -5,7 +5,9 @@ import importlib.util
 import json
 import os
 import socket
+import ssl
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -325,6 +327,231 @@ class FrigateTests(unittest.TestCase):
         self.assertEqual(
             metric(body, "falcon_probe_failed_stage", 'stage="connect"'), 1
         )
+
+
+PASSWORD = "fixture-password-123"
+
+
+def healthy_stats():
+    camera = {"camera_fps": 5.1, "process_fps": 5.0, "detection_fps": 0.0}
+    disk = {"total": 100000.0, "used": 40000.0, "free": 60000.0}
+    return {
+        "cameras": {"doorbell": dict(camera), "backyard": dict(camera)},
+        "detectors": {"onnx_0": {"inference_speed": 12.5, "detection_start": 0.0}},
+        "service": {
+            "last_updated": int(time.time()),
+            "storage": {
+                "/media/frigate/recordings": dict(disk),
+                "/tmp/cache": {"total": 1024.0, "used": 100.0, "free": 924.0},
+            },
+        },
+    }
+
+
+class FrigateApi(http.server.BaseHTTPRequestHandler):
+    stats = None
+    token = "session-1"
+    logins = 0
+
+    def reply(self, code, body=b"", headers=()):
+        self.send_response(code)
+        for name, value in headers:
+            self.send_header(name, value)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        cls = type(self)
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path != "/api/login" or body != {
+            "user": "probe",
+            "password": PASSWORD,
+        }:
+            self.reply(401)
+            return
+        cls.logins += 1
+        cookie = f"frigate_token={cls.token}; HttpOnly; Path=/; Secure"
+        self.reply(200, headers=[("Set-Cookie", cookie)])
+
+    def do_GET(self):
+        if self.headers.get("Authorization") != f"Bearer {self.token}":
+            self.reply(401)
+            return
+        self.reply(200, json.dumps(self.stats).encode())
+
+    def log_message(self, *args):
+        pass
+
+
+class FrigateApiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.tmp.cleanup)
+        cert, key = Path(cls.tmp.name, "cert"), Path(cls.tmp.name, "key")
+        subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes"]
+            + ["-subj", "/CN=frigate", "-days", "1"]
+            + ["-keyout", str(key), "-out", str(cert)],
+            check=True,
+            capture_output=True,
+        )
+        cls.context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        cls.context.load_cert_chain(cert, key)
+
+    def setUp(self):
+        exporter.FRIGATE_TOKENS.clear()
+        FrigateApi.stats = healthy_stats()
+        FrigateApi.token = "session-1"
+        FrigateApi.logins = 0
+        server = http.server.HTTPServer(("127.0.0.1", 0), FrigateApi)
+        server.socket = self.context.wrap_socket(server.socket, server_side=True)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.url = f"https://127.0.0.1:{server.server_port}"
+        self.write(f"probe:{PASSWORD}\n")
+
+    def write(self, secret):
+        Path(self.tmp.name, "frigate").write_text(secret)
+
+    def probe(self, **extra):
+        spec = {
+            "kind": "frigate-api",
+            "timeout": 2.0,
+            "api_url": self.url,
+            "credential": "frigate",
+            "cameras": ["doorbell", "backyard"],
+            "min_camera_fps": 1,
+            "max_inference_ms": 100,
+            "max_detection_seconds": 10,
+            "max_stats_age_seconds": 120,
+            "min_recordings_free_mib": 5120,
+            "min_cache_free_ratio": 0.1,
+        }
+        spec.update(extra)
+        body, result = exporter.run_probe(spec, self.tmp.name)
+        self.assertNotIn(PASSWORD, body + result.detail)
+        self.assertNotIn(FrigateApi.token, body + result.detail)
+        return body, result
+
+    def assert_failed(self, body, stage):
+        self.assertEqual(metric(body, "falcon_probe_success"), 0)
+        self.assertEqual(
+            metric(body, "falcon_probe_failed_stage", f'stage="{stage}"'), 1
+        )
+
+    def stage(self, body, name):
+        return metric(body, "falcon_probe_stage_success", f'stage="{name}"')
+
+    def test_healthy_exports_metrics(self):
+        body, result = self.probe()
+        self.assertTrue(result.success, result.detail)
+        self.assertEqual(metric(body, "falcon_probe_authenticated"), 1)
+        self.assertEqual(
+            metric(body, "falcon_frigate_camera_fps", 'camera="doorbell"'), 5.1
+        )
+        self.assertEqual(
+            metric(body, "falcon_frigate_process_fps", 'camera="backyard"'), 5.0
+        )
+        self.assertEqual(
+            metric(body, "falcon_frigate_detection_fps", 'camera="backyard"'), 0
+        )
+        self.assertEqual(
+            metric(body, "falcon_frigate_detector_inference_seconds"), 0.0125
+        )
+        self.assertEqual(
+            metric(body, "falcon_frigate_storage_free_bytes", 'path="/tmp/cache"'),
+            924 * 2**20,
+        )
+
+    def test_session_is_reused_and_renewed(self):
+        self.probe()
+        self.probe()
+        self.assertEqual(FrigateApi.logins, 1)
+        FrigateApi.token = "session-2"
+        _, result = self.probe()
+        self.assertTrue(result.success, result.detail)
+        self.assertEqual(FrigateApi.logins, 2)
+
+    def test_rotated_credential_logs_in_again(self):
+        self.probe()
+        self.write("probe:wrong-password")
+        body, _ = self.probe()
+        self.assert_failed(body, "auth")
+
+    def test_degraded_camera(self):
+        FrigateApi.stats["cameras"]["backyard"]["camera_fps"] = 0.0
+        body, _ = self.probe()
+        self.assert_failed(body, "cameras")
+        self.assertEqual(
+            metric(body, "falcon_frigate_camera_healthy", 'camera="backyard"'), 0
+        )
+        self.assertEqual(
+            metric(body, "falcon_frigate_camera_healthy", 'camera="doorbell"'), 1
+        )
+        self.assertEqual(self.stage(body, "detector"), 1)
+
+    def test_stalled_processing_and_missing_camera(self):
+        FrigateApi.stats["cameras"]["doorbell"]["process_fps"] = 0.0
+        del FrigateApi.stats["cameras"]["backyard"]
+        body, result = self.probe()
+        self.assert_failed(body, "cameras")
+        self.assertIn("doorbell,backyard", result.detail)
+
+    def test_stalled_detector(self):
+        detector = FrigateApi.stats["detectors"]["onnx_0"]
+        detector["detection_start"] = time.time() - 60
+        body, _ = self.probe()
+        self.assert_failed(body, "detector")
+        self.assertEqual(metric(body, "falcon_frigate_detector_stalled"), 1)
+        self.assertEqual(self.stage(body, "cameras"), 1)
+
+    def test_inference_in_progress_in_an_old_snapshot_is_healthy(self):
+        updated = int(time.time()) - 60
+        FrigateApi.stats["service"]["last_updated"] = updated
+        detector = FrigateApi.stats["detectors"]["onnx_0"]
+        detector["detection_start"] = updated - 0.02
+        _, result = self.probe()
+        self.assertTrue(result.success, result.detail)
+
+    def test_slow_or_absent_detector(self):
+        FrigateApi.stats["detectors"]["onnx_0"]["inference_speed"] = 500.0
+        self.assert_failed(self.probe()[0], "detector")
+        FrigateApi.stats["detectors"] = {}
+        self.assert_failed(self.probe()[0], "detector")
+
+    def test_storage_problems(self):
+        storage = FrigateApi.stats["service"]["storage"]
+        storage["/media/frigate/recordings"]["free"] = 100.0
+        self.assert_failed(self.probe()[0], "storage")
+        storage["/media/frigate/recordings"] = {}
+        self.assert_failed(self.probe()[0], "storage")
+        FrigateApi.stats = healthy_stats()
+        FrigateApi.stats["service"]["storage"]["/tmp/cache"]["free"] = 10.0
+        self.assert_failed(self.probe()[0], "storage")
+
+    def test_independent_failures_are_all_visible(self):
+        FrigateApi.stats["cameras"]["backyard"]["camera_fps"] = 0.0
+        FrigateApi.stats["detectors"] = {}
+        body, _ = self.probe()
+        self.assertEqual(self.stage(body, "cameras"), 0)
+        self.assertEqual(self.stage(body, "detector"), 0)
+        self.assertEqual(self.stage(body, "storage"), 1)
+
+    def test_stale_stats(self):
+        FrigateApi.stats["service"]["last_updated"] -= 600
+        self.assert_failed(self.probe()[0], "stats")
+
+    def test_unprovisioned_credential(self):
+        for secret in ("", "no-separator"):
+            self.write(secret)
+            self.assert_failed(self.probe()[0], "credential")
+        self.assertEqual(FrigateApi.logins, 0)
+
+    def test_unreachable_api(self):
+        self.assert_failed(self.probe(api_url="https://127.0.0.1:1")[0], "connect")
 
 
 class ServerTests(unittest.TestCase):
