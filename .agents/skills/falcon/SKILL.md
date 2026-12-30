@@ -23,6 +23,8 @@ Host entry point: `hosts/modules/linux/configurations/falcon.nix`.
 
 - Build with `make falcon/generate`. Run `make falcon/apply` only when asked.
 - A build or evaluation is not runtime evidence; say what was not observed live.
+- SSH as `admin@10.0.0.50`, the Makefile's deploy target. The login shell is
+  zsh, so pipe scripts to `bash -s`.
 
 ## Exposure
 
