@@ -12,6 +12,7 @@
   ofKind = kinds: lib.filterAttrs (_: t: lib.elem t.kind kinds) enabledTargets;
   blackboxKinds = ["http" "tcp" "dns"];
   protocolKinds = ["mysql" "mqtt" "frigate"];
+  credentialTargets = lib.filterAttrs (_: t: t.credentialFile != null) (ofKind protocolKinds);
 
   isLoopback = url: let
     host = lib.head (builtins.match "[a-z]+://([^/:]+).*" url ++ [""]);
@@ -344,29 +345,42 @@ in {
       configFile = blackboxConfig;
     };
 
-    systemd.services.falcon-protocol-exporter = lib.mkIf (ofKind protocolKinds != {}) {
-      description = "Protocol-aware availability probes (MySQL, MQTT, Frigate)";
-      wantedBy = ["multi-user.target"];
-      after = ["network.target"];
-      serviceConfig = {
-        ExecStart = "${lib.getExe exporter} --config ${protocolConfig} --listen 127.0.0.1 --port ${toString cfg.protocol.port}";
-        Restart = "on-failure";
-        RestartSec = "5s";
-        DynamicUser = true;
-        LoadCredential =
-          lib.mapAttrsToList (key: t: "${key}:${t.credentialFile}")
-          (lib.filterAttrs (_: t: t.credentialFile != null) (ofKind protocolKinds));
-        NoNewPrivileges = true;
-        PrivateTmp = true;
-        PrivateDevices = true;
-        ProtectSystem = "strict";
-        ProtectHome = true;
-        ProtectKernelTunables = true;
-        ProtectControlGroups = true;
-        RestrictAddressFamilies = ["AF_INET" "AF_INET6"];
-        CapabilityBoundingSet = "";
-        SystemCallArchitectures = "native";
-        ReadOnlyPaths = ["-${cfg.frigate.recordingsDir}"];
+    systemd = {
+      services.falcon-protocol-exporter = lib.mkIf (ofKind protocolKinds != {}) {
+        description = "Protocol-aware availability probes (MySQL, MQTT, Frigate)";
+        wantedBy = ["multi-user.target"];
+        after = ["network.target"];
+        serviceConfig = {
+          ExecStart = "${lib.getExe exporter} --config ${protocolConfig} --listen 127.0.0.1 --port ${toString cfg.protocol.port}";
+          Restart = "on-failure";
+          RestartSec = "5s";
+          DynamicUser = true;
+          LoadCredential = lib.mapAttrsToList (key: t: "${key}:${t.credentialFile}") credentialTargets;
+          NoNewPrivileges = true;
+          PrivateTmp = true;
+          PrivateDevices = true;
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          ProtectKernelTunables = true;
+          ProtectControlGroups = true;
+          RestrictAddressFamilies = ["AF_INET" "AF_INET6"];
+          CapabilityBoundingSet = "";
+          SystemCallArchitectures = "native";
+          ReadOnlyPaths = ["-${cfg.frigate.recordingsDir}"];
+        };
+      };
+
+      # LoadCredential reads the files only at start.
+      paths.falcon-protocol-exporter-credentials = lib.mkIf (credentialTargets != {}) {
+        wantedBy = ["multi-user.target"];
+        pathConfig.PathChanged = lib.mapAttrsToList (_: t: t.credentialFile) credentialTargets;
+      };
+      services.falcon-protocol-exporter-credentials = lib.mkIf (credentialTargets != {}) {
+        description = "Restart the protocol exporter after a credential changed";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${config.systemd.package}/bin/systemctl try-restart falcon-protocol-exporter.service";
+        };
       };
     };
 

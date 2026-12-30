@@ -81,9 +81,11 @@ in {
         !(lib.any (v: lib.hasInfix "-pwfile:" v) mosquittoVolumes);
       mosquitto-activation-uses-passage-entry =
         lib.hasInfix "hosts/test-host/mosquitto/pwfile" mosquittoCfg.system.activationScripts.mosquitto-secrets.text;
+      mosquitto-mounts-runtime-aclfile =
+        builtins.elem "/var/lib/mosquitto/aclfile:/mosquitto/config/aclfile:ro" mosquittoVolumes;
       mosquitto-path-watches-pwfile =
         mosquittoCfg.systemd.paths.mosquitto-secrets.pathConfig.PathChanged
-        == "/var/lib/mosquitto/pwfile"
+        == ["/var/lib/mosquitto/pwfile" "/var/lib/mosquitto/aclfile"]
         && builtins.elem "multi-user.target" mosquittoCfg.systemd.paths.mosquitto-secrets.wantedBy;
 
       admin-no-inline-hashed-password =
@@ -108,13 +110,14 @@ in {
   checks.secrets-activation-probe =
     pkgs.runCommand "test-linux-secrets-activation"
     {
-      nativeBuildInputs = [pkgs.bash pkgs.coreutils pkgs.diffutils pkgs.gnugrep pkgs.gnused pkgs.curl pkgs.net-snmp pkgs.prometheus-snmp-exporter];
+      nativeBuildInputs = [pkgs.bash pkgs.coreutils pkgs.diffutils pkgs.gnugrep pkgs.gnused pkgs.curl pkgs.net-snmp pkgs.prometheus-snmp-exporter pkgs.mosquitto pkgs.python3];
       SNMP_SCRIPT = pkgs.writeText "snmp-activate.sh" snmpCfg.system.activationScripts.snmp-exporter-secrets.text;
       SNMP_CONFIG = snmpCfg.services.prometheus.exporters.snmp.configurationPath;
       SNMP_RENDER = snmpService.serviceConfig.ExecStartPre;
       MOSQUITTO_SCRIPT = pkgs.writeText "mosquitto-activate.sh" mosquittoCfg.system.activationScripts.mosquitto-secrets.text;
       ADMIN_SCRIPT = pkgs.writeText "admin-activate.sh" adminCfg.system.activationScripts.user-admin-password.text;
       PASSAGE = "${pkgs.passage}";
+      PROTOCOL_EXPORTER = ../shared/availability-probes/protocol_exporter.py;
     }
     ''
       bash ${./secrets-activation-probe.sh}

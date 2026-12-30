@@ -473,12 +473,15 @@ rejects the flag on non-loopback URLs. Its `omada-proxy` twin verifies TLS.
 | `dolt-backend` | backend | MySQL greeting, login `root` with empty password (as the Dolt DAGs do), `SELECT 1`. Address taken from `tailscale0` at probe time | C1 |
 | `mqtt-backend` | backend | MQTT 3.1.1 CONNECT/CONNACK on `127.0.0.1:1883` | C1 |
 
-**MQTT justification.** Anonymous access is disabled and no monitoring user
-exists. Without `credentialFile`, a CONNACK refusal is accepted as success and
-`falcon_probe_authenticated` is 0: the broker itself answered MQTT and enforced
-auth, which a proxy or a bare listener cannot fake. With `credentialFile`
-(`user:password`, loaded via systemd `LoadCredential`, never in the Nix store or
-config JSON) any non-zero CONNACK fails.
+**MQTT login.** The probe connects as `falcon-probe`, a dedicated account that
+can publish and subscribe to nothing: `mosquitto.nix` renders an ACL from the
+runtime `pwfile` that keeps full access for every other account and grants this
+one no topic. The `user:password` file reaches the exporter via systemd
+`LoadCredential`, never the Nix store or config JSON, and any non-zero CONNACK
+fails at `stage="auth"`, including while the account is unprovisioned. The probe
+checks login only, not publish/subscribe delivery. (A target without
+`credentialFile` accepts the broker's refusal and reports
+`falcon_probe_authenticated` 0.)
 
 **Frigate.** `frigate-streams` also emits
 `falcon_frigate_go2rtc_stream_{producers,consumers}{stream}` and the informational
@@ -493,9 +496,6 @@ stopped consuming, fails the probe.
 - Frigate's own stats (per-camera FPS, detector, recording write errors) need the
   authenticated API on 8971 (port 5000 is deliberately unpublished). Not done;
   needs a Frigate user and a runtime secret file.
-- MQTT publish/subscribe needs a dedicated monitoring user (add an entry to
-  `hosts/falcon/mosquitto/pwfile` in `passage` and re-apply, then set
-  `credentialFile` on `mqtt-backend`).
 - Dolt login with an empty password follows the repo's DAG convention; if Dolt
   rejects it the probe reports `stage="auth"`.
 - Home Assistant API health beyond the login page needs a long-lived token.
@@ -659,6 +659,7 @@ activation scripts (matching `grafana`, `harmonia`, `external-heartbeat`, and
 | --- | --- | --- | --- | --- |
 | `snmp-exporter.nix` | `snmp-exporter/trendnet-switch-v2`, `snmp-exporter/omada-eap-v2`, `snmp-exporter/ucg-v2` | `/var/lib/snmp-exporter/env` | `0600` `root:root` | `snmp-exporter-secrets.path` -> `restart prometheus-snmp-exporter.service` |
 | `mosquitto.nix` | `mosquitto/pwfile` | `/var/lib/mosquitto/pwfile` (bind-mounted `:ro`) | `0400` `1883:1883` | `mosquitto-secrets.path` -> `try-restart podman-mosquitto.service` |
+| `mosquitto.nix` | `mosquitto/monitor-password` | `/var/lib/mosquitto-monitor/credential` | `0400` `root:root` | `falcon-protocol-exporter-credentials.path` -> `try-restart falcon-protocol-exporter.service` |
 | `users/admin.nix` | `users/admin/password-hash` | `/var/lib/user-secrets/admin-password-hash` | `0400` `root:root` | Runs before `users` activation (`users.deps`) |
 
 - **`snmp-exporter.nix`** keeps `${SNMP_COMMUNITY_*}` placeholders in the
@@ -684,6 +685,24 @@ activation scripts (matching `grafana`, `harmonia`, `external-heartbeat`, and
 2. Build `mosquitto_passwd` hashes with the broker's own image
    (`podman run docker.io/eclipse-mosquitto:2.0.23 mosquitto_passwd ...`), not
    with nixpkgs mosquitto 2.1.x.
+
+**MQTT monitoring account.** Provision before applying, or `mqtt-backend`
+fails at `stage="auth"`:
+
+1. Store a new password:
+   `passage generate --no-symbols hosts/falcon/mosquitto/monitor-password 32`.
+
+2. Hash it with the broker's image and append the printed line to
+   `hosts/falcon/mosquitto/pwfile` (`passage edit`), keeping the existing lines.
+   The password is typed at the prompt, not passed as an argument:
+
+   ```sh
+   podman run --rm -it docker.io/eclipse-mosquitto:2.0.23 sh -c \
+     'mosquitto_passwd -c /tmp/p falcon-probe && cat /tmp/p'
+   ```
+
+3. Push the store, pull it on Falcon and run `make falcon/apply` (step 1 above).
+   Mosquitto restarts, so clients reconnect.
 
 **Rotation decision.** Because all three sets of values remain in Git history,
 **rotation is recommended** for every exposed credential rather than rewriting
