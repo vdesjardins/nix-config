@@ -60,6 +60,46 @@ nix develop -c make test/all
   Smoke-test where safe, and report what stays untested. For user services,
   follow the `verify-live` skill.
 
+## Keeping module-test evaluation lean
+
+Evaluation, not derivation builds, dominates `module-tests` CI time (`nix-3jw`:
+moving builds to a separate runner did not pay off because eval alone took most
+of the run). Keep suites lean when writing or reviewing them:
+
+- **One real home for integration**: evaluate a real host (`vince@v`,
+  `vince@dev-mac`) at most once per suite for host defaults, installed files
+  (`home-files`), and runtime/script checks.
+- **Focused fixtures or pure tests for variants**: put option matrices, selector
+  rules, service metadata, and disable/independence variants on a minimal
+  `homeManagerConfiguration` importing only the participating modules (matching
+  `checks/module-independence-sweep.nix`), or pure Nix tests when no Home
+  Manager evaluation is needed. Calling `extendModules` on a full host per
+  scenario multiplies evaluation cost (Atuin, skill collections, and Rex each
+  cut marginal eval by ~90%—from 20–50s to 1–5s—by moving variants off full
+  hosts).
+- **Keep real integration and safety coverage**: preserve installed-file/symlink
+  layout checks, enable/disable independence (both directions between
+  collaborating modules), local-only/security defaults, fail-closed checks
+  (e.g. unsafe links), and script/runtime checks.
+- **Check representative upstream registrations**: assert key upstream entries
+  plus per-entry validity loops rather than exact upstream counts that break
+  when upstream adds valid items. Skip fixture rewrites when a suite is already
+  cheap.
+- **Measure evaluation separately from builds**: time `drvPath` evaluation with
+  `--offline --option eval-cache false` on the same host and base commit. Use
+  standalone `NIX_SHOW_STATS=1` (CPU and value/thunk counts, less noisy under
+  load) alongside the per-check marginal trace across `module-*` checks (note
+  shared values are charged to the first consumer alphabetically):
+
+```sh
+nix develop -c nix eval --offline --option eval-cache false --raw \
+  .#checks.x86_64-linux --apply 'c: let
+    names = builtins.filter
+      (n: builtins.match "module-.*" n != null && n != "module-tests")
+      (builtins.attrNames c);
+  in builtins.deepSeq (map (n: builtins.trace n c.${n}.drvPath) names) "ok\n"'
+```
+
 ## Flake release updater
 
 Run its offline tests as
