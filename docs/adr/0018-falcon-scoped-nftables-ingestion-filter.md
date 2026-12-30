@@ -31,5 +31,7 @@ firewall (`networking.firewall.enable` remains `false`).
   `enp1s0` for `10.0.0.50`; if Falcon's LAN addressing changes, this filter must
   be updated alongside network device targets. Syslog remains unauthenticated
   for permitted LAN hosts.
+- The UniFi gateway listener (`10518`) follows the same rule, narrowed to the
+  gateway address `10.0.0.1`.
 - VictoriaTraces keeps its wildcard bind (`0.0.0.0:10428`), limited by both
   `inet falcon_ingestion` (`lo` and `tailscale0`) and systemd `IPAddressAllow`.

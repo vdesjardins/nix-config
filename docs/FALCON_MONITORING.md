@@ -177,7 +177,7 @@ confirms no `restic-backups-*` timers.
 | NET-SWITCH | `10.0.0.2` (TrendNet switch) | VM job `snmp` | `up{job="snmp"}` | runtime: up=1 |
 | NET-GATEWAY | `10.0.0.1` (UniFi Cloud Gateway Max) | VM job `snmp-gateway` | `up{job="snmp-gateway"}` | runtime: up=1 on 2026-12-24 (was 0, see D-3) |
 | NET-EAP | `10.0.0.104`, `10.0.0.109` | VM job `snmp-eap` | `up{job="snmp-eap"}` | runtime: up=1 for both |
-| NET-SYSLOG | Alloy listeners UDP/TCP `10514` (rfc5424), `10516` (raw, Omada) | Alloy | Log arrival in VictoriaLogs | runtime: **no `job=syslog*` entries in 7 d**. See drift D-4 |
+| NET-SYSLOG | Alloy listeners UDP/TCP `10514` (rfc5424), `10516` (raw, Omada), `10518` (raw, UniFi gateway) | Alloy | Log arrival in VictoriaLogs | runtime: **no `job=syslog*` entries in 7 d**. See drift D-4 |
 | NET-OTLP | Alloy `127.0.0.1:4318` (local only) | Alloy | n/a | runtime: listening |
 
 SNMP community strings are present in `snmp-exporter.nix`. They are not
@@ -559,6 +559,9 @@ traffic. It does not enable the general NixOS firewall or flush unrelated
 rules. The D-8 snapshot above predates these changes; Dagu is outside this
 listener change.
 
+- UniFi gateway syslog (`10518`, TCP and UDP) is narrower: besides local
+  traffic, only `10.0.0.1` may send to it.
+
 **Read-only verification after an approved Falcon deploy:**
 
 1. On Falcon, inspect `ss -ltnup`, `sudo nft list table inet falcon_ingestion`
@@ -578,6 +581,30 @@ listener change.
    are not mistaken for successful delivery. Check the nftables drop counters
    for blocked traffic; a UDP send returning success is not evidence of
    delivery.
+
+## UniFi gateway logs (nix-mm6.30)
+
+The UniFi Cloud Gateway Max replaced the Omada gateway. The Omada controller and
+access points remain, so their `10516` listener stays; the gateway has its own
+listener because it sends a different format.
+
+Device-side settings, which this repository cannot apply (menu names vary with
+the UniFi Network version). Point both at `10.0.0.50`, port `10518`:
+
+- Activity (CEF) events: Settings > Control Plane > Integrations > Activity
+  Logging > SIEM Server.
+- Traffic and firewall lines: Settings > CyberSecure > Traffic Logging >
+  Activity Logging (Syslog) > SIEM Server. Firewall rules are only logged when
+  syslog logging is enabled on the policy.
+
+Query `job:="syslog-unifi"`. Streams carry `host="ucg-max"`, `vendor`,
+`product` and, when recognised, `log_type` (`activity` or `firewall`). Addresses,
+ports, `action`, `firewall_rule` and `unifi_event_*` are ordinary fields.
+Retention is the VictoriaLogs default for Falcon (1 week).
+
+The parser is tested against published sample shapes, not against this gateway.
+After enabling export, check that rows have `log_type` set and compare a few
+`_msg` values with their fields.
 
 ## Discord notifications (nix-mm6.8)
 
