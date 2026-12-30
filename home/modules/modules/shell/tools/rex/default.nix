@@ -134,6 +134,10 @@
   paneMoveLua = pkgs.replaceVars ./pane-move.lua {
     sleep = lib.getExe' pkgs.coreutils "sleep";
   };
+  hostsLua = lib.concatStrings (lib.mapAttrsToList (label: endpoints: ''
+      rex.host({ label = ${builtins.toJSON label}, endpoints = { ${lib.concatMapStringsSep ", " builtins.toJSON endpoints} } })
+    '')
+    cfg.hosts);
 
   posixRexBinInit = ''
     if [ -n "$REX_BIN_DIR" ]; then
@@ -242,6 +246,13 @@ in {
       description = "Lua appended to the Rex configuration.";
     };
 
+    hosts = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.nonEmptyListOf lib.types.str);
+      default = {};
+      example = {studio = ["ssh://me@studio"];};
+      description = "Other Rex servers by label, each with its endpoints in the order to try them.";
+    };
+
     pluginFiles = lib.mkOption {
       type = lib.types.attrsOf lib.types.path;
       default = {};
@@ -293,6 +304,7 @@ in {
       (lib.mkIf cfg.paneEdgeMove.enable ''
         dofile(${builtins.toJSON "${paneMoveLua}"})
       '')
+      (lib.mkIf (cfg.hosts != {}) hostsLua)
     ];
 
     xdg.configFile =
