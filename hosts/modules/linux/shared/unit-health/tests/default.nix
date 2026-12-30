@@ -63,7 +63,8 @@ in {
       group
       != null
       && !(falcon.systemd.services ? unit-health)
-      && lib.any (r: r.uid == "unit-health-missing-v") group.rules;
+      && lib.any (r: r.uid == "unit-health-missing-v") group.rules
+      && lib.any (r: r.uid == "unit-health-collector-missing-v") group.rules;
   };
 
   checks = {

@@ -32,6 +32,11 @@ collect() {
 }
 collect
 (while sleep 2; do collect; done) >"$work/collect.log" 2>&1 &
+collect_pid=$!
+(while sleep 2; do
+	printf 'smartctl_device_smart_status{host="v",service="smartd",device="nvme0"} 1\n' |
+		curl -fsS --data-binary @- "http://$vm/api/v1/import/prometheus" || true
+done) >"$work/other.log" 2>&1 &
 
 cat "$ALLOY_CONFIG"/config.alloy "$ALLOY_CONFIG"/unit-health.alloy |
 	sed -e "s@https://metrics.kube-stack.org/opentelemetry@http://$vm/opentelemetry@" \
@@ -108,3 +113,6 @@ echo 4 >"$work/state/restarts"
 expect flapping-unit-alerts 'systemd restarted the user unit flappy.service on v'
 rm "$work/state/stopped/spotifyd.service"
 expect recovery-resolves '**RESOLVED** unit-health: critical unit not active'
+kill "$collect_pid" 2>/dev/null || true
+rm -f "$work/out/unit-health.prom"
+expect collector-missing-alerts 'v is shipping other metrics but no unit health: the collector or its Alloy scrape is missing or broken.'
