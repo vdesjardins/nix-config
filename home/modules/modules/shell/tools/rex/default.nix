@@ -140,6 +140,24 @@
       export PATH="$REX_BIN_DIR:$PATH"
     fi
   '';
+
+  darwinTailscaleArgs = lib.optionals cfg.server.tailscale.enable (
+    [
+      "--tailscale"
+      "--tailscale-hostname"
+      cfg.server.tailscale.hostname
+    ]
+    ++ lib.optionals (cfg.server.tailscale.controlUrl != null) [
+      "--tailscale-control-url"
+      cfg.server.tailscale.controlUrl
+    ]
+    ++ lib.optional cfg.server.tailscale.allowTailnetMembers "--tailscale-allow-tailnet-members"
+    ++ lib.optionals (cfg.server.tailscale.authKeyFile != null) [
+      "--tailscale-auth-key-file"
+      (toString cfg.server.tailscale.authKeyFile)
+    ]
+    ++ lib.concatMap (tag: ["--tailscale-advertise-tag" tag]) cfg.server.tailscale.advertiseTags
+  );
 in {
   imports = [
     inputs.rex.homeManagerModules.default
@@ -187,7 +205,7 @@ in {
         authKeyFile = lib.mkOption {
           type = lib.types.nullOr (lib.types.either lib.types.path lib.types.str);
           default = null;
-          description = "Optional runtime file path containing a Tailscale auth key (loaded via systemd LoadCredential)";
+          description = "Optional runtime file path containing a Tailscale auth key (loaded via systemd LoadCredential on Linux or passed to --tailscale-auth-key-file on macOS)";
         };
 
         advertiseTags = lib.mkOption {
@@ -363,10 +381,35 @@ in {
       nushell.extraConfig = lib.mkAfter "source ${nushellCompletion}";
     };
 
+    assertions = lib.mkIf (cfg.server.enable && pkgs.stdenv.hostPlatform.isDarwin) [
+      {
+        assertion = cfg.server.tailscale.controlUrl != null -> cfg.server.tailscale.enable;
+        message = "modules.shell.tools.rex.server.tailscale.controlUrl needs server.tailscale.enable = true.";
+      }
+      {
+        assertion = cfg.server.tailscale.allowTailnetMembers -> cfg.server.tailscale.enable;
+        message = "modules.shell.tools.rex.server.tailscale.allowTailnetMembers needs server.tailscale.enable = true.";
+      }
+      {
+        assertion = cfg.server.tailscale.authKeyFile != null -> cfg.server.tailscale.enable;
+        message = "modules.shell.tools.rex.server.tailscale.authKeyFile needs server.tailscale.enable = true.";
+      }
+      {
+        assertion = cfg.server.tailscale.advertiseTags != [] -> cfg.server.tailscale.enable;
+        message = "modules.shell.tools.rex.server.tailscale.advertiseTags needs server.tailscale.enable = true.";
+      }
+      {
+        assertion = cfg.server.tailscale.advertiseTags != [] -> cfg.server.tailscale.allowTailnetMembers;
+        message = "modules.shell.tools.rex.server.tailscale.advertiseTags needs server.tailscale.allowTailnetMembers = true.";
+      }
+    ];
+
     launchd.agents.rex = lib.mkIf (cfg.server.enable && pkgs.stdenv.hostPlatform.isDarwin) {
       enable = true;
       config = {
-        ProgramArguments = [(lib.getExe cfg.package) "server" "run" "--socket-mode" "0600"];
+        ProgramArguments =
+          [(lib.getExe cfg.package) "server" "run" "--socket-mode" "0600"]
+          ++ darwinTailscaleArgs;
         EnvironmentVariables =
           forwardedSessionVars
           // lib.optionalAttrs useWritableConfig {REX_CONFIG = writableConfigPath;}
