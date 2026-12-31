@@ -367,6 +367,9 @@ in {
         export HOME="$TMPDIR/home" XDG_RUNTIME_DIR="$TMPDIR/run"
         mkdir -p -m 700 "$HOME" "$XDG_RUNTIME_DIR"
         lua=$(sed -n 's/.*dofile("\([^"]*-pane-move\.lua\)").*/\1/p' ${rexExtraConfig})
+        grep -q 'key = "\["' "$lua"
+        grep -q 'key = "\]"' "$lua"
+        grep -q 'rex.bind("ctrl+alt+" .. move.key, name)' "$lua"
         bash ${./pane-move.sh} "$lua"
         touch "$out"
       '';
