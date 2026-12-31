@@ -114,12 +114,44 @@
     }
   ];
 
+  aiUsageEnabled = evalHome [
+    {
+      modules.desktop.extensions.quickshell = {
+        enable = true;
+        bar.widgets.ai-usage.enable = true;
+      };
+    }
+  ];
+
+  withProviders = evalHome [
+    ../../desktop-toggles/default.nix
+    ../../../tools/screen-recorder/default.nix
+    ../../waybar/default.nix
+    ../../../window-managers/niri/default.nix
+    ../../../window-managers/hyprland/default.nix
+    {
+      programs.rofi.enable = true;
+      modules.desktop = {
+        extensions = {
+          quickshell = {
+            enable = true;
+            bar.widgets.ai-usage.enable = true;
+          };
+          desktop-toggles.enable = true;
+        };
+        tools.screen-recorder.enable = true;
+      };
+    }
+  ];
+
   shellDir = enabled.programs.quickshell.configs.shell;
   customShellDir = customized.programs.quickshell.configs.shell;
+  providersShellDir = withProviders.programs.quickshell.configs.shell;
   quickshellDevPkg = lib.findFirst (p: lib.getName p == "quickshell-dev") null enabled.home.packages;
   qsUnit = enabled.systemd.user.services.quickshell;
   qsUnitEnv = qsUnit.Service.Environment or [];
   printerUnitEnv = printerByComponent.systemd.user.services.quickshell.Service.Environment or [];
+  aiUsageUnitEnv = aiUsageEnabled.systemd.user.services.quickshell.Service.Environment or [];
 in {
   systems = lib.platforms.linux;
 
@@ -140,10 +172,18 @@ in {
     printerWiredByComponentName =
       lib.any (lib.hasPrefix "QUICKSHELL_PRINTER_STATUS_CMD=") printerUnitEnv
       && lib.any (lib.hasPrefix "QUICKSHELL_CUPS_OPEN_CMD=") printerUnitEnv;
+    aiUsageOffByDefault =
+      !enabled.modules.desktop.extensions.quickshell.bar.widgets.ai-usage.enable
+      && !(lib.any (lib.hasPrefix "QUICKSHELL_AI_USAGE_CMD=") qsUnitEnv)
+      && !(lib.any (lib.hasPrefix "QUICKSHELL_AI_USAGE_TUI_CMD=") qsUnitEnv);
+    aiUsageWiredWhenEnabled =
+      lib.any (lib.hasPrefix "QUICKSHELL_AI_USAGE_CMD=") aiUsageUnitEnv
+      && lib.any (lib.hasPrefix "QUICKSHELL_AI_USAGE_TUI_CMD=") aiUsageUnitEnv;
     # Single store-path values ensure systemd never word-splits launcher commands.
     systemdEnvHasNoWhitespace =
       lib.all (entry: builtins.match "[^[:space:]]+" entry != null) qsUnitEnv
-      && lib.all (entry: builtins.match "[^[:space:]]+" entry != null) printerUnitEnv;
+      && lib.all (entry: builtins.match "[^[:space:]]+" entry != null) printerUnitEnv
+      && lib.all (entry: builtins.match "[^[:space:]]+" entry != null) aiUsageUnitEnv;
     niriOnlySystemdCondition =
       (qsUnit.Unit.ConditionEnvironment or "") == "XDG_CURRENT_DESKTOP=niri"
       && lib.any (lib.hasPrefix "QUICKSHELL_MANIFEST_PATH=") qsUnitEnv
@@ -188,6 +228,11 @@ in {
         jq -e '.widgets[] | select(.id == "media") | .settings.ignoredPlayers == ["firefox"]' ${customShellDir}/manifest.json >/dev/null
         jq -e '.widgets[] | select(.id == "custom-badge") | .section == "center" and .settings.label == "demo" and (.component | endswith("CustomBadge.qml"))' ${customShellDir}/manifest.json >/dev/null
         jq -e '.name == "tokyo-night-storm"' ${customShellDir}/theme.json >/dev/null
+
+        # Provider-registered widgets (desktop-toggles, recording) + opt-in ai-usage
+        jq -e '.widgets[] | select(.id == "desktop-toggles") | .section == "center" and .component == "desktop-toggles" and (.settings.command | endswith("/bin/desktop-toggle"))' ${providersShellDir}/manifest.json >/dev/null
+        jq -e '.widgets[] | select(.id == "recording") | .section == "center" and .component == "recording" and (.settings.command | endswith("/bin/screen-record-toggle"))' ${providersShellDir}/manifest.json >/dev/null
+        jq -e '.widgets[] | select(.id == "ai-usage") | .section == "right" and .component == "ai-usage" and .settings.intervalSeconds == 300' ${providersShellDir}/manifest.json >/dev/null
 
         touch "$out"
       '';
@@ -337,6 +382,23 @@ in {
           cat "$TMPDIR/clock-only.log" >&2
           exit 1
         fi
+
+        # Dynamic panels manifest: desktop-toggles, recording, ai-usage, clock all load cleanly.
+        cat > "$TMPDIR/dynamic-widgets.json" <<'EOF'
+        {
+          "version": 1,
+          "notifications": { "enable": false },
+          "bar": { "position": "bottom", "style": "island", "height": 52, "exclusiveZone": true },
+          "widgets": [
+            { "id": "desktop-toggles", "section": "center", "order": 30, "component": "desktop-toggles", "settings": { "command": "true", "nightLightTemp": 4000 } },
+            { "id": "recording", "section": "center", "order": 40, "component": "recording", "settings": { "command": "true" } },
+            { "id": "ai-usage", "section": "right", "order": 40, "component": "ai-usage", "settings": { "intervalSeconds": 300 } },
+            { "id": "clock", "section": "right", "order": 90, "component": "clock", "settings": { "showSeconds": true, "showUtc": true } }
+          ]
+        }
+        EOF
+        run_case "dynamic-widgets" "$TMPDIR/dynamic-widgets.json" 4 "desktop-toggles"
+        jq -e '.visibleWidgets | any(endswith(":ai-usage"))' "$TMPDIR/dynamic-widgets.status.json" >/dev/null
 
         touch "$out"
       '';

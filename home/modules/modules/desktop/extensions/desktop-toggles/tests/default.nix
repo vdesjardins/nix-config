@@ -51,11 +51,16 @@ in {
       && (bar base)."custom/toggles".signal == 8
       && (bar base)."custom/toggles".return-type == "json"
       && (bar base)."custom/toggles".menu == "on-click";
+    registersQuickshellWidget =
+      base.config.modules.desktop.extensions.quickshell.bar.widgets ? desktop-toggles
+      && base.config.modules.desktop.extensions.quickshell.bar.widgets.desktop-toggles.enable
+      && base.config.modules.desktop.extensions.quickshell.bar.widgets.desktop-toggles.component == "desktop-toggles";
     addsCompositorBinds = hasHyprBind base && hasNiriBind base;
     disablingRemovesEverything =
       !(hasPkg "desktop-toggle" disabled)
       && !(hasPkg "wlsunset" disabled)
       && !disabled.config.modules.desktop.extensions.waybar.toggles.enable
+      && !(disabled.config.modules.desktop.extensions.quickshell.bar.widgets ? desktop-toggles)
       && !((bar disabled) ? "custom/toggles")
       && !(builtins.elem "custom/toggles" (bar disabled).modules-center)
       && !(hasHyprBind disabled)
@@ -159,6 +164,11 @@ in {
       printf '[OFF] Do Not Disturb\n'
       EOF
 
+      cat > "$MOCK_BIN/qs" <<'EOF'
+      #!${pkgs.runtimeShell}
+      echo "qs $*" >> "$MOCK_LOG"
+      EOF
+
       chmod +x "$MOCK_BIN"/*
 
       export MOCK_TMP="$TMP"
@@ -171,6 +181,7 @@ in {
       export DESKTOP_TOGGLES_SYSTEMCTL="$MOCK_BIN/systemctl"
       export DESKTOP_TOGGLES_HYPRCTL="$MOCK_BIN/hyprctl"
       export DESKTOP_TOGGLES_ROFI="$MOCK_BIN/rofi"
+      export DESKTOP_TOGGLES_QS="$MOCK_BIN/qs"
       export XDG_CURRENT_DESKTOP="Hyprland"
       unset HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET SWAYSOCK || true
 
@@ -217,14 +228,20 @@ in {
       [[ "$("$BIN" zen status)" == "off" ]]
       grep -q "hyprctl --batch keyword general:gaps_in 5 ; keyword general:gaps_out 10" "$LOG"
 
-      # 7. Zen Mode on Niri -> no hyprctl call
+      # 7. Zen Mode on Niri -> qs ipc + SIGUSR1, no hyprctl call
       : > "$LOG"
       XDG_CURRENT_DESKTOP="niri" "$BIN" zen toggle
+      grep -q "qs ipc call shell setZen true" "$LOG"
+      grep -q "qs ipc call widgets refresh desktop-toggles" "$LOG"
       grep -q "pkill -SIGUSR1 waybar" "$LOG"
       if grep -q "hyprctl" "$LOG"; then
         echo "hyprctl should not be called on Niri" >&2
         exit 1
       fi
+
+      # 8. Structured JSON output for Quickshell
+      js="$(XDG_CURRENT_DESKTOP="niri" "$BIN" json)"
+      printf '%s' "$js" | jq -e '.nightlight == true and .nightLightTemp == 4000 and .dnd == true and .idle == true and .zen == true' >/dev/null
 
       touch "$out"
     '';

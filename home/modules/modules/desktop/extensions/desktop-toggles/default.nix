@@ -40,9 +40,23 @@
       PKILL_BIN="''${DESKTOP_TOGGLES_PKILL:-${getExe' pkgs.procps "pkill"}}"
       PGREP_BIN="''${DESKTOP_TOGGLES_PGREP:-${getExe' pkgs.procps "pgrep"}}"
       ROFI_BIN="''${DESKTOP_TOGGLES_ROFI:-${getExe config.programs.rofi.finalPackage}}"
+      QS_BIN="''${DESKTOP_TOGGLES_QS:-$(command -v qs 2>/dev/null || true)}"
+
+      qs_call() {
+        if [[ -n "$QS_BIN" ]]; then
+          "$QS_BIN" ipc call "$@" >/dev/null 2>&1 || true
+        fi
+      }
 
       signal_waybar() {
         "$PKILL_BIN" "-RTMIN+''${WAYBAR_SIGNAL}" waybar >/dev/null 2>&1 || true
+      }
+
+      signal_bars() {
+        if ! is_hyprland; then
+          qs_call widgets refresh desktop-toggles
+        fi
+        signal_waybar
       }
 
       is_hyprland() {
@@ -75,9 +89,15 @@
             if [[ "$(nightlight_status)" != "on" ]]; then
               nohup "$WLSUNSET_BIN" -t "$NIGHTLIGHT_TEMP" -T "$NIGHTLIGHT_HIGH_TEMP" >/dev/null 2>&1 &
             fi
+            if ! is_hyprland; then
+              qs_call osd show "󰖔" "Night Light (''${NIGHTLIGHT_TEMP}K)" -1
+            fi
             ;;
           off)
             "$PKILL_BIN" -x wlsunset >/dev/null 2>&1 || true
+            if ! is_hyprland; then
+              qs_call osd show "󰖔" "Night Light Off" -1
+            fi
             ;;
           toggle)
             if [[ "$(nightlight_status)" == "on" ]]; then
@@ -96,7 +116,7 @@
             exit 2
             ;;
         esac
-        signal_waybar
+        signal_bars
       }
 
       dnd_status() {
@@ -113,12 +133,25 @@
         case "$1" in
           on)
             "$DUNSTCTL_BIN" set-paused true
+            if ! is_hyprland; then
+              qs_call osd show "󰂛" "Do Not Disturb On" -1
+            fi
             ;;
           off)
             "$DUNSTCTL_BIN" set-paused false
+            if ! is_hyprland; then
+              qs_call osd show "󰂚" "Do Not Disturb Off" -1
+            fi
             ;;
           toggle)
             "$DUNSTCTL_BIN" set-paused toggle
+            if ! is_hyprland; then
+              if [[ "$(dnd_status)" == "on" ]]; then
+                qs_call osd show "󰂛" "Do Not Disturb On" -1
+              else
+                qs_call osd show "󰂚" "Do Not Disturb Off" -1
+              fi
+            fi
             ;;
           status)
             dnd_status
@@ -129,7 +162,7 @@
             exit 2
             ;;
         esac
-        signal_waybar
+        signal_bars
       }
 
       idle_status() {
@@ -148,16 +181,23 @@
         case "$1" in
           on)
             "$SYSTEMCTL_BIN" --user stop "$unit"
+            if ! is_hyprland; then
+              qs_call osd show "󰅶" "Stay Awake On" -1
+            fi
             ;;
           off)
             "$SYSTEMCTL_BIN" --user start "$unit"
+            if ! is_hyprland; then
+              qs_call osd show "󰾪" "Stay Awake Off" -1
+            fi
             ;;
           toggle)
             if [[ "$(idle_status)" == "on" ]]; then
-              "$SYSTEMCTL_BIN" --user start "$unit"
+              idle_set off
             else
-              "$SYSTEMCTL_BIN" --user stop "$unit"
+              idle_set on
             fi
+            return 0
             ;;
           status)
             idle_status
@@ -168,7 +208,7 @@
             exit 2
             ;;
         esac
-        signal_waybar
+        signal_bars
       }
 
       zen_status() {
@@ -184,6 +224,9 @@
           on)
             mkdir -p "$STATE_DIR"
             : > "$ZEN_STATE_FILE"
+            if ! is_hyprland; then
+              qs_call shell setZen true
+            fi
             "$PKILL_BIN" -SIGUSR1 waybar >/dev/null 2>&1 || true
             if is_hyprland; then
               "$HYPRCTL_BIN" --batch "keyword general:gaps_in 0 ; keyword general:gaps_out 0" >/dev/null 2>&1 || true
@@ -191,6 +234,9 @@
             ;;
           off)
             rm -f "$ZEN_STATE_FILE"
+            if ! is_hyprland; then
+              qs_call shell setZen false
+            fi
             "$PKILL_BIN" -SIGUSR1 waybar >/dev/null 2>&1 || true
             if is_hyprland; then
               "$HYPRCTL_BIN" --batch "keyword general:gaps_in ''${HYPRLAND_GAPS_IN} ; keyword general:gaps_out ''${HYPRLAND_GAPS_OUT}" >/dev/null 2>&1 || true
@@ -213,7 +259,7 @@
             exit 2
             ;;
         esac
-        signal_waybar
+        signal_bars
       }
 
       print_status() {
@@ -221,6 +267,21 @@
         printf 'dnd=%s\n' "$(dnd_status)"
         printf 'idle=%s\n' "$(idle_status)"
         printf 'zen=%s\n' "$(zen_status)"
+      }
+
+      print_json() {
+        local nl dnd idle zen
+        nl="$(nightlight_status)"
+        dnd="$(dnd_status)"
+        idle="$(idle_status)"
+        zen="$(zen_status)"
+        jq -nc \
+          --argjson nightlight "$( [[ "$nl" == "on" ]] && printf true || printf false )" \
+          --argjson nightLightTemp "$NIGHTLIGHT_TEMP" \
+          --argjson dnd "$( [[ "$dnd" == "on" ]] && printf true || printf false )" \
+          --argjson idle "$( [[ "$idle" == "on" ]] && printf true || printf false )" \
+          --argjson zen "$( [[ "$zen" == "on" ]] && printf true || printf false )" \
+          '{nightlight: $nightlight, nightLightTemp: $nightLightTemp, dnd: $dnd, idle: $idle, zen: $zen}'
       }
 
       print_waybar() {
@@ -295,10 +356,11 @@
         idle) idle_set "$action" ;;
         zen) zen_set "$action" ;;
         status) print_status ;;
+        json) print_json ;;
         waybar) print_waybar ;;
         menu) run_menu ;;
         *)
-          echo "Usage: desktop-toggle <nightlight|dnd|idle|zen|menu|status|waybar> [on|off|toggle|status]" >&2
+          echo "Usage: desktop-toggle <nightlight|dnd|idle|zen|menu|status|json|waybar> [on|off|toggle|status]" >&2
           exit 2
           ;;
       esac
@@ -344,6 +406,17 @@ in {
         enable = mkDefault true;
         command = mkDefault (getExe desktopToggle);
         signal = mkDefault cfg.waybarSignal;
+      };
+
+      extensions.quickshell.bar.widgets.desktop-toggles = {
+        enable = mkDefault true;
+        section = mkDefault "center";
+        order = mkDefault 30;
+        component = mkDefault "desktop-toggles";
+        settings = mkDefault {
+          command = getExe desktopToggle;
+          inherit (cfg) nightLightTemp;
+        };
       };
 
       window-managers = {
