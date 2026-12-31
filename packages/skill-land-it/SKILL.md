@@ -11,9 +11,10 @@ Invoking `land-it` requests all four steps for the current task branch,
 including pushing it and opening or updating its PR without another approval
 prompt. Honor explicit limits such as “local only” or “do not push.”
 
-1. **Fetch, rebase onto the latest target branch & resolve conflicts** —
-   fetch `<remote>/<base>`, replay all task commits onto the freshly fetched PR
-   target/base branch, resolve any conflicts, and inspect the rewritten diff.
+1. **Resolve queue mode and run preflight** — fetch `<remote>/<base>`. For
+   non-queued repositories, rebase onto the fetched base, resolve conflicts,
+   and inspect the rewritten diff. Queued repositories defer rebasing to
+   Yardmaster.
 2. **Curate `AGENTS.md` and documentation** — remove noise, add only
    high-impact session learnings against the latest upstream state.
 3. **Commit in focused, conventional commits & validate** — follow
@@ -23,11 +24,15 @@ prompt. Honor explicit limits such as “local only” or “do not push.”
    task branch and return its PR URL. Stop there; merging and deployment are
    outside this workflow.
 
-## Step 1: Fetch, Rebase onto Latest Target Branch & Resolve Conflicts
+## Step 1: Resolve Queue Mode, Fetch, and Rebase if Needed
 
-Start by syncing with upstream before curating docs, finalizing commits, or
-running validation. A **full rebase** replays every commit on the task branch
-onto the freshly fetched intended target branch (`<remote>/<base>`). Do **not**
+Before preflight, check the repository's `merge_queue.enabled` in
+`~/projects/chief-of-staff/projects.json` (or `$YARDMASTER_CONFIG`). If enabled,
+run preflight but skip the local rebase and Step 1.3. Continue to Step 2 after
+preflight succeeds. Yardmaster rebases after submission.
+
+For non-queued repositories, a **full rebase** replays every task commit onto
+the freshly fetched target branch (`<remote>/<base>`). Do **not**
 confuse this with `git pull --rebase` against the task branch's own upstream,
 which only replays onto the stale task upstream and leaves the branch behind the
 target.
@@ -41,12 +46,17 @@ Determine the real target branch—never assume `origin/main`:
 2. Otherwise use the user's stated target or the remote's default branch
    (`git symbolic-ref refs/remotes/<remote>/HEAD`).
 
-### 1.2 Run preflight and rebase
+### 1.2 Run preflight and rebase only if non-queued
 
-Run the bundled helper via Python (from the skill directory):
+Run preflight via Python (from the skill directory):
 
 ```bash
 python3 scripts/land_rebase.py preflight --remote <remote> --base <base>
+```
+
+Only for non-queued repositories, follow successful preflight with:
+
+```bash
 python3 scripts/land_rebase.py rebase --remote <remote> --base <base>
 ```
 
@@ -79,9 +89,8 @@ if helpful) before proceeding to documentation curation and final validation.
 
 ## Step 2: Curate `AGENTS.md` and Documentation
 
-Now that the branch is based on the latest `<remote>/<base>`, review `AGENTS.md`
-(and any touched or directly relevant project documentation such as `CLAUDE.md`
-or `docs/`).
+After preflight and any required rebase, review `AGENTS.md` (and any touched or
+directly relevant project documentation such as `CLAUDE.md` or `docs/`).
 
 ### Strip irrelevant content
 
@@ -133,8 +142,9 @@ by logical concern before committing:
 
 ### Validate the rebased branch
 
-**Run required affected validation** (linters, tests, targeted builds) *after*
-the rebase, conflict resolution, and final commits, not only before.
+For non-queued repositories, **run required affected validation** (linters,
+tests, targeted builds) *after* the rebase, conflict resolution, and final
+commits, not only before.
 
 - **Queued repositories** (`merge_queue.enabled == true` in
   `~/projects/chief-of-staff/projects.json` or `$YARDMASTER_CONFIG`): run
@@ -193,7 +203,7 @@ order, as in [PR #265](https://github.com/vdesjardins/nix-config/pull/265):
 
 ## Verification
 
-Post-rebase onto `<remote>/<base>` (`<short base SHA>`):
+<Queue mode: quick checks, or post-rebase onto `<remote>/<base>` (`<short base SHA>`)>:
 - `<exact command>`: <observed result, including counts when known>.
 
 <State any relevant checks not run or limitations.>
@@ -203,9 +213,9 @@ Post-rebase onto `<remote>/<base>` (`<short base SHA>`):
 
 | Step | Goal | Completion Criterion |
 | ---- | ---- | -------------------- |
-| 1. Fetch & rebase | Current, conflict-free base | Replayed onto latest `<remote>/<base>`; conflicts resolved; diff checked |
+| 1. Preflight & optional rebase | Safe branch | Preflight passed; non-queued branches rebased and diff checked |
 | 2. Curate docs | Keep `AGENTS.md` sharp | Noise removed; only high-impact learnings added against latest upstream |
-| 3. Commit & validate | Clean, verified history | Disjoint changes split into conventional commits; post-rebase checks green |
+| 3. Commit & validate | Clean, verified history | Conventional commits; quick checks (queued) or post-rebase checks (non-queued) green |
 | 4. Push & PR | Safe, high-signal review | Task branch pushed safely; PR explains what changed, why, and how it was verified; PR URL returned |
 
 ## Common Mistakes

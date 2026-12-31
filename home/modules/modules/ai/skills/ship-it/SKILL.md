@@ -30,7 +30,7 @@ current task branch without an extra approval prompt between phases:
      branch, and update any linked ticket.
 
 Check `~/projects/chief-of-staff/projects.json` (or `$YARDMASTER_CONFIG`) for
-the current repository's `merge_queue.enabled` setting before starting Phase 2.
+the current repository's `merge_queue.enabled` setting before starting Phase 1.
 
 Honor explicit user limits (for example, “stop before merging” or “local only”
 — in those cases, stop at the requested boundary or use `land-it` directly).
@@ -80,12 +80,16 @@ When the current repository has `merge_queue.enabled == true` in
    `Intent`, `Choices`, `Owner instructions`, `How to verify`, plus `Agent` and
    `Conversation ID` (best effort). Never include tokens or credentials in bead
    notes, commits, or PRs.
+
 2. **Submit to the merge queue**:
+
    ```bash
-   yardmaster add --repo <repo-slug> --pr <pr-number> [--bead <bead-id>] [--agent <agent-kind>]
+   yardmaster add --repo "$repo_slug" --pr "$pr_number" --agent pi
    ```
-   Pass `--bead` when working on a bead and `--agent` with your agent kind
-   (e.g., `agy`, `claude`, `pi`).
+
+   Set `repo_slug` and `pr_number` for the PR, use your agent kind in place of
+   `pi` if different, and append `--bead "$bead_id"` when working on a bead.
+
 3. **Stop after submission succeeds**: report the PR URL, pushed head SHA, and
    queue entry confirmation. Do **not** wait for remote checks, merge the PR,
    close the bead, or delete the worktree manually — Yardmaster handles cleanup,
