@@ -2,13 +2,6 @@ local sleep = "@sleep@"
 
 local EPSILON = 1e-6
 
-local moves = {
-    left = { key = "h", direction = "horizontal", side = "before" },
-    down = { key = "j", direction = "vertical", side = "after" },
-    up = { key = "k", direction = "vertical", side = "before" },
-    right = { key = "l", direction = "horizontal", side = "after" },
-}
-
 local function check(value, err)
     if err ~= nil then
         error(err, 0)
@@ -25,6 +18,17 @@ end
 
 local function any_block(node)
     return node.block_id or any_block(node.split.before)
+end
+
+local function leaves(node, list)
+    list = list or {}
+    if node.block_id then
+        list[#list + 1] = node.block_id
+    else
+        leaves(node.split.before, list)
+        leaves(node.split.after, list)
+    end
+    return list
 end
 
 local function bounds(node)
@@ -79,43 +83,72 @@ local function locate(view, block_id)
     end
 end
 
-local function on_edge(rect, side)
-    local x, y, w, h = rect[1], rect[2], rect[3], rect[4]
-    if side == "left" then
-        return x < EPSILON
-    elseif side == "right" then
-        return x + w > 1 - EPSILON
-    elseif side == "up" then
-        return y < EPSILON
+-- The columns around the block and the index of the column containing it.
+local function columns_of(root, block_id)
+    local group = outermost(root, block_id, "horizontal")
+    if not group then
+        return { root }, 1
     end
-    return y + h > 1 - EPSILON
+    local columns = parts(group, "horizontal")
+    for index, column in ipairs(columns) do
+        if contains(column, block_id) then
+            return columns, index
+        end
+    end
+    return { root }, 1
 end
 
--- Put the block beside a block or a whole split.
-local function place(session_id, block_id, anchor, direction, side)
+local function placeholder_block()
+    return rex.layout.block({
+        flavor = "com.superlogical.terminal.shell",
+        options = { shell = "none", command = { sleep, "10" } },
+    })
+end
+
+-- Clone a split subtree's shape and ratios with placeholder blocks.
+local function clone_placeholders(node)
+    if node.block_id then
+        return placeholder_block()
+    end
+    local make = node.split.direction == "horizontal" and rex.layout.horizontal
+        or rex.layout.vertical
+    return make(
+        node.split.ratio or 0.5,
+        clone_placeholders(node.split.before),
+        clone_placeholders(node.split.after)
+    )
+end
+
+-- Put a single block beside a block or a whole split.
+local function place(session_id, block_id, anchor, direction, side, ratio)
     if anchor.block_id then
-        check(rex.call("session.move_block", {
+        local args = {
             session_id = session_id,
             block_id = block_id,
             anchor_block_id = anchor.block_id,
             direction = direction,
             side = side,
-        }))
+        }
+        if ratio ~= nil then
+            args.ratio = ratio
+        end
+        check(rex.call("session.move_block", args))
         return
     end
 
     -- session.move_block only takes a block as its anchor, so a placeholder
     -- claims the space and then trades places with the pane.
-    local created = check(rex.call("session.new_split", {
+    local args = {
         session_id = session_id,
         anchor_id = anchor.split.split_id,
         direction = direction,
         side = side,
-        layout = rex.layout.block({
-            flavor = "com.superlogical.terminal.shell",
-            options = { shell = "none", command = { sleep, "10" } },
-        }),
-    }))
+        layout = placeholder_block(),
+    }
+    if ratio ~= nil then
+        args.ratio = ratio
+    end
+    local created = check(rex.call("session.new_split", args))
     local placeholder = created.block_ids[1]
     local _, swap_err = rex.call("session.swap_blocks", {
         session_id = session_id,
@@ -126,57 +159,75 @@ local function place(session_id, block_id, anchor, direction, side)
     check(nil, swap_err)
 end
 
--- Put the block along a whole window edge, beside everything else.
-local function move_to_edge(session_id, root, block_id, move)
-    local first, second = root.split.before.block_id, root.split.after.block_id
-    local anchor = root
-    if first and second then
-        anchor = { block_id = first == block_id and second or first }
-    end
-    place(session_id, block_id, anchor, move.direction, move.side)
-end
-
--- The columns (or rows) around the block, when a move to that side would take
--- it out of its own. Rows only count when the root splits into them: any other
--- vertical split is the stack inside a column.
-local function crossing(root, block_id, rect, move)
-    local group
-    if move.direction == "horizontal" then
-        group = outermost(root, block_id, "horizontal")
-    elseif root.split and root.split.direction == "vertical" then
-        group = root
-    end
-    if not group then
+-- Move an arbitrary subtree beside another block or split, preserving its
+-- internal split tree and ratios.
+local function move_subtree(session_id, src, dst, direction, side)
+    if src.block_id then
+        place(session_id, src.block_id, dst, direction, side)
         return
     end
-    local columns = parts(group, move.direction)
-    for index, column in ipairs(columns) do
-        if contains(column, block_id) then
-            local target = index + (move.side == "after" and 1 or -1)
-            local start, size = 1, 3
-            if move.direction == "vertical" then
-                start, size = 2, 4
-            end
-            local outer = bounds(column)
-            local near, far = rect[start], outer[start]
-            if move.side == "after" then
-                near, far = near + rect[size], far + outer[size]
-            end
-            -- A pane with a neighbour inside its column only swaps with it.
-            if columns[target] and math.abs(near - far) < EPSILON then
-                return columns, index, target
-            end
-            return
+
+    local orig_ids = leaves(src)
+    local created = check(rex.call("session.new_split", {
+        session_id = session_id,
+        anchor_id = dst.block_id or dst.split.split_id,
+        direction = direction,
+        side = side,
+        layout = clone_placeholders(src),
+    }))
+    local placeholders = created.block_ids
+    local swap_err
+    for i, orig_id in ipairs(orig_ids) do
+        local _, err = rex.call("session.swap_blocks", {
+            session_id = session_id,
+            block_id = orig_id,
+            other_block_id = placeholders[i],
+        })
+        if err ~= nil and swap_err == nil then
+            swap_err = err
         end
+    end
+    for _, placeholder in ipairs(placeholders) do
+        check(rex.call("block.close", { session_id = session_id, block_id = placeholder }))
+    end
+    check(nil, swap_err)
+end
+
+-- Swap two adjacent sibling subtrees in a horizontal or vertical chain,
+-- moving whichever side has fewer leaves to minimize placeholder blocks.
+local function swap_adjacent(session_id, first, second, direction)
+    if first.block_id and second.block_id then
+        check(rex.call("session.swap_blocks", {
+            session_id = session_id,
+            block_id = first.block_id,
+            other_block_id = second.block_id,
+        }))
+        return
+    end
+    if #leaves(first) <= #leaves(second) then
+        move_subtree(session_id, first, second, direction, "after")
+    else
+        move_subtree(session_id, second, first, direction, "before")
     end
 end
 
--- Give a removed column's share to the one that received its pane, so the
--- other columns keep their size.
+-- Restore split ratios along a column chain (horizontal) or stack (vertical).
 local function restore_sizes(session_id, block_id, direction, sizes)
     local view = check(rex.session.view())
     local root = locate(view, block_id)
-    local group = root and outermost(root, block_id, direction)
+    if not root then
+        return
+    end
+    local group
+    if direction == "horizontal" then
+        group = outermost(root, block_id, "horizontal")
+    else
+        local columns, index = columns_of(root, block_id)
+        local column = columns[index]
+        if column and column.split and column.split.direction == "vertical" then
+            group = column
+        end
+    end
     if not group then
         return
     end
@@ -192,95 +243,185 @@ local function restore_sizes(session_id, block_id, direction, sizes)
         end
         local before = resize(node.split.before)
         local total = before + resize(node.split.after)
-        check(rex.call("session.resize_pane", {
-            session_id = session_id,
-            before_block_id = any_block(node.split.before),
-            after_block_id = any_block(node.split.after),
-            direction = direction,
-            ratio = before / total,
-        }))
+        if total > EPSILON and before > EPSILON and before < total - EPSILON then
+            check(rex.call("session.resize_pane", {
+                session_id = session_id,
+                before_block_id = any_block(node.split.before),
+                after_block_id = any_block(node.split.after),
+                direction = direction,
+                ratio = before / total,
+            }))
+        end
         return total
     end
 
     resize(group)
 end
 
--- Take the block out of its column and into the neighbouring one, beside the
--- pane (or group) it overlaps most, on the side its own centre lies.
-local function move_across(session_id, block_id, rect, move, columns, index, target)
-    local direction, start, size = "vertical", 2, 4
-    local length = 3
-    if move.direction == "vertical" then
-        direction, start, size = "horizontal", 1, 3
-        length = 4
+-- Move the whole column containing block_id one slot left ("before") or right ("after").
+local function move_column(session_id, root, block_id, side)
+    local columns, index = columns_of(root, block_id)
+    local target = index + (side == "after" and 1 or -1)
+    if not columns[target] then
+        return
     end
 
-    local anchor, best, side
-    for _, part in ipairs(parts(columns[target], direction)) do
-        local other = bounds(part)
-        local overlap = math.min(rect[start] + rect[size], other[start] + other[size])
-            - math.max(rect[start], other[start])
-        if not best or overlap > best + EPSILON then
-            anchor, best = part, overlap
-            local centre = rect[start] + rect[size] / 2
-            side = centre > other[start] + other[size] / 2 + EPSILON and "after" or "before"
-        end
+    local sizes = {}
+    for _, column in ipairs(columns) do
+        sizes[any_block(column)] = bounds(column)[3]
     end
 
-    local sizes
-    if columns[index].block_id then
-        sizes = {}
-        for i, column in ipairs(columns) do
-            if i ~= index then
-                local share = bounds(column)[length]
-                if i == target then
-                    share = share + rect[length]
-                end
-                sizes[any_block(column)] = share
-            end
-        end
+    if side == "before" then
+        swap_adjacent(session_id, columns[target], columns[index], "horizontal")
+    else
+        swap_adjacent(session_id, columns[index], columns[target], "horizontal")
     end
-
-    place(session_id, block_id, anchor, direction, side)
-    if sizes then
-        restore_sizes(session_id, block_id, move.direction, sizes)
-    end
+    restore_sizes(session_id, block_id, "horizontal", sizes)
 end
 
-for side, move in pairs(moves) do
-    local name = "pane_move_" .. side
+-- Move block_id up ("before") or down ("after") within its column.
+local function move_in_column(session_id, root, block_id, side)
+    local columns, index = columns_of(root, block_id)
+    local column = columns[index]
+    if column.block_id then
+        return
+    end
+
+    local stack = parts(column, "vertical")
+    local pos
+    for i, item in ipairs(stack) do
+        if contains(item, block_id) then
+            pos = i
+            break
+        end
+    end
+    local target = pos and (pos + (side == "after" and 1 or -1))
+    if not (target and stack[target]) then
+        return
+    end
+
+    local sizes = {}
+    for _, item in ipairs(stack) do
+        sizes[any_block(item)] = bounds(item)[4]
+    end
+
+    if side == "before" then
+        swap_adjacent(session_id, stack[target], stack[pos], "vertical")
+    else
+        swap_adjacent(session_id, stack[pos], stack[target], "vertical")
+    end
+    restore_sizes(session_id, block_id, "vertical", sizes)
+end
+
+-- Niri consume-or-expel-window-left / right:
+-- - Alone in its column: consume into the neighbouring column on `side`,
+--   appending to its vertical stack and giving the freed width to that column.
+-- - Stacked in a multi-pane column: expel out into its own new column on `side`.
+local function consume_or_expel(session_id, root, block_id, side)
+    local columns, index = columns_of(root, block_id)
+    local column = columns[index]
+
+    if column.block_id == block_id then
+        local target = index + (side == "after" and 1 or -1)
+        if not columns[target] then
+            return
+        end
+
+        local sizes = {}
+        local freed = bounds(column)[3]
+        for i, col in ipairs(columns) do
+            if i ~= index then
+                local share = bounds(col)[3]
+                if i == target then
+                    share = share + freed
+                end
+                sizes[any_block(col)] = share
+            end
+        end
+
+        local count = #parts(columns[target], "vertical")
+        local ratio = count / (count + 1)
+        place(session_id, block_id, columns[target], "vertical", "after", ratio)
+        restore_sizes(session_id, block_id, "horizontal", sizes)
+        return
+    end
+
+    place(session_id, block_id, column, "horizontal", side)
+end
+
+local column_moves = {
+    left = { key = "h", side = "before", title = "Move Column Left" },
+    right = { key = "l", side = "after", title = "Move Column Right" },
+}
+
+for dir, move in pairs(column_moves) do
+    local name = "pane_move_" .. dir
     rex.action({
         name = name,
-        title = "Move Pane " .. side:sub(1, 1):upper() .. side:sub(2),
-        description = "Swap with the pane on that side, join the next column, or take the window edge",
-        keywords = "rotate orientation layout split column row",
+        title = move.title,
+        description = "Move the whole column containing the focused pane " .. dir,
+        keywords = "column move layout niri",
         run = function(ctx)
             local view = check(rex.session.view())
-            local root, rect = locate(view, ctx.block_id)
+            local root = locate(view, ctx.block_id)
             -- Zoomed and floating panes keep the client's own behaviour.
             if not root then
-                rex.client.queue("pane.move." .. side)
+                rex.client.queue("pane.move." .. dir)
                 return
             end
-            local columns, index, target = crossing(root, ctx.block_id, rect, move)
-            if columns then
-                move_across(view.session_id, ctx.block_id, rect, move, columns, index, target)
+            move_column(view.session_id, root, ctx.block_id, move.side)
+        end,
+    })
+    rex.bind("ctrl+alt+" .. move.key, name)
+end
+
+local vertical_moves = {
+    down = { key = "j", side = "after", title = "Move Pane Down" },
+    up = { key = "k", side = "before", title = "Move Pane Up" },
+}
+
+for dir, move in pairs(vertical_moves) do
+    local name = "pane_move_" .. dir
+    rex.action({
+        name = name,
+        title = move.title,
+        description = "Move the focused pane " .. dir .. " within its column",
+        keywords = "pane move stack column niri",
+        run = function(ctx)
+            local view = check(rex.session.view())
+            local root = locate(view, ctx.block_id)
+            if not root then
+                rex.client.queue("pane.move." .. dir)
                 return
             end
-            if not on_edge(rect, side) then
-                rex.client.queue("pane.move." .. side)
+            move_in_column(view.session_id, root, ctx.block_id, move.side)
+        end,
+    })
+    rex.bind("ctrl+alt+" .. move.key, name)
+end
+
+local stack_moves = {
+    left = { key = "[", side = "before", title = "Consume or Expel Pane Left" },
+    right = { key = "]", side = "after", title = "Consume or Expel Pane Right" },
+}
+
+for dir, move in pairs(stack_moves) do
+    local name = "pane_consume_or_expel_" .. dir
+    rex.action({
+        name = name,
+        title = move.title,
+        description = "Consume a lone pane into the "
+            .. dir
+            .. " column, or expel a stacked pane to the "
+            .. dir,
+        keywords = "consume expel stack unstack column bracket niri",
+        run = function(ctx)
+            local view = check(rex.session.view())
+            local root = locate(view, ctx.block_id)
+            if not root then
                 return
             end
-            local across
-            if move.direction == "horizontal" then
-                across = rect[4]
-            else
-                across = rect[3]
-            end
-            -- A pane spanning the whole edge is already there.
-            if across < 1 - EPSILON then
-                move_to_edge(view.session_id, root, ctx.block_id, move)
-            end
+            consume_or_expel(view.session_id, root, ctx.block_id, move.side)
         end,
     })
     rex.bind("ctrl+alt+" .. move.key, name)
