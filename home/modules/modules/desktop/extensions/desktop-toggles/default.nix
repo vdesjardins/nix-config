@@ -90,13 +90,13 @@
               nohup "$WLSUNSET_BIN" -t "$NIGHTLIGHT_TEMP" -T "$NIGHTLIGHT_HIGH_TEMP" >/dev/null 2>&1 &
             fi
             if ! is_hyprland; then
-              qs_call osd show "󰖔" "Night Light (''${NIGHTLIGHT_TEMP}K)" -1
+              qs_call osd display "󰖔" "Night Light (''${NIGHTLIGHT_TEMP}K)" -1
             fi
             ;;
           off)
             "$PKILL_BIN" -x wlsunset >/dev/null 2>&1 || true
             if ! is_hyprland; then
-              qs_call osd show "󰖔" "Night Light Off" -1
+              qs_call osd display "󰖔" "Night Light Off" -1
             fi
             ;;
           toggle)
@@ -134,22 +134,22 @@
           on)
             "$DUNSTCTL_BIN" set-paused true
             if ! is_hyprland; then
-              qs_call osd show "󰂛" "Do Not Disturb On" -1
+              qs_call osd display "󰂛" "Do Not Disturb On" -1
             fi
             ;;
           off)
             "$DUNSTCTL_BIN" set-paused false
             if ! is_hyprland; then
-              qs_call osd show "󰂚" "Do Not Disturb Off" -1
+              qs_call osd display "󰂚" "Do Not Disturb Off" -1
             fi
             ;;
           toggle)
             "$DUNSTCTL_BIN" set-paused toggle
             if ! is_hyprland; then
               if [[ "$(dnd_status)" == "on" ]]; then
-                qs_call osd show "󰂛" "Do Not Disturb On" -1
+                qs_call osd display "󰂛" "Do Not Disturb On" -1
               else
-                qs_call osd show "󰂚" "Do Not Disturb Off" -1
+                qs_call osd display "󰂚" "Do Not Disturb Off" -1
               fi
             fi
             ;;
@@ -182,13 +182,13 @@
           on)
             "$SYSTEMCTL_BIN" --user stop "$unit"
             if ! is_hyprland; then
-              qs_call osd show "󰅶" "Stay Awake On" -1
+              qs_call osd display "󰅶" "Stay Awake On" -1
             fi
             ;;
           off)
             "$SYSTEMCTL_BIN" --user start "$unit"
             if ! is_hyprland; then
-              qs_call osd show "󰾪" "Stay Awake Off" -1
+              qs_call osd display "󰾪" "Stay Awake Off" -1
             fi
             ;;
           toggle)

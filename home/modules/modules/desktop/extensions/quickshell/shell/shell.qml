@@ -154,7 +154,8 @@ ShellRoot {
     IpcHandler {
         target: "osd"
 
-        function show(icon: string, label: string, value: real): void {
+        // Not "show": `qs ipc` parses that word as its own subcommand.
+        function display(icon: string, label: string, value: real): void {
             shellStateObj.showOsd(icon, label, value);
         }
 

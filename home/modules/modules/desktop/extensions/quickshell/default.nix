@@ -573,8 +573,9 @@ in {
     programs.quickshell = {
       enable = true;
       inherit (cfg) package;
-      activeConfig = "shell";
-      configs.shell = shellConfigDir;
+      # `qs ipc call` without `--config` only finds a config named "default".
+      activeConfig = "default";
+      configs.default = shellConfigDir;
       systemd = {
         enable = cfg.systemd.enable;
         target = "graphical-session.target";
