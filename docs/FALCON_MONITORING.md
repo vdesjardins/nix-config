@@ -13,7 +13,9 @@ service identifiers (`SVC-*`) defined here rather than re-deriving them.
 | **runtime** | Observed with read-only commands on the live host. |
 | **unverified** | Not observed. The audit command that would verify it is listed. |
 
-- Snapshot: 2026-12-18, repository `4709c838`.
+- Snapshot: 2026-12-18, repository `4709c838`. Items dated 2026-12-28 come from
+  a later read-only pass at `7838370e` (see
+  [Resolved unverified items](#resolved-unverified-items-nix-mm622)).
 - The runtime evidence is a point-in-time snapshot. It is not a probe history.
 - Runtime access was `ssh admin@10.0.0.50` (LAN) with read-only commands. The
   `falcon` hostname resolved to addresses that timed out from the audit
@@ -49,7 +51,8 @@ not from imports alone.
   closure evaluated at `4709c838` (`…-f2161jfw…`). The repository has changes
   that are not yet applied. Treat the declared rows as intent, and the runtime
   columns as truth. The `nixos-rebuild dry-activate` / `nix store diff-closures`
-  comparison is unverified (A-15).
+  comparison was not done on 2026-12-18; on 2026-12-28 the two closures matched
+  (A-15).
 
 ## Criticality model
 
@@ -126,7 +129,7 @@ state is recorded, not an assumed default.
 | SVC-TAILSCALE | `tailscale.nix` | C1 | `tailscaled.service` | `tailscale status` Online, peer ping | none | journald only | none | runtime: running, `Online: true` |
 | SVC-NETWORK | `networking.nix` | C1 | `systemd-networkd`, `systemd-resolved` | LAN gateway reachability | none | journald only | none | runtime: both running |
 | SVC-NGINX | `harmonia.nix`, `grafana`, … (each vhost) | C1 | `nginx.service` | Per vhost (SVC-VHOSTS below), HTTPS 200 | none (no stub_status) | journald only | none | runtime: 9 vhosts answer (grafana 302 to login) |
-| SVC-ACME | `acme.nix` | C2 | `acme-order-renew-<vhost>.timer/.service` | Certificate expiry per vhost | none | journald only | daily, ≤24 h random delay | runtime: all 9 last result `success`. Expiry unverified (A-9) |
+| SVC-ACME | `acme.nix` | C2 | `acme-order-renew-<vhost>.timer/.service` | Certificate expiry per vhost | none | journald only | daily, ≤24 h random delay | runtime: all 9 last result `success`. All 9 certificates valid to 2027-03-20 (2026-12-28, A-9) |
 | SVC-HARMONIA | `harmonia.nix` | C2 | `harmonia.service` | `http://127.0.0.1:5005/nix-cache-info` 200; `https://cache.kube-stack.org/nix-cache-info` 200 | none | journald only | none | runtime: 200 |
 | SVC-NIX | `nix.nix` | C3 | `nix-daemon.service`, `nix-gc.timer`, `nix-optimise.timer` | none (excluded from probing) | none | journald only | Mon 00:00; daily 03:45 | runtime: timers present |
 | SVC-DAGU | `shared/dagu` | C1 | `dagu.service` | `http://127.0.0.1:8091/api/v1/metrics` 200 (public metrics, no auth); `https://dagu.kube-stack.org/` 200 | VM job `dagu` (15 s) | VictoriaLogs `{job="dagu"}` via Alloy journal | per-DAG, see SVC-JOBS | runtime: up=1; 922 log lines in 7 d |
@@ -139,11 +142,12 @@ state is recorded, not an assumed default.
 | SVC-CADVISOR | `cadvisor.nix` | C2 | `cadvisor.service` | `http://127.0.0.1:5000/metrics` 200 | VM job `cadvisor` | journald only | none | runtime: up=1 |
 | SVC-SNMPEXP | `snmp-exporter.nix` | C2 | `prometheus-snmp-exporter.service` | `http://127.0.0.1:9116/` 200 | VM job `snmp-exporter` | journald only | none | runtime: up=1 |
 | SVC-HA | `home-assistant.nix` | C1 | `podman-home-assistant.service` (container `home-assistant`, host network) | `http://127.0.0.1:8123/` 200; `https://home-assistant.kube-stack.org/` 200 | cAdvisor container metrics | journald via podman log driver | restart Mon 02:30; pull Mon 02:00; backup 01:00 | runtime: Up 4 d, 200 |
-| SVC-MQTT | `mosquitto.nix` | C1 | `podman-mosquitto.service` | TCP 1883 open. MQTT auth required (`allow_anonymous false`), so no authenticated check without a credential | cAdvisor | journald | pull Mon 02:00; **no restart timer** | runtime: Up 5 d, 1883 and 9001 open |
+| SVC-MQTT | `mosquitto.nix` | C1 | `podman-mosquitto.service` | TCP 1883 open. MQTT auth required (`allow_anonymous false`), so no authenticated check without a credential | cAdvisor | journald | pull Mon 02:00; **no restart timer** | runtime: Up 5 d, 1883 and 9001 open. Pub/sub observed 2026-12-28 (A-16) |
 | SVC-FRIGATE | `frigate.nix` | C1 | `podman-frigate.service` (container `frigate`) | `https://127.0.0.1:8971/` 200 (login). go2rtc `http://127.0.0.1:1984/api` 200. RTSP 8554 TCP | cAdvisor | journald. In-container logs go to `/config` and `/media`, so file collection is nix-mm6.5 | restart Mon 02:30; pull Mon 02:00 | runtime: Up 4 d, 8971 and 1984 return 200 |
 | SVC-GO2RTC | `frigate.nix` (embedded) | C1 | in `podman-frigate.service` | `http://127.0.0.1:1984/api` 200 | none | in Frigate logs | with Frigate | runtime: 200 |
-| SVC-FFMPEG | `frigate.nix` (child processes) | C1 | in `podman-frigate.service` | Frigate camera FPS via Frigate stats API (needs auth, so unverified) | none | in Frigate logs | with Frigate | unverified (A-11) |
+| SVC-FFMPEG | `frigate.nix` (child processes) | C1 | in `podman-frigate.service` | Frigate camera FPS via Frigate stats API (auth on 8971, none on in-container 5000) | none | in Frigate logs | with Frigate | runtime: both cameras 5 fps (2026-12-28, A-11) |
 | SVC-OMADA | `omada-controller.nix` | C2 | `podman-omada.service` (container `omada`) | `https://127.0.0.1:8043/` 200 (self-signed upstream) | cAdvisor; SNMP of devices | journald; controller logs under `/data/omada/logs` | restart Mon 03:00; pull Mon 02:00; backup 01:20 | runtime: Up 4 d, 200 |
+| SVC-ESPHOME | `shared/esphome` | C2 | `podman-esphome.service` (container `esphome`, host network), `esphome-health-exporter.service` | `http://127.0.0.1:6052/devices` 200 (loopback only, no login) | VM job `esphome-health`; cAdvisor | journald | pull Mon 02:00; **no restart timer** | runtime: Up 27 h, 200, bound to `127.0.0.1` (2026-12-31) |
 | SVC-ITTOOLS | `it-tools.nix` | C3 | `podman-it-tools.service` | `http://127.0.0.1:9000/` 200 | cAdvisor | journald | restart Mon 02:30; pull Mon 02:00 | runtime: Up 4 d, 200. Image tag is `latest` |
 | SVC-PODMAN | `podman.nix` | C2 | `podman-prune.timer`, `update-containers.timer/.service` | last-run result of `update-containers.service` | none | journald | prune weekly (Mon 00:11); pull Mon 02:00 | runtime: timers ran 2026-12-14 |
 | SVC-JOURNALD | systemd default | C2 | `systemd-journald.service` | none | none | n/a (source) | none | runtime: 4 GiB on disk |
@@ -153,13 +157,15 @@ state is recorded, not an assumed default.
 
 | ID | Definition | Schedule | Runner | Failure signal today | Freshness evidence |
 | --- | --- | --- | --- | --- | --- |
-| JOB-BACKUP-HA | `backup-home-assistant` DAG (`mkResticBackupDag`) | `0 1 * * *` | Dagu | Discord webhook plus optional Healthchecks.io ping | runtime: `dagu_dag_runs_total_by_dag` shows 1 succeeded since Dagu start. Last-run time unverified (A-12) |
-| JOB-BACKUP-OMADA | `backup-omada` DAG | `20 1 * * *` | Dagu | same | same |
-| JOB-BACKUP-DOLT | `dolt-beads-backup` DAG | `0 3 * * *` (Dolt GC on Sundays) | Dagu | same | same |
-| JOB-VALIDATE-HA | `validate-restore-home-assistant` | `30 3 * * 0` | Dagu | unverified (no handler read) | run directory exists. Result unverified |
-| JOB-VALIDATE-OMADA | `validate-restore-omada` | `50 3 * * 0` | Dagu | same | same |
-| JOB-VALIDATE-DOLT | `validate-restore-dolt-beads` | `10 4 * * 0` | Dagu | same | same |
-| JOB-NIXUPDATE | `nix-update` DAG | `0 2 * * 0,3` | Dagu | Discord (`notify_discord` step) | run directory exists. Result unverified |
+| JOB-BACKUP-HA | `backup-home-assistant` DAG (`mkResticBackupDag`) | `0 1 * * *` | Dagu | Discord webhook plus optional Healthchecks.io ping | runtime: last success 2026-12-28 01:00 |
+| JOB-BACKUP-OMADA | `backup-omada` DAG | `20 1 * * *` | Dagu | same | runtime: last success 2026-12-28 01:20 |
+| JOB-BACKUP-DOLT | `dolt-beads-backup` DAG | `0 3 * * *` (Dolt GC on Sundays) | Dagu | same | runtime: last success 2026-12-28 03:00 |
+| JOB-BACKUP-ATUIN | `backup-atuin` DAG | `15 3 * * *` | Dagu | Discord webhook plus Healthchecks.io ping | runtime: last success 2026-12-28 03:15 |
+| JOB-VALIDATE-HA | `validate-restore-home-assistant` | `30 3 * * 0` | Dagu | Discord webhook on failure | runtime: last success 2026-12-27 03:30 (see nix-mm6.40) |
+| JOB-VALIDATE-OMADA | `validate-restore-omada` | `50 3 * * 0` | Dagu | same | runtime: last success 2026-12-27 03:50 |
+| JOB-VALIDATE-DOLT | `validate-restore-dolt-beads` | `10 4 * * 0` | Dagu | same | runtime: last success 2026-12-27 04:10 |
+| JOB-VALIDATE-ATUIN | `validate-restore-atuin` | `25 4 * * 0` | Dagu | Discord webhook on failure | runtime: last success 2026-12-27 04:25 |
+| JOB-NIXUPDATE | `nix-update` DAG | `0 2 * * 0,3` | Dagu | Discord (`notify_discord` step) | runtime: the 2026-12-30 02:00 run ended partially succeeded: first validation failed, the AI fix sub-run recovered and opened PR #509 |
 | JOB-RESTORE-* | `restore-{omada,home-assistant,dolt-beads}` | manual | Dagu | n/a | on-demand, excluded from freshness |
 | JOB-ACME | `acme-order-renew-*` | daily | systemd | systemd unit failure | runtime: all `success` |
 | JOB-PODMAN-PULL | `update-containers.service` | Mon 02:00 | systemd | systemd unit failure | runtime: ran 2026-12-14 02:00 |
@@ -208,7 +214,7 @@ reproduced here (see D-10).
 | D-1 | `/data` is declared nowhere as a mount and is not one at runtime. Frigate media (381 GiB), HA and Omada state live on the root ext4 filesystem. | `findmnt`, `lsblk`: only `/`, `/boot`. `df /data` reports `/`. | A `/data` mount alert would never fire. Disk-full alerts must be on `/`. Frigate growth can fill the root filesystem. |
 | D-2 | Running closure differs from the closure evaluated at `4709c838`. | `readlink /run/current-system` vs `nix eval …toplevel.outPath`. | Repository has undeployed changes. Declared rows may not yet be live. |
 | D-3 | VM scrape job `snmp-gateway` was `up=0`. | Diagnosed 2026-12-22: `10.0.0.1` refused SNMP from Falcon (`recvfrom: connection refused` on UDP 161). | Resolved: on 2026-12-24, after the nix-mm6.38 fix was deployed, `up{job="snmp-gateway"}` was 1. |
-| D-4 | Omada syslog listeners (`10516`) are declared and bound, but VictoriaLogs holds no `job=syslog*` entries in 7 days. | LogsQL `job:syslog*` returned nothing. | Either the devices do not send syslog to Falcon, or ingestion fails. Unverified (A-13). |
+| D-4 | Omada syslog listeners (`10516`) are declared and bound, but VictoriaLogs holds no `job=syslog*` entries in 7 days. | LogsQL `job:syslog*` returned nothing. | Still not delivering on 2026-12-28 (A-13); tracked by nix-mm6.16. |
 | D-5 | `/var/lib/acme` holds directories for `kestra.kube-stack.org` and `windmill.kube-stack.org`, which no declared vhost uses. | `ls /var/lib/acme`. | Stale state, no alerting impact. Exclude from certificate alerts. |
 | D-6 | `/var/lib/dagu/dags/wiki/` exists (empty) but is not declared. `activationScript` removes only `*.yaml`. | `ls`. | Harmless. Drift in the Dagu DAG directory. |
 | D-7 | Containers all report `restart policy: no`, and `podman-*.service` units carry the restart behaviour. Mosquitto has a pull timer but no restart timer, so it keeps running the old image until a manual restart. | `podman inspect`. | Image updates are not applied to Mosquitto. |
@@ -227,7 +233,7 @@ reproduced here (see D-10).
 | EX-5 | `nix-daemon`, `nix-gc`, `nix-optimise`, `fstrim`, `logrotate`, `systemd-tmpfiles-clean`, `nscd`, `systemd-timesyncd`, `systemd-udevd`, `systemd-oomd`, `systemd-logind`, `dbus-broker`, `getty@tty1`, `user@1001` | OS plumbing. A failure surfaces through the generic failed-unit alert (nix-mm6.6) and does not need a dedicated probe. |
 | EX-6 | `restore-*` Dagu DAGs | Manual only. |
 | EX-7 | Stale ACME state for kestra/windmill | See D-5. |
-| EX-8 | Authenticated deep checks (MQTT publish/subscribe, Frigate camera FPS, Home Assistant API) | Need credentials. Out of scope for this story, deferred to nix-mm6.7 with an approved secret path. |
+| EX-8 | Authenticated deep checks (MQTT publish/subscribe, Frigate camera FPS, Home Assistant API) | Need credentials. Out of scope for this story. MQTT login (nix-mm6.32) and Frigate stats (nix-mm6.33) are probed since; Home Assistant is nix-mm6.34. |
 
 ## Hand-off to sibling stories
 
@@ -283,15 +289,23 @@ ssh $FALCON "curl -s $VL/select/logsql/query \
 ssh $FALCON "for h in $VHOSTS; do curl -sk -o /dev/null \
   -w \"\$h %{http_code}\n\" --resolve \$h.kube-stack.org:443:127.0.0.1 \
   https://\$h.kube-stack.org/; done"
-# A-9 certificate expiry (unverified: openssl was unavailable on the host)
-ssh $FALCON "for h in $VHOSTS; do echo | openssl s_client \
-  -connect 127.0.0.1:443 -servername \$h.kube-stack.org 2>/dev/null \
-  | openssl x509 -noout -enddate; done"
+# A-9 certificate expiry (the host has no openssl; curl prints the date)
+ssh $FALCON "for h in $VHOSTS; do printf '%s ' \$h; curl -skv -o /dev/null \
+  --resolve \$h.kube-stack.org:443:127.0.0.1 https://\$h.kube-stack.org/ 2>&1 \
+  | grep 'expire date'; done"
 # A-10 Dagu metrics
 ssh $FALCON 'curl -s http://127.0.0.1:8091/api/v1/metrics \
   | grep -E "^dagu_(dag_runs_total_by_dag|dags_total)"'
-# A-11 Frigate camera health: needs an authenticated Frigate API (unverified)
-# A-12 last success per backup DAG: Dagu UI or `dagu status <dag>` (unverified)
+# A-11 Frigate camera and ffmpeg health (port 5000 exists only in the container)
+ssh $FALCON 'sudo -n podman exec frigate \
+  curl -s http://127.0.0.1:5000/api/stats'
+# A-12 newest successful run (status 4) per DAG. Print only the path: status
+# files can embed environment values.
+ssh $FALCON 'sudo -n sh -c "cd /var/lib/dagu/data/dag-runs; for d in *; do
+  find \$d -name status.jsonl | while read -r f; do
+    tail -n1 \$f | grep -q \"\\\"status\\\":4,\" && echo \$f
+  done | sort -t/ -k3 | tail -n1
+done"'
 # A-13 Omada syslog: confirm devices target <falcon>:10516, then query
 #      LogsQL `job:syslog-omada`
 # A-14 declared timers and containers
@@ -306,19 +320,27 @@ nix develop -c nix eval --json \
 nix develop -c nix eval --raw \
   '.#nixosConfigurations.falcon.config.system.build.toplevel.outPath'
 ssh $FALCON 'readlink /run/current-system'
+# A-16 MQTT pub/sub end to end: a Frigate entity fed over MQTT, such as
+#      Home Assistant `image.backyard_person`, has a recent state
 ```
 
-## Unverified items
+## Resolved unverified items (nix-mm6.22)
 
-| Item | Reason | Command |
+Observed read-only on 2026-12-28, about 22:50 EST. Falcon's running closure
+matched the one evaluated at `7838370e`. Each item is verified or has an owning
+story.
+
+| Item | Result | Evidence or owner |
 | --- | --- | --- |
-| Last-success time of each backup and restore-validation DAG | Only run counts since the last Dagu start were readable | A-12 |
-| Frigate camera and ffmpeg health | Needs an authenticated API | A-11 |
-| MQTT broker functional check | Needs credentials | EX-8 |
-| Whether SNMP is enabled on the UniFi Cloud Gateway Max | Device-side setting. It answered scrapes on 2026-12-24 (D-3) | A-6 |
-| Whether Omada devices send syslog to Falcon | Device-side setting | A-13 |
-| Healthchecks.io and Discord webhook configuration | Secret-backed, deliberately not read | none |
-| Declared-vs-running change set | Needs a closure diff | A-15 |
+| Certificate expiry dates | Verified: all 9 vhost certificates pass verification and expire 2027-03-20 | A-9. Expiry alert: nix-mm6.9 |
+| Last success of each backup and restore-validation DAG | Verified: all 4 backups succeeded 2026-12-28, all 4 validations 2026-12-27 | A-12. Freshness alerts: nix-mm6.11 |
+| Restore-validation depth | Home Assistant checks the last-named archive, not the newest. Omada only checks for non-empty files | nix-mm6.40, nix-mm6.44 |
+| Frigate camera and ffmpeg health | Verified: `backyard` and `doorbell` at 5 of 5 fps, no skipped frames, reconnects or stalls in the last hour; go2rtc streams have producers and consumers | A-11. Continuous stats probe added since by nix-mm6.33 (verified 2026-12-30) |
+| MQTT broker functional check | Verified: probe gets CONNACK, `frigate` client logs in, `image.backyard_person` updated in Home Assistant seconds before the query | A-16. Authenticated login probe added since by nix-mm6.32 (verified 2026-12-30); it does not check publish/subscribe |
+| SNMP on the UniFi Cloud Gateway Max | Verified: `up{job="snmp-gateway"}` is 1, as are the switch and both EAPs | A-6 |
+| Whether Omada devices send syslog to Falcon | Not delivering: one `job=syslog-omada` entry in 7 days, last on 2026-12-22 | nix-mm6.16 |
+| Healthchecks.io and Discord webhook configuration | Configured: heartbeat URLs and all 4 backup `HEALTHCHECKS_URL` values are set, both webhook files are provisioned. No heartbeat failures in 24 h. Checked without reading values | Discord returns HTTP 429 for many attempts: nix-mm6.39 |
+| Declared-vs-running change set | Verified: no difference | A-15 |
 
 ## Alerting architecture and monitoring interfaces (nix-mm6.2)
 
@@ -405,7 +427,8 @@ Constraints:
   (`--store_container_labels=false`). Dashboards or queries that matched
   `name=~"/machine.slice/libpod-.*"` must use container names after deploy.
 - **Drift D-11 (runtime):** an `esphome` container (`modules.esphome`) runs on
-  Falcon but has no row in the matrix above. nix-mm6.21/22 must classify it.
+  Falcon but had no row in the matrix above. Classified as SVC-ESPHOME, C2, in
+  nix-mm6.22; nix-mm6.21 reviews the proposed tier.
 
 Tests (`host-metrics/tests`): enable/disable and neighbour independence,
 loopback binding, anchored collector filters, a build-time run of the exporter
