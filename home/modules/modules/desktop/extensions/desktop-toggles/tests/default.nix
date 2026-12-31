@@ -243,6 +243,32 @@ in {
       js="$(XDG_CURRENT_DESKTOP="niri" "$BIN" json)"
       printf '%s' "$js" | jq -e '.nightlight == true and .nightLightTemp == 4000 and .dnd == true and .idle == true and .zen == true' >/dev/null
 
+      # Quickshell owns notifications: DND goes over IPC and leaves dunstctl alone.
+      cat > "$MOCK_BIN/qs-owner" <<'EOF'
+      #!${pkgs.runtimeShell}
+      echo "qs $*" >> "$MOCK_LOG"
+      [[ "$1 $2 $3 $4" == "ipc call notifications dnd" ]] || exit 0
+      case "$5" in
+        on) echo on > "$MOCK_TMP/qs_dnd" ;;
+        off) echo off > "$MOCK_TMP/qs_dnd" ;;
+        toggle)
+          if [[ "$(cat "$MOCK_TMP/qs_dnd")" == on ]]; then echo off > "$MOCK_TMP/qs_dnd"; else echo on > "$MOCK_TMP/qs_dnd"; fi
+          ;;
+      esac
+      cat "$MOCK_TMP/qs_dnd"
+      EOF
+      chmod +x "$MOCK_BIN/qs-owner"
+      echo off > "$TMP/qs_dnd"
+      export DESKTOP_TOGGLES_QS="$MOCK_BIN/qs-owner"
+      export XDG_CURRENT_DESKTOP="niri"
+      : > "$LOG"
+      "$BIN" dnd toggle
+      [[ "$("$BIN" dnd status)" == "on" ]]
+      "$BIN" dnd off
+      [[ "$("$BIN" dnd status)" == "off" ]]
+      grep -q "qs ipc call osd display .* Do Not Disturb On -1" "$LOG"
+      ! grep -q "dunstctl" "$LOG" || exit 1
+
       touch "$out"
     '';
 }

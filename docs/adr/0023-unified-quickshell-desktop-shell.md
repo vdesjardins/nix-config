@@ -54,7 +54,9 @@ Stage 2.
 - **Typed IPC replaces signal juggling:** `IpcHandler` targets (`shell`, `osd`,
   `notifications`, `widgets`) replace `pkill -RTMIN+N waybar`, `SIGUSR1` Zen
   toggles, and `dunstctl`. PipeWire volume/mic OSDs trigger reactively inside
-  the shell; brightness and toggles call `qs ipc call osd`. `desktop-toggle`
+  the shell, brightness reactively from udev backlight events (so no
+  compositor keybinding has to know about the shell); toggles call
+  `qs ipc call osd`. `desktop-toggle`
   prefers `qs ipc call` and falls back to Waybar/Dunst while coexisting or on
   Hyprland.
 - **Dynamic-theme-ready tokens:** `Theme.qml` loads semantic color and

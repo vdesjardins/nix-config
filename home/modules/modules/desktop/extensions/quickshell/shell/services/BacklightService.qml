@@ -7,7 +7,8 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property bool enabled: Manifest.hasComponent("backlight")
+    readonly property bool widgetEnabled: Manifest.hasComponent("backlight")
+    readonly property bool enabled: widgetEnabled || Manifest.osdEnabled
 
     property bool available: false
     property string device: ""
@@ -17,6 +18,7 @@ Singleton {
     property int _writeGeneration: 0
     property int _readGeneration: 0
     property int _queuedPercent: -1
+    property bool _refreshPending: false
 
     readonly property string brightnessctlBin: {
         const envBin = Quickshell.env("QUICKSHELL_BRIGHTNESSCTL_BIN");
@@ -32,14 +34,17 @@ Singleton {
     function refresh(): void {
         if (!enabled) return;
         if (writeProc.running) return;
-        if (!readProc.running) {
-            root._readGeneration = root._writeGeneration;
-            // Use the same -e4 exponent on read and write so percentages round-trip consistently.
-            readProc.command = root.device.length > 0
-                ? [root.brightnessctlBin, "-m", "-e4", "-d", root.device, "info"]
-                : [root.brightnessctlBin, "-m", "-e4", "-c", "backlight", "info"];
-            readProc.running = true;
+        if (readProc.running) {
+            // The value may change after this read started: read once more.
+            root._refreshPending = true;
+            return;
         }
+        root._readGeneration = root._writeGeneration;
+        // Use the same -e4 exponent on read and write so percentages round-trip consistently.
+        readProc.command = root.device.length > 0
+            ? [root.brightnessctlBin, "-m", "-e4", "-d", root.device, "info"]
+            : [root.brightnessctlBin, "-m", "-e4", "-c", "backlight", "info"];
+        readProc.running = true;
     }
 
     function _flushWrite(): void {
@@ -97,6 +102,10 @@ Singleton {
         }
 
         onExited: (code, _status) => {
+            if (root._refreshPending) {
+                root._refreshPending = false;
+                Qt.callLater(root.refresh);
+            }
             if (code !== 0 && root._readGeneration === root._writeGeneration) {
                 root.available = false;
                 root.device = "";
@@ -119,7 +128,8 @@ Singleton {
     Timer {
         interval: 3000
         repeat: true
-        running: root.enabled
+        // The OSD alone relies on udev events instead of polling.
+        running: root.widgetEnabled
         triggeredOnStart: true
         onTriggered: root.refresh()
     }

@@ -22,7 +22,8 @@ Loader {
         "network": Qt.resolvedUrl("NetworkWidget.qml"),
         "printer": Qt.resolvedUrl("PrinterWidget.qml"),
         "battery": Qt.resolvedUrl("BatteryWidget.qml"),
-        "clock": Qt.resolvedUrl("ClockWidget.qml")
+        "clock": Qt.resolvedUrl("ClockWidget.qml"),
+        "notifications": Qt.resolvedUrl("NotificationsWidget.qml")
     })
 
     readonly property url resolvedSource: {
