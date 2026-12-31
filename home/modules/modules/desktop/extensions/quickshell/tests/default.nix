@@ -52,6 +52,14 @@
           exclusiveZone = false;
           widgets = {
             active-window.enable = false;
+            office-printer = {
+              enable = true;
+              section = "right";
+              order = 60;
+              component = "printer";
+              settings.name = "Brother-HL-3170CDW";
+            };
+            media.settings.ignoredPlayers = ["firefox"];
             custom-badge = {
               section = "center";
               order = 15;
@@ -61,6 +69,21 @@
           };
         };
         theme.name = "tokyo-night-storm";
+      };
+    }
+  ];
+
+  printerByComponent = evalHome [
+    {
+      modules.desktop.extensions.quickshell = {
+        enable = true;
+        bar.widgets.office-printer = {
+          enable = true;
+          section = "right";
+          order = 60;
+          component = "printer";
+          settings.name = "Office";
+        };
       };
     }
   ];
@@ -96,6 +119,7 @@
   quickshellDevPkg = lib.findFirst (p: lib.getName p == "quickshell-dev") null enabled.home.packages;
   qsUnit = enabled.systemd.user.services.quickshell;
   qsUnitEnv = qsUnit.Service.Environment or [];
+  printerUnitEnv = printerByComponent.systemd.user.services.quickshell.Service.Environment or [];
 in {
   systems = lib.platforms.linux;
 
@@ -109,10 +133,24 @@ in {
       && enabled.programs.quickshell.activeConfig == "shell"
       && enabled.programs.quickshell.configs ? shell;
     notificationsOffByDefault = !enabled.modules.desktop.extensions.quickshell.notifications.enable;
+    printerOffByDefault =
+      !enabled.modules.desktop.extensions.quickshell.bar.widgets.printer.enable
+      && !(lib.any (lib.hasPrefix "QUICKSHELL_PRINTER_STATUS_CMD=") qsUnitEnv)
+      && !(lib.any (lib.hasPrefix "QUICKSHELL_CUPS_OPEN_CMD=") qsUnitEnv);
+    printerWiredByComponentName =
+      lib.any (lib.hasPrefix "QUICKSHELL_PRINTER_STATUS_CMD=") printerUnitEnv
+      && lib.any (lib.hasPrefix "QUICKSHELL_CUPS_OPEN_CMD=") printerUnitEnv;
+    # Single store-path values ensure systemd never word-splits launcher commands.
+    systemdEnvHasNoWhitespace =
+      lib.all (entry: builtins.match "[^[:space:]]+" entry != null) qsUnitEnv
+      && lib.all (entry: builtins.match "[^[:space:]]+" entry != null) printerUnitEnv;
     niriOnlySystemdCondition =
       (qsUnit.Unit.ConditionEnvironment or "") == "XDG_CURRENT_DESKTOP=niri"
       && lib.any (lib.hasPrefix "QUICKSHELL_MANIFEST_PATH=") qsUnitEnv
-      && lib.any (lib.hasPrefix "QUICKSHELL_THEME_PATH=") qsUnitEnv;
+      && lib.any (lib.hasPrefix "QUICKSHELL_THEME_PATH=") qsUnitEnv
+      && lib.any (lib.hasPrefix "QUICKSHELL_SYSTEM_STATS_CMD=") qsUnitEnv
+      && lib.any (lib.hasPrefix "QUICKSHELL_BRIGHTNESSCTL_BIN=") qsUnitEnv
+      && lib.any (lib.hasPrefix "QUICKSHELL_BUSCTL_BIN=") qsUnitEnv;
     systemdCanBeDisabled = !(customized.systemd.user.services ? quickshell);
     installsDevHelper = quickshellDevPkg != null;
     coexistsWithWaybarDunstRofi =
@@ -135,16 +173,19 @@ in {
         jq -e '.bar.position == "bottom" and .bar.style == "island" and .bar.exclusiveZone == true' ${shellDir}/manifest.json >/dev/null
         jq -e '.notifications.enable == false' ${shellDir}/manifest.json >/dev/null
         jq -e '([.widgets[] | select(.section == "left") | .id]) == ["workspaces", "active-window"]' ${shellDir}/manifest.json >/dev/null
-        jq -e '([.widgets[] | select(.section == "right") | .id]) == ["media", "audio", "clock"]' ${shellDir}/manifest.json >/dev/null
+        jq -e '([.widgets[] | select(.section == "center") | .id]) == ["system-monitors", "tray", "gamemode"]' ${shellDir}/manifest.json >/dev/null
+        jq -e '([.widgets[] | select(.section == "right") | .id]) == ["media", "audio", "backlight", "network", "battery", "clock"]' ${shellDir}/manifest.json >/dev/null
 
         # Default theme
         jq -e '.name == "tokyo-night" and .fontFamily == "mononoki Nerd Font"' ${shellDir}/theme.json >/dev/null
         jq -e '.colors.surface == "#24283b" and .colors.accent == "#7aa2f7"' ${shellDir}/theme.json >/dev/null
         jq -e '.overrideFile | endswith("/quickshell-shell/theme.json")' ${shellDir}/theme.json >/dev/null
 
-        # Custom manifest: active-window disabled, custom-badge registered with Nix-store path
+        # Custom manifest: active-window disabled, office-printer enabled, ignoredPlayers set, custom-badge registered
         jq -e '.bar.position == "top" and .bar.style == "glassy" and .bar.exclusiveZone == false' ${customShellDir}/manifest.json >/dev/null
         jq -e '(.widgets | map(.id) | index("active-window")) == null' ${customShellDir}/manifest.json >/dev/null
+        jq -e '.widgets[] | select(.id == "office-printer") | .component == "printer" and .section == "right" and .settings.name == "Brother-HL-3170CDW"' ${customShellDir}/manifest.json >/dev/null
+        jq -e '.widgets[] | select(.id == "media") | .settings.ignoredPlayers == ["firefox"]' ${customShellDir}/manifest.json >/dev/null
         jq -e '.widgets[] | select(.id == "custom-badge") | .section == "center" and .settings.label == "demo" and (.component | endswith("CustomBadge.qml"))' ${customShellDir}/manifest.json >/dev/null
         jq -e '.name == "tokyo-night-storm"' ${customShellDir}/theme.json >/dev/null
 
@@ -158,12 +199,145 @@ in {
         set -euo pipefail
         mapfile -t qml_files < <(find ${shellDir} -name '*.qml' | sort)
         test "''${#qml_files[@]}" -gt 0
-        qmllint \
-          -I ${pkgs.quickshell}/lib/qt-6/qml \
-          -I ${shellDir} \
-          -I ${shellDir}/services \
-          --bare \
-          "''${qml_files[@]}"
+
+        lint_args=(
+          -I ${pkgs.qt6.qtdeclarative}/lib/qt-6/qml
+          -I ${pkgs.quickshell}/lib/qt-6/qml
+          -I ${shellDir}
+          -I ${shellDir}/services
+          -I ${shellDir}/components
+          -I ${shellDir}/widgets
+          --import error
+          --unresolved-type error
+          --missing-property error
+        )
+
+        qmllint "''${lint_args[@]}" "''${qml_files[@]}"
+
+        # Negative fixture: verify qmllint actually fails on an unknown property.
+        cat > "$TMPDIR/Broken.qml" <<'EOF'
+        import QtQuick
+        Item {
+            nonExistentPropertyForTest: 42
+        }
+        EOF
+        if qmllint "''${lint_args[@]}" "$TMPDIR/Broken.qml" >/dev/null 2>&1; then
+          echo "expected qmllint to fail on Broken.qml" >&2
+          exit 1
+        fi
+
+        touch "$out"
+      '';
+
+    scripts-tests =
+      pkgs.runCommand "quickshell-scripts-tests" {
+        nativeBuildInputs = [pkgs.python3];
+      } ''
+        set -euo pipefail
+        export PYTHONDONTWRITEBYTECODE=1
+        export QUICKSHELL_SCRIPTS_DIR=${../scripts}
+        python3 -m unittest discover -s ${./.} -p 'test_*.py' -v
+        touch "$out"
+      '';
+
+    startup-smoke =
+      pkgs.runCommand "quickshell-startup-smoke" {
+        nativeBuildInputs = [
+          pkgs.quickshell
+          pkgs.xvfb-run
+          pkgs.jq
+        ];
+      } ''
+        set -euo pipefail
+        mkdir -p "$TMPDIR/run" "$TMPDIR/cache" "$TMPDIR/state"
+
+        run_case() {
+          local label="$1"
+          local manifest_override="$2"
+          local expected_count="$3"
+          local required_widget="$4"
+
+          local case_run="$TMPDIR/run/$label"
+          mkdir -p "$case_run"
+          local log_file="$TMPDIR/$label.log"
+          local status_file="$TMPDIR/$label.status.json"
+
+          xvfb-run -a bash -c '
+            set -euo pipefail
+            export LC_ALL=C.UTF-8
+            export XDG_RUNTIME_DIR="'"$case_run"'"
+            export XDG_CACHE_HOME="'"$TMPDIR/cache"'"
+            export XDG_STATE_HOME="'"$TMPDIR/state"'"
+            export QT_QPA_PLATFORM=xcb
+            export QT_QPA_PLATFORMTHEME=""
+            export QSG_RHI_BACKEND=software
+            export QUICKSHELL_THEME_PATH="'"${shellDir}/theme.json"'"
+            if [ -n "'"$manifest_override"'" ]; then
+              export QUICKSHELL_MANIFEST_PATH="'"$manifest_override"'"
+            else
+              export QUICKSHELL_MANIFEST_PATH="'"${shellDir}/manifest.json"'"
+            fi
+
+            quickshell -n -p "'"${shellDir}"'" >"'"$log_file"'" 2>&1 &
+            qs_pid=$!
+            trap "kill $qs_pid 2>/dev/null || true; wait $qs_pid 2>/dev/null || true" EXIT
+
+            for _ in $(seq 1 60); do
+              if grep -qE "Configuration Loaded|Failed to load configuration" "'"$log_file"'" 2>/dev/null; then
+                break
+              fi
+              sleep 0.1
+            done
+
+            if ! grep -q "Configuration Loaded" "'"$log_file"'"; then
+              cat "'"$log_file"'" >&2
+              exit 1
+            fi
+
+            sleep 0.3
+            if ! quickshell ipc --pid "$qs_pid" call shell status 2>"'"$status_file.err"'" | grep -E "^\\{" | tail -n 1 >"'"$status_file"'"; then
+              cat "'"$log_file"'" >&2
+              cat "'"$status_file.err"'" >&2
+              exit 1
+            fi
+          '
+
+          if ! jq -e ".theme == \"tokyo-night\" and .widgetCount == $expected_count" "$status_file" >/dev/null; then
+            echo "=== status ($label) ===" >&2
+            cat "$status_file" >&2
+            echo "=== log ($label) ===" >&2
+            cat "$log_file" >&2
+            exit 1
+          fi
+          jq -e --arg w "$required_widget" '.visibleWidgets | any(endswith(":" + $w))' "$status_file" >/dev/null
+        }
+
+        # Default manifest: loads cleanly and always-on widgets (clock, system-monitors, audio, network) are visible.
+        run_case "default" "" 11 "clock"
+        jq -e '.visibleWidgets | any(endswith(":system-monitors"))' "$TMPDIR/default.status.json" >/dev/null
+        jq -e '.visibleWidgets | any(endswith(":audio"))' "$TMPDIR/default.status.json" >/dev/null
+        jq -e '.visibleWidgets | any(endswith(":network"))' "$TMPDIR/default.status.json" >/dev/null
+
+        # Clock-only manifest: only 1 widget is registered and visible.
+        cat > "$TMPDIR/clock-only.json" <<'EOF'
+        {
+          "version": 1,
+          "notifications": { "enable": false },
+          "bar": { "position": "bottom", "style": "island", "height": 52, "exclusiveZone": true },
+          "widgets": [
+            { "id": "clock", "section": "right", "order": 90, "component": "clock", "settings": { "showSeconds": true, "showUtc": true } }
+          ]
+        }
+        EOF
+        run_case "clock-only" "$TMPDIR/clock-only.json" 1 "clock"
+
+        # Verify disabled widgets did not initialize MPRIS, PipeWire, SNI, UPower, or NetworkManager.
+        if grep -qE "quickshell\.service\.(mpris|pipewire|sni|upower|powerprofiles)|quickshell\.network" "$TMPDIR/clock-only.log"; then
+          echo "unexpected backend initialization in clock-only manifest:" >&2
+          cat "$TMPDIR/clock-only.log" >&2
+          exit 1
+        fi
+
         touch "$out"
       '';
 
