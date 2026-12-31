@@ -20,7 +20,7 @@ IslandPill {
         return title.length > 0 ? title : appId;
     }
 
-    visible: displayTitle.length > 0
+    readonly property bool widgetVisible: displayTitle.length > 0
     hovered: winMouse.containsMouse
 
     RowLayout {

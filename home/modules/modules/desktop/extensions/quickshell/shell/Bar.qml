@@ -36,17 +36,17 @@ PanelWindow {
             ColorAnimation { duration: 160; easing.type: Easing.OutCubic }
         }
 
-        RowLayout {
+        Item {
             anchors.fill: parent
             anchors.leftMargin: 12
             anchors.rightMargin: 12
             anchors.topMargin: 6
             anchors.bottomMargin: 6
-            spacing: Theme.spacing
 
             RowLayout {
                 id: leftSection
-                Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.spacing
 
                 Repeater {
@@ -61,11 +61,10 @@ PanelWindow {
                 }
             }
 
-            Item { Layout.fillWidth: true }
-
+            // Keep center section fixed to the monitor center (matching Waybar's fixed-center).
             RowLayout {
                 id: centerSection
-                Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
+                anchors.centerIn: parent
                 spacing: Theme.spacing
 
                 Repeater {
@@ -80,11 +79,10 @@ PanelWindow {
                 }
             }
 
-            Item { Layout.fillWidth: true }
-
             RowLayout {
                 id: rightSection
-                Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: Theme.spacing
 
                 Repeater {

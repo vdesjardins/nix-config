@@ -30,7 +30,7 @@ Singleton {
     property color warning: "#e0af68"
     property color danger: "#f7768e"
     property color urgent: "#db4b4b"
-    property color onAccent: "#1a1b26"
+    property color accentForeground: "#1a1b26"
 
     readonly property real pillOpacity: {
         if (barStyle === "glassy") return 0.72;
@@ -82,7 +82,7 @@ Singleton {
         if (colors.warning) root.warning = colors.warning;
         if (colors.danger) root.danger = colors.danger;
         if (colors.urgent) root.urgent = colors.urgent;
-        if (colors.onAccent) root.onAccent = colors.onAccent;
+        if (colors.onAccent) root.accentForeground = colors.onAccent;
     }
 
     function reload(): void {

@@ -21,9 +21,9 @@ IslandPill {
         root.ignoredWorkspaces
     )
 
+    readonly property bool widgetVisible: monitorWorkspaces.length > 0 || !NiriService.connected
     horizontalPadding: 6
     verticalPadding: 4
-    visible: monitorWorkspaces.length > 0 || !NiriService.connected
 
     function labelForWorkspace(ws: var): string {
         if (!ws) return "";
@@ -69,7 +69,7 @@ IslandPill {
                     anchors.centerIn: parent
                     text: root.labelForWorkspace(wsButton.modelData)
                     color: (wsButton.isFocused || wsButton.isUrgent || wsMouse.containsMouse)
-                        ? Theme.onAccent
+                        ? Theme.accentForeground
                         : (wsButton.isActive ? Theme.text : Theme.textMuted)
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.iconSize

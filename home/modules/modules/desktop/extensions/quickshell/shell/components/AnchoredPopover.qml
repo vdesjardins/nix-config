@@ -16,15 +16,22 @@ PopupWindow {
     color: "transparent"
     grabFocus: true
 
+    onClosed: root.dismissed()
+    Component.onDestruction: {
+        if (visible) root.dismissed();
+    }
+
     implicitWidth: card.implicitWidth + 16
     implicitHeight: card.implicitHeight + 16
 
+    // qmllint disable missing-property unresolved-type
     anchor.item: root.anchorItem
     anchor.edges: root.isTopBar ? Edges.Bottom : Edges.Top
     anchor.gravity: root.isTopBar ? Edges.Bottom : Edges.Top
     anchor.margins.top: root.isTopBar ? 8 : 0
     anchor.margins.bottom: root.isTopBar ? 0 : 8
     anchor.adjustment: PopupAdjustment.Slide
+    // qmllint enable missing-property unresolved-type
 
     Rectangle {
         id: card

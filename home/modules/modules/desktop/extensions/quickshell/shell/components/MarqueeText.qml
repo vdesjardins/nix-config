@@ -16,14 +16,26 @@ Item {
 
     readonly property bool overflows: primaryLabel.implicitWidth > maxWidth
     readonly property real travelDistance: primaryLabel.implicitWidth + gap
+    readonly property bool shouldAnimate: visible && overflows && !paused
 
     implicitWidth: Math.min(primaryLabel.implicitWidth, maxWidth)
     implicitHeight: primaryLabel.implicitHeight
     clip: true
 
-    onTextChanged: {
+    function resetScroll(): void {
+        marqueeAnim.stop();
         scrollTrack.x = 0;
-        marqueeAnim.restart();
+        if (root.shouldAnimate) {
+            marqueeAnim.start();
+        }
+    }
+
+    onTextChanged: resetScroll()
+    onOverflowsChanged: {
+        if (!overflows) {
+            marqueeAnim.stop();
+            scrollTrack.x = 0;
+        }
     }
 
     Item {
@@ -36,6 +48,7 @@ Item {
             id: primaryLabel
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
+            textFormat: Text.PlainText
             color: root.color
             font.family: root.fontFamily
             font.pixelSize: root.fontSize
@@ -49,6 +62,7 @@ Item {
             x: primaryLabel.implicitWidth + root.gap
             anchors.verticalCenter: parent.verticalCenter
             text: root.text
+            textFormat: Text.PlainText
             color: root.color
             font.family: root.fontFamily
             font.pixelSize: root.fontSize
@@ -58,7 +72,7 @@ Item {
 
         SequentialAnimation {
             id: marqueeAnim
-            running: root.visible && root.overflows && !root.paused
+            running: root.shouldAnimate
             loops: Animation.Infinite
 
             PauseAnimation { duration: 1400 }

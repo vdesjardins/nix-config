@@ -22,6 +22,22 @@ Singleton {
     readonly property bool sourceMuted: hasSource ? Boolean(source.audio.muted) : true
     readonly property string sourceName: hasSource ? (source.nickname || source.description || source.name || "Input") : "No Input"
 
+    // Enumerate candidate sinks/sources using constant identity/type properties so
+    // unbound non-default PipeWire nodes are still selectable in the device switcher.
+    readonly property var sinks: {
+        // qmllint disable missing-property
+        const all = (Pipewire.nodes && Pipewire.nodes.values) ? Pipewire.nodes.values : [];
+        // qmllint enable missing-property
+        return all.filter(n => n && !n.isStream && n.isSink && ((n.type & PwNodeType.AudioSink) === PwNodeType.AudioSink));
+    }
+
+    readonly property var sources: {
+        // qmllint disable missing-property
+        const all = (Pipewire.nodes && Pipewire.nodes.values) ? Pipewire.nodes.values : [];
+        // qmllint enable missing-property
+        return all.filter(n => n && !n.isStream && !n.isSink && ((n.type & PwNodeType.AudioSource) === PwNodeType.AudioSource));
+    }
+
     readonly property string sinkIcon: {
         if (!hasSink || sinkMuted) return "󰖁";
         if (sinkVolume < 0.34) return "󰕿";
@@ -30,6 +46,11 @@ Singleton {
     }
 
     readonly property string sourceIcon: (!hasSource || sourceMuted) ? "󰍭" : "󰍬"
+
+    function nodeLabel(node: var): string {
+        if (!node) return "Unknown";
+        return node.nickname || node.description || node.name || "Audio Device";
+    }
 
     function setSinkVolume(value: real, maxVolume: real): void {
         if (!hasSink) return;
@@ -52,9 +73,23 @@ Singleton {
         source.audio.volume = Math.max(0, Math.min(cap, value));
     }
 
+    function stepSourceVolume(delta: real, maxVolume: real): void {
+        setSourceVolume(sourceVolume + delta, maxVolume);
+    }
+
     function toggleSourceMute(): void {
         if (!hasSource) return;
         source.audio.muted = !source.audio.muted;
+    }
+
+    function setDefaultSink(node: var): void {
+        if (!node) return;
+        Pipewire.preferredDefaultAudioSink = node;
+    }
+
+    function setDefaultSource(node: var): void {
+        if (!node) return;
+        Pipewire.preferredDefaultAudioSource = node;
     }
 
     PwObjectTracker {
