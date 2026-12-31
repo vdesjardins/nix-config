@@ -9,19 +9,20 @@
   f12
 )
 
-(defvar hrm-repress 175 hrm-hold 200 thumb-hold 180)
+(defvar hrm-repress 175 hrm-hold 170 thumb-hold 180)
 
 (defalias
-  ;; Same-hand rolls tap; opposite-hand chords can resolve on key release.
-  ma (tap-hold-release-keys $hrm-repress $hrm-hold a lmet (q w e r t a s d f g z x c v b lalt lmet spc))
-  ms (tap-hold-release-keys $hrm-repress $hrm-hold s lalt (q w e r t a s d f g z x c v b lalt lmet spc))
-  md (tap-hold-release-keys $hrm-repress $hrm-hold d lctl (q w e r t a s d f g z x c v b lalt lmet spc))
-  mf (tap-hold-release-keys $hrm-repress $hrm-hold f lsft (q w e r t a s d f g z x c v b lalt lmet spc))
+  ;; Same-hand rolls tap, but home-row mods are left out of each other's lists so
+  ;; they can be pressed together (for example Ctrl+Cmd+Q on one hand).
+  ma (tap-hold-release-keys $hrm-repress $hrm-hold a lmet (q w e r t g z x c v b lalt lmet spc))
+  ms (tap-hold-release-keys $hrm-repress $hrm-hold s lalt (q w e r t g z x c v b lalt lmet spc))
+  md (tap-hold-release-keys $hrm-repress $hrm-hold d lctl (q w e r t g z x c v b lalt lmet spc))
+  mf (tap-hold-release-keys $hrm-repress $hrm-hold f lsft (q w e r t g z x c v b lalt lmet spc))
   mx (tap-hold-release-keys $hrm-repress $hrm-hold x ralt (q w e r t a s d f g z x c v b lalt lmet spc))
-  mj (tap-hold-release-keys $hrm-repress $hrm-hold j rsft (y u i o p h j k l ; n m , . / rmet ralt ret))
-  mk (tap-hold-release-keys $hrm-repress $hrm-hold k rctl (y u i o p h j k l ; n m , . / rmet ralt ret))
-  ml (tap-hold-release-keys $hrm-repress $hrm-hold l lalt (y u i o p h j k l ; n m , . / rmet ralt ret))
-  mquot (tap-hold-release-keys $hrm-repress $hrm-hold ' rmet (y u i o p h j k l ; n m , . / rmet ralt ret))
+  mj (tap-hold-release-keys $hrm-repress $hrm-hold j rsft (y u i o p h n m , . / rmet ralt ret))
+  mk (tap-hold-release-keys $hrm-repress $hrm-hold k rctl (y u i o p h n m , . / rmet ralt ret))
+  ml (tap-hold-release-keys $hrm-repress $hrm-hold l lalt (y u i o p h n m , . / rmet ralt ret))
+  mquot (tap-hold-release-keys $hrm-repress $hrm-hold ' rmet (y u i o p h n m , . / rmet ralt ret))
   mdot (tap-hold-release-keys $hrm-repress $hrm-hold . ralt (y u i o p h j k l ; n m , . / rmet ralt ret))
 
   ;; A roll off Space should type a space, not fire an arrow key.

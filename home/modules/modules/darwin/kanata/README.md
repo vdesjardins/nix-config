@@ -55,7 +55,8 @@ The physical Escape, Tab, Backspace, Control and Shift keys remain available.
    sudo "$kanata_bin" --release-grab-on-lock --cfg "$layout"
    ```
 
-3. In a scratch document, on **each keyboard**, check taps, fast same-hand
+3. In a scratch document, on **each keyboard**, check taps, modifier chords,
+   fast same-hand
    rolls, opposite-hand modifier shortcuts, then each of the six layers.
    Verify arrow repeat, Command clipboard shortcuts, mouse movement/click/drag
    and scroll, media keys, digits and shifted symbols, and that releasing a
@@ -64,7 +65,7 @@ The physical Escape, Tab, Backspace, Control and Shift keys remain available.
    run; exit the foreground process before starting launchd.
 
 4. Tune `defvar` in `kanata.kbd` and repeat the drills. The initial home-row
-   hold is 200 ms (matching `TAPPING_TERM 200`) and double-tap repeat window is
+   hold is 170 ms and double-tap repeat window is
    175 ms. Make the hold longer if ordinary typing produces mods; shorter if
    intentional holds feel late.
    Thumb layers wait 180 ms to avoid accidental activation from rolls off
