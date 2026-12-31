@@ -5,6 +5,8 @@
   ...
 }: let
   cfg = config.services.miryoku-kanata;
+  kanataBin = lib.getExe pkgs.kanata;
+  kanataCfg = "${../../../../home/modules/modules/darwin/kanata/kanata.kbd}";
   driver = pkgs.kanata.darwinDriver;
   managerApp = "/Applications/.Karabiner-VirtualHIDDevice-Manager.app";
   managerBin = "${managerApp}/Contents/MacOS/Karabiner-VirtualHIDDevice-Manager";
@@ -23,10 +25,10 @@ in {
         Label = "org.nixos.miryoku-kanata";
         # Invoke kanata directly (not via /bin/sh) so macOS TCC matches this binary.
         ProgramArguments = [
-          (lib.getExe pkgs.kanata)
+          kanataBin
           "--release-grab-on-lock"
           "--cfg"
-          "${../../../../home/modules/modules/darwin/kanata/kanata.kbd}"
+          kanataCfg
         ];
         # Started by miryoku-kanata-boot after /nix/store mounts; emergency exit stays stopped.
         RunAtLoad = false;
@@ -42,11 +44,27 @@ in {
           "-c"
           ''/bin/wait4path /nix/store && /bin/wait4path "/Library/Application Support/org.pqrs/tmp/rootonly" && exec /bin/launchctl kickstart system/org.nixos.miryoku-kanata''
         ];
+        # Tie plist content to the kanata binary and layout so nix-darwin reloads this job on updates.
+        EnvironmentVariables = {
+          KANATA_BIN = kanataBin;
+          KANATA_CFG = kanataCfg;
+        };
         RunAtLoad = true;
         KeepAlive = false;
         StandardOutPath = "/var/log/miryoku-kanata-boot.log";
         StandardErrorPath = "/var/log/miryoku-kanata-boot.log";
       };
+
+      # nix-darwin activates launchDaemons in lexicographical plist order, so
+      # org.nixos.miryoku-kanata-boot.plist ('-') runs before org.nixos.miryoku-kanata.plist ('.').
+      # Kickstart the boot job after launchd activation whenever the kanata plist changed.
+      system.activationScripts.postActivation.text = lib.mkAfter ''
+        if ! cmp -s \
+          /run/current-system/Library/LaunchDaemons/org.nixos.miryoku-kanata.plist \
+          /Library/LaunchDaemons/org.nixos.miryoku-kanata.plist 2>/dev/null; then
+          /bin/launchctl kickstart -k system/org.nixos.miryoku-kanata-boot
+        fi
+      '';
     })
 
     (lib.mkIf cfg.driver.enable {
@@ -73,6 +91,10 @@ in {
           managerBin
           "activate"
         ];
+        # Tie plist content to the DriverKit package so nix-darwin re-runs activate on driver updates.
+        EnvironmentVariables = {
+          KANATA_DRIVER = "${driver}";
+        };
         RunAtLoad = true;
         KeepAlive = false;
         StandardOutPath = "/var/log/miryoku-kanata-vhid-manager.log";
