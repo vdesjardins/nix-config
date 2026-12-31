@@ -3,3 +3,8 @@ singleton Manifest 1.0 Manifest.qml
 singleton NiriService 1.0 NiriService.qml
 singleton MediaService 1.0 MediaService.qml
 singleton AudioService 1.0 AudioService.qml
+singleton SystemService 1.0 SystemService.qml
+singleton BacklightService 1.0 BacklightService.qml
+singleton BatteryService 1.0 BatteryService.qml
+singleton NetworkService 1.0 NetworkService.qml
+singleton PrinterService 1.0 PrinterService.qml

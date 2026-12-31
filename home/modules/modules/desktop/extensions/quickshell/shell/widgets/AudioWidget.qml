@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import "../components"
 import "../services"
 
@@ -10,11 +11,13 @@ IslandPill {
     property string screenName: ""
     property var shellState: null
 
+    readonly property string widgetId: (widgetConfig && widgetConfig.id) ? String(widgetConfig.id) : "audio"
     readonly property var settings: (widgetConfig && widgetConfig.settings) ? widgetConfig.settings : ({})
     readonly property real step: Number(settings.step || 0.05)
     readonly property real maxVolume: Number(settings.maxVolume || 1.5)
+    readonly property string mixerCmd: Quickshell.env("QUICKSHELL_MIXER_CMD") || ""
     readonly property bool popoverOpen: Boolean(
-        shellState && shellState.activePopoverId === "audio" && shellState.activePopoverScreen === root.screenName
+        shellState && shellState.activePopoverId === root.widgetId && shellState.activePopoverScreen === root.screenName
     )
 
     hovered: audioMouse.containsMouse
@@ -63,7 +66,7 @@ IslandPill {
         onClicked: mouse => {
             if (mouse.button === Qt.LeftButton) {
                 if (root.shellState) {
-                    root.shellState.togglePopover("audio", root.screenName);
+                    root.shellState.togglePopover(root.widgetId, root.screenName, "audio");
                 }
             } else if (mouse.button === Qt.MiddleButton) {
                 AudioService.toggleSinkMute();
@@ -83,11 +86,11 @@ IslandPill {
         anchorItem: root
         visible: root.popoverOpen
         onDismissed: {
-            if (root.shellState) root.shellState.closePopovers();
+            if (root.shellState) root.shellState.closePopover(root.widgetId, root.screenName);
         }
 
         ColumnLayout {
-            width: 300
+            width: 310
             spacing: 12
 
             RowLayout {
@@ -103,11 +106,32 @@ IslandPill {
 
                 Item { Layout.fillWidth: true }
 
-                Text {
-                    text: AudioService.ready ? "ready" : "connecting"
-                    color: AudioService.ready ? Theme.success : Theme.textMuted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize - 2
+                Rectangle {
+                    visible: root.mixerCmd.length > 0
+                    implicitWidth: mixerBtnLabel.implicitWidth + 14
+                    implicitHeight: 24
+                    radius: Theme.radius - 2
+                    color: mixerMouse.containsMouse ? Theme.surfaceHover : Theme.surfaceElevated
+
+                    Text {
+                        id: mixerBtnLabel
+                        anchors.centerIn: parent
+                        text: "Mixer"
+                        color: Theme.accentSecondary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSize - 2
+                    }
+
+                    MouseArea {
+                        id: mixerMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (root.shellState) root.shellState.closePopovers();
+                            SystemService.launchCommand(root.mixerCmd);
+                        }
+                    }
                 }
             }
 
@@ -145,6 +169,7 @@ IslandPill {
                     Text {
                         Layout.fillWidth: true
                         text: AudioService.sinkName
+                        textFormat: Text.PlainText
                         color: Theme.text
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize - 1
@@ -159,36 +184,92 @@ IslandPill {
                     }
                 }
 
-                Rectangle {
-                    id: sinkTrack
+                Slider {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 10
-                    radius: 5
-                    color: Theme.surfaceElevated
+                    from: 0
+                    to: root.maxVolume
+                    stepSize: root.step
+                    value: AudioService.sinkVolume
+                    interactive: AudioService.hasSink
+                    fillColor: AudioService.sinkMuted ? Theme.danger : Theme.accent
+                    onMoved: newValue => AudioService.setSinkVolume(newValue, root.maxVolume)
+                }
 
-                    Rectangle {
-                        height: parent.height
-                        radius: parent.radius
-                        color: AudioService.sinkMuted ? Theme.danger : Theme.accent
-                        width: Math.max(0, Math.min(parent.width, parent.width * (AudioService.sinkVolume / root.maxVolume)))
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
 
-                        Behavior on width {
-                            NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
+                    Repeater {
+                        model: [0.25, 0.5, 0.75, 1.0]
+
+                        delegate: Rectangle {
+                            id: volPreset
+                            required property real modelData
+                            readonly property bool activePreset: !AudioService.sinkMuted && Math.abs(AudioService.sinkVolume - modelData) <= 0.02
+
+                            Layout.fillWidth: true
+                            implicitHeight: 24
+                            radius: Theme.radius - 3
+                            color: activePreset ? Theme.accent : (presetMouse.containsMouse ? Theme.surfaceHover : Theme.surfaceElevated)
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: Math.round(volPreset.modelData * 100) + "%"
+                                color: volPreset.activePreset ? Theme.accentForeground : Theme.text
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize - 2
+                            }
+
+                            MouseArea {
+                                id: presetMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: AudioService.setSinkVolume(volPreset.modelData, root.maxVolume)
+                            }
                         }
                     }
+                }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onPressed: mouse => updateSink(mouse.x)
-                        onPositionChanged: mouse => {
-                            if (pressed) updateSink(mouse.x);
-                        }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: AudioService.sinks.length > 1
+                    spacing: 3
 
-                        function updateSink(xPos: real): void {
-                            if (sinkTrack.width <= 0) return;
-                            const ratio = Math.max(0, Math.min(1, xPos / sinkTrack.width));
-                            AudioService.setSinkVolume(ratio * root.maxVolume, root.maxVolume);
+                    Repeater {
+                        model: AudioService.sinks
+
+                        delegate: Rectangle {
+                            id: sinkChoice
+                            required property var modelData
+                            readonly property bool isCurrent: AudioService.sink && modelData.id === AudioService.sink.id
+
+                            Layout.fillWidth: true
+                            implicitHeight: 24
+                            radius: Theme.radius - 3
+                            color: isCurrent ? Theme.surfaceHover : (sinkChoiceMouse.containsMouse ? Theme.surfaceElevated : "transparent")
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                text: (sinkChoice.isCurrent ? "✓ " : "  ") + AudioService.nodeLabel(sinkChoice.modelData)
+                                textFormat: Text.PlainText
+                                color: sinkChoice.isCurrent ? Theme.accent : Theme.textMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize - 2
+                                elide: Text.ElideRight
+                            }
+
+                            MouseArea {
+                                id: sinkChoiceMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: AudioService.setDefaultSink(sinkChoice.modelData)
+                            }
                         }
                     }
                 }
@@ -198,6 +279,12 @@ IslandPill {
                 Layout.fillWidth: true
                 visible: AudioService.hasSource
                 spacing: 6
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: Theme.border
+                }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -229,6 +316,7 @@ IslandPill {
                     Text {
                         Layout.fillWidth: true
                         text: AudioService.sourceName
+                        textFormat: Text.PlainText
                         color: Theme.text
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSize - 1
@@ -243,36 +331,56 @@ IslandPill {
                     }
                 }
 
-                Rectangle {
-                    id: sourceTrack
+                Slider {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 10
-                    radius: 5
-                    color: Theme.surfaceElevated
+                    from: 0
+                    to: root.maxVolume
+                    stepSize: root.step
+                    value: AudioService.sourceVolume
+                    interactive: AudioService.hasSource
+                    fillColor: AudioService.sourceMuted ? Theme.danger : Theme.accentSecondary
+                    onMoved: newValue => AudioService.setSourceVolume(newValue, root.maxVolume)
+                }
 
-                    Rectangle {
-                        height: parent.height
-                        radius: parent.radius
-                        color: AudioService.sourceMuted ? Theme.danger : Theme.accentSecondary
-                        width: Math.max(0, Math.min(parent.width, parent.width * (AudioService.sourceVolume / root.maxVolume)))
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: AudioService.sources.length > 1
+                    spacing: 3
 
-                        Behavior on width {
-                            NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
-                        }
-                    }
+                    Repeater {
+                        model: AudioService.sources
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onPressed: mouse => updateSource(mouse.x)
-                        onPositionChanged: mouse => {
-                            if (pressed) updateSource(mouse.x);
-                        }
+                        delegate: Rectangle {
+                            id: srcChoice
+                            required property var modelData
+                            readonly property bool isCurrent: AudioService.source && modelData.id === AudioService.source.id
 
-                        function updateSource(xPos: real): void {
-                            if (sourceTrack.width <= 0) return;
-                            const ratio = Math.max(0, Math.min(1, xPos / sourceTrack.width));
-                            AudioService.setSourceVolume(ratio * root.maxVolume, root.maxVolume);
+                            Layout.fillWidth: true
+                            implicitHeight: 24
+                            radius: Theme.radius - 3
+                            color: isCurrent ? Theme.surfaceHover : (srcChoiceMouse.containsMouse ? Theme.surfaceElevated : "transparent")
+
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                text: (srcChoice.isCurrent ? "✓ " : "  ") + AudioService.nodeLabel(srcChoice.modelData)
+                                textFormat: Text.PlainText
+                                color: srcChoice.isCurrent ? Theme.accentSecondary : Theme.textMuted
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSize - 2
+                                elide: Text.ElideRight
+                            }
+
+                            MouseArea {
+                                id: srcChoiceMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: AudioService.setDefaultSource(srcChoice.modelData)
+                            }
                         }
                     }
                 }

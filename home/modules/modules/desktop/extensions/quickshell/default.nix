@@ -52,6 +52,67 @@
     }) (lib.filterAttrs (_: widget: widget.enable) cfg.bar.widgets)
   );
 
+  hasComponent = comp: lib.any (w: w.component == comp) enabledWidgets;
+  widgetsOf = comp: lib.filter (w: w.component == comp) enabledWidgets;
+  hasConflictingSettings = comp: key: let
+    vals = lib.unique (map (w: w.settings.${key} or null) (widgetsOf comp));
+  in
+    lib.length vals > 1;
+
+  needsSystemStats = hasComponent "system-monitors" || hasComponent "network";
+  needsSystemMonitors = hasComponent "system-monitors";
+  needsBacklight = hasComponent "backlight";
+  needsBusctl = hasComponent "gamemode" || hasComponent "battery";
+  needsAudio = hasComponent "audio";
+  needsPrinter = hasComponent "printer";
+
+  systemStatsCmd = pkgs.writeShellApplication {
+    name = "quickshell-system-stats";
+    runtimeInputs = [
+      pkgs.python3
+      pkgs.iproute2
+      pkgs.wirelesstools
+    ];
+    text = ''
+      exec ${lib.getExe pkgs.python3} ${./scripts/system-stats.py} "$@"
+    '';
+  };
+
+  printerPython = pkgs.python3.withPackages (ps: [ps.pycups]);
+  printerStatusCmd = pkgs.writeShellScript "quickshell-printer-status" ''
+    exec ${lib.getExe printerPython} ${./scripts/printer-status.py} "$@"
+  '';
+
+  # Wrap each multi-argument action in a single store-path executable so systemd
+  # Environment= lines never contain spaces that would be word-split.
+  mkBtopLauncher = name: sortBy: let
+    inner = pkgs.writeShellScript "quickshell-btop-${name}-inner" ''
+      tmpconf="$(mktemp)"
+      trap 'rm -f "$tmpconf"' EXIT
+      if [ -f "$HOME/.config/btop/btop.conf" ]; then
+        grep -vE '^[[:space:]]*(proc_sorting|proc_reversed)[[:space:]]*=' "$HOME/.config/btop/btop.conf" > "$tmpconf" || true
+      fi
+      printf 'proc_sorting = "%s"\nproc_reversed = False\n' ${lib.escapeShellArg sortBy} >> "$tmpconf"
+      # Run without exec so the EXIT trap cleans up tmpconf when btop exits.
+      ${lib.getExe pkgs.btop} -c "$tmpconf"
+    '';
+  in
+    pkgs.writeShellScript "quickshell-btop-${name}" ''
+      exec ${lib.getExe pkgs.ghostty} --class=org.my.btop -e ${inner}
+    '';
+
+  btopCpuCmd = mkBtopLauncher "cpu" "cpu lazy";
+  btopMemCmd = mkBtopLauncher "memory" "memory";
+  fileManagerCmd = lib.getExe pkgs.thunar;
+  mixerCmd = lib.getExe pkgs.pwvucontrol;
+  brightnessctlBin = lib.getExe pkgs.brightnessctl;
+  busctlBin = lib.getExe' pkgs.systemd "busctl";
+  cupsOpenCmd = pkgs.writeShellScript "quickshell-cups-open" (
+    if config.programs.firefox.enable
+    then ''exec ${lib.getExe config.programs.firefox.finalPackage} --new-window http://localhost:631/jobs/''
+    else ''exec ${lib.getExe' pkgs.xdg-utils "xdg-open"} http://localhost:631/jobs/''
+  );
+
   manifestData = {
     version = 1;
     notifications = {
@@ -71,11 +132,31 @@
   themeFile = pkgs.writeText "quickshell-theme.json" (builtins.toJSON themeData);
 
   shellConfigDir = pkgs.runCommandLocal "quickshell-shell-config" {} ''
-    mkdir -p "$out"
+    mkdir -p "$out/scripts"
     cp -r ${./shell}/* "$out/"
+    cp -r ${./scripts}/* "$out/scripts/"
     ln -s ${manifestFile} "$out/manifest.json"
     ln -s ${themeFile} "$out/theme.json"
   '';
+
+  helperEnv =
+    [
+      "QUICKSHELL_MANIFEST_PATH=${manifestFile}"
+      "QUICKSHELL_THEME_PATH=${themeFile}"
+    ]
+    ++ lib.optional needsSystemStats "QUICKSHELL_SYSTEM_STATS_CMD=${lib.getExe systemStatsCmd}"
+    ++ lib.optional needsBacklight "QUICKSHELL_BRIGHTNESSCTL_BIN=${brightnessctlBin}"
+    ++ lib.optional needsBusctl "QUICKSHELL_BUSCTL_BIN=${busctlBin}"
+    ++ lib.optionals needsSystemMonitors [
+      "QUICKSHELL_BTOP_CPU_CMD=${btopCpuCmd}"
+      "QUICKSHELL_BTOP_MEM_CMD=${btopMemCmd}"
+      "QUICKSHELL_FILE_MANAGER_CMD=${fileManagerCmd}"
+    ]
+    ++ lib.optional needsAudio "QUICKSHELL_MIXER_CMD=${mixerCmd}"
+    ++ lib.optionals needsPrinter [
+      "QUICKSHELL_PRINTER_STATUS_CMD=${printerStatusCmd}"
+      "QUICKSHELL_CUPS_OPEN_CMD=${cupsOpenCmd}"
+    ];
 
   quickshellDev = pkgs.writeShellApplication {
     name = "quickshell-dev";
@@ -87,6 +168,19 @@
       export QUICKSHELL_BIN="${lib.getExe cfg.package}"
       export QUICKSHELL_DEFAULT_MANIFEST="${manifestFile}"
       export QUICKSHELL_DEFAULT_THEME="${themeFile}"
+      ${lib.optionalString needsSystemStats ''export QUICKSHELL_SYSTEM_STATS_CMD="${lib.getExe systemStatsCmd}"''}
+      ${lib.optionalString needsBacklight ''export QUICKSHELL_BRIGHTNESSCTL_BIN="${brightnessctlBin}"''}
+      ${lib.optionalString needsBusctl ''export QUICKSHELL_BUSCTL_BIN="${busctlBin}"''}
+      ${lib.optionalString needsSystemMonitors ''
+        export QUICKSHELL_BTOP_CPU_CMD="${btopCpuCmd}"
+        export QUICKSHELL_BTOP_MEM_CMD="${btopMemCmd}"
+        export QUICKSHELL_FILE_MANAGER_CMD="${fileManagerCmd}"
+      ''}
+      ${lib.optionalString needsAudio ''export QUICKSHELL_MIXER_CMD="${mixerCmd}"''}
+      ${lib.optionalString needsPrinter ''
+        export QUICKSHELL_PRINTER_STATUS_CMD="${printerStatusCmd}"
+        export QUICKSHELL_CUPS_OPEN_CMD="${cupsOpenCmd}"
+      ''}
       export QUICKSHELL_DEFAULT_SOURCE="${
         if cfg.dev.sourceDir != null
         then cfg.dev.sourceDir
@@ -277,6 +371,21 @@ in {
   };
 
   config = mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = !(hasConflictingSettings "printer" "name");
+        message = "modules.desktop.extensions.quickshell: multiple enabled printer widgets cannot specify different settings.name values.";
+      }
+      {
+        assertion = !(hasConflictingSettings "system-monitors" "diskPath");
+        message = "modules.desktop.extensions.quickshell: multiple enabled system-monitors widgets cannot specify different settings.diskPath values.";
+      }
+      {
+        assertion = !(hasConflictingSettings "media" "player") && !(hasConflictingSettings "media" "ignoredPlayers");
+        message = "modules.desktop.extensions.quickshell: multiple enabled media widgets cannot specify conflicting player or ignoredPlayers settings.";
+      }
+    ];
+
     modules.desktop.extensions.quickshell.bar.widgets = {
       workspaces = {
         enable = mkDefault true;
@@ -312,6 +421,40 @@ in {
         };
       };
 
+      system-monitors = {
+        enable = mkDefault true;
+        section = mkDefault "center";
+        order = mkDefault 10;
+        component = mkDefault "system-monitors";
+        settings = mkDefault {
+          showCpu = true;
+          showMemory = true;
+          showDisk = true;
+          showTemperature = true;
+          tempCriticalThreshold = 80;
+          diskPath = "/";
+        };
+      };
+
+      tray = {
+        enable = mkDefault true;
+        section = mkDefault "center";
+        order = mkDefault 50;
+        component = mkDefault "tray";
+        settings = mkDefault {
+          iconSize = 18;
+          spacing = 8;
+        };
+      };
+
+      gamemode = {
+        enable = mkDefault true;
+        section = mkDefault "center";
+        order = mkDefault 60;
+        component = mkDefault "gamemode";
+        settings = mkDefault {};
+      };
+
       media = {
         enable = mkDefault true;
         section = mkDefault "right";
@@ -319,6 +462,7 @@ in {
         component = mkDefault "media";
         settings = mkDefault {
           maxWidth = 220;
+          player = "";
           ignoredPlayers = [];
         };
       };
@@ -334,12 +478,52 @@ in {
         };
       };
 
+      backlight = {
+        enable = mkDefault true;
+        section = mkDefault "right";
+        order = mkDefault 30;
+        component = mkDefault "backlight";
+        settings = mkDefault {
+          step = 5;
+        };
+      };
+
+      network = {
+        enable = mkDefault true;
+        section = mkDefault "right";
+        order = mkDefault 50;
+        component = mkDefault "network";
+        settings = mkDefault {};
+      };
+
+      printer = {
+        enable = mkDefault false;
+        section = mkDefault "right";
+        order = mkDefault 60;
+        component = mkDefault "printer";
+        settings = mkDefault {
+          name = "";
+        };
+      };
+
+      battery = {
+        enable = mkDefault true;
+        section = mkDefault "right";
+        order = mkDefault 70;
+        component = mkDefault "battery";
+        settings = mkDefault {
+          warningThreshold = 30;
+          criticalThreshold = 10;
+        };
+      };
+
       clock = {
         enable = mkDefault true;
         section = mkDefault "right";
         order = mkDefault 90;
         component = mkDefault "clock";
         settings = mkDefault {
+          showSeconds = true;
           showUtc = true;
         };
       };
@@ -360,10 +544,7 @@ in {
 
     systemd.user.services.quickshell = mkIf cfg.systemd.enable {
       Unit.ConditionEnvironment = "XDG_CURRENT_DESKTOP=niri";
-      Service.Environment = [
-        "QUICKSHELL_MANIFEST_PATH=${manifestFile}"
-        "QUICKSHELL_THEME_PATH=${themeFile}"
-      ];
+      Service.Environment = helperEnv;
     };
   };
 }

@@ -1,3 +1,5 @@
+//@ pragma UseQApplication
+
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -15,25 +17,62 @@ ShellRoot {
         property bool zenMode: false
         property string activePopoverId: ""
         property string activePopoverScreen: ""
+        property string activePopoverComponent: ""
+        property var visibleWidgets: ({})
+
+        function setWidgetVisible(screenName: string, widgetId: string, isVisible: bool): void {
+            if (!widgetId) return;
+            const key = (screenName || "default") + ":" + widgetId;
+            const copy = Object.assign({}, visibleWidgets);
+            if (isVisible) {
+                copy[key] = true;
+            } else {
+                delete copy[key];
+            }
+            visibleWidgets = copy;
+        }
 
         property bool osdVisible: false
         property string osdIcon: "󰕾"
         property string osdLabel: ""
         property real osdValue: -1
 
-        function togglePopover(id: string, screenName: string): void {
+        function syncPopoverServices(): void {
+            if (Manifest.hasComponent("media")) {
+                MediaService.positionTrackingActive = (activePopoverComponent === "media");
+            }
+            if (Manifest.hasComponent("network")) {
+                NetworkService.setScanning(activePopoverComponent === "network");
+            }
+        }
+
+        function togglePopover(id: string, screenName: string, componentName: string): void {
             if (activePopoverId === id && activePopoverScreen === screenName) {
                 activePopoverId = "";
                 activePopoverScreen = "";
+                activePopoverComponent = "";
             } else {
                 activePopoverId = id;
                 activePopoverScreen = screenName;
+                activePopoverComponent = componentName || id;
+            }
+            syncPopoverServices();
+        }
+
+        function closePopover(id: string, screenName: string): void {
+            if (activePopoverId === id && activePopoverScreen === screenName) {
+                activePopoverId = "";
+                activePopoverScreen = "";
+                activePopoverComponent = "";
+                syncPopoverServices();
             }
         }
 
         function closePopovers(): void {
             activePopoverId = "";
             activePopoverScreen = "";
+            activePopoverComponent = "";
+            syncPopoverServices();
         }
 
         function showOsd(icon: string, label: string, value: real): void {
@@ -83,7 +122,9 @@ ShellRoot {
             const targetScreen = screenName && screenName.length > 0
                 ? screenName
                 : (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : "");
-            shellStateObj.togglePopover(id, targetScreen);
+            const entry = Manifest.widgetById(id);
+            const comp = (entry && entry.component) ? String(entry.component) : id;
+            shellStateObj.togglePopover(id, targetScreen, comp);
         }
 
         function status(): string {
@@ -93,11 +134,13 @@ ShellRoot {
                 theme: Theme.name,
                 barPosition: Manifest.barPosition,
                 notificationsEnabled: Manifest.notificationsEnabled,
+                widgetCount: (Manifest.widgets || []).length,
+                visibleWidgets: Object.keys(shellStateObj.visibleWidgets || {}).sort(),
                 niriConnected: NiriService.connected,
                 workspaceCount: (NiriService.workspaces || []).length,
                 windowCount: (NiriService.windows || []).length,
-                mprisPlayers: (MediaService.players || []).length,
-                pipewireReady: AudioService.ready
+                mprisPlayers: Manifest.hasComponent("media") ? (MediaService.players || []).length : 0,
+                pipewireReady: Manifest.hasComponent("audio") ? AudioService.ready : false
             });
         }
     }
@@ -133,7 +176,9 @@ ShellRoot {
             bottom: true
         }
 
+        // qmllint disable missing-property
         margins.bottom: Manifest.barHeight + 22
+        // qmllint enable missing-property
         implicitWidth: osdCard.implicitWidth + 12
         implicitHeight: osdCard.implicitHeight + 12
 
@@ -162,6 +207,7 @@ ShellRoot {
                 Text {
                     visible: shellStateObj.osdLabel.length > 0
                     text: shellStateObj.osdLabel
+                    textFormat: Text.PlainText
                     color: Theme.text
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize

@@ -124,6 +124,16 @@ Singleton {
                 return copy;
             });
             _recomputeFocused();
+        } else if (msg.WorkspaceUrgencyChanged) {
+            const wsId = msg.WorkspaceUrgencyChanged.id;
+            const urgent = Boolean(msg.WorkspaceUrgencyChanged.urgent);
+            root.workspaces = (root.workspaces || []).map(ws => {
+                if (ws.id !== wsId) return ws;
+                const copy = Object.assign({}, ws);
+                copy.is_urgent = urgent;
+                return copy;
+            });
+            _recomputeFocused();
         } else if (msg.WindowsChanged && Array.isArray(msg.WindowsChanged.windows)) {
             root.windows = msg.WindowsChanged.windows;
             _recomputeFocused();
