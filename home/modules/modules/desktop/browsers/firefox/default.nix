@@ -44,6 +44,7 @@
     }
   ];
 
+  browserMimeTypes = import ../../../../../../lib/browser-mime-types.nix {inherit lib;};
   cfg = config.modules.desktop.browsers.firefox;
 in {
   options.modules.desktop.browsers.firefox = {
@@ -476,7 +477,8 @@ in {
       };
     };
 
-    xdg.mimeApps = {
+    xdg.mimeApps = mkIf (!isDarwin) {
+      associations.added = browserMimeTypes.mkBrowserMimeAssociations "firefox.desktop";
       defaultApplications = {
         "x-scheme-handler/http" = "firefox.desktop";
         "x-scheme-handler/https" = "firefox.desktop";
