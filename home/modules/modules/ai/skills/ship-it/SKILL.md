@@ -41,8 +41,15 @@ Load and follow the `land-it` skill in full:
 
 1. Curate `AGENTS.md` and directly relevant documentation.
 2. Commit disjoint changes in focused conventional commits.
-3. Run the full rebase onto the freshly fetched target branch
-   (`<remote>/<base>`) and rerun required affected validation afterward.
+3. **Validation & rebase**:
+   - **Non-queued repos**: run the full rebase onto the freshly fetched target
+     branch (`<remote>/<base>`) and rerun required affected validation
+     afterward.
+   - **Queued repos** (`merge_queue.enabled == true`): run **quick checks
+     only** (Yardmaster performs the rebase and full check suite) and record
+     the required handoff in bead notes (`Intent`, `Choices`,
+     `Owner instructions`, `How to verify`, plus `Agent` and `Conversation ID`
+     best effort) before pushing.
 4. Push safely (using explicit `--force-with-lease` when history was rewritten)
    and create or update the pull request.
 
@@ -68,15 +75,11 @@ blocker and do **not** run `wrap-up`.
 When the current repository has `merge_queue.enabled == true` in
 `projects.json`, **skip `wrap-up`** and submit the PR to Yardmaster instead:
 
-1. **Record handoff in bead notes** (required for any dispatched bead;
-   `yardmaster add` refuses dispatched beads without it):
-   - `Intent`: what the change does and why.
-   - `Choices`: key design decisions and tradeoffs.
-   - `Owner instructions`: any follow-up actions for the owner (or `none`).
-   - `How to verify`: exact commands or steps to verify.
-   - `Agent` and `Conversation ID` (best effort).
-   Append with `bd update <bead-id> --append-notes "..."`. Never include tokens
-   or credentials in bead notes, commits, or PRs.
+1. **Verify handoff in bead notes** (recorded in Phase 1; required for any
+   dispatched bead — `yardmaster add` refuses dispatched beads without it):
+   `Intent`, `Choices`, `Owner instructions`, `How to verify`, plus `Agent` and
+   `Conversation ID` (best effort). Never include tokens or credentials in bead
+   notes, commits, or PRs.
 2. **Submit to the merge queue**:
    ```bash
    yardmaster add --repo <repo-slug> --pr <pr-number> [--bead <bead-id>] [--agent <agent-kind>]
@@ -126,9 +129,10 @@ Provide one concise summary covering the full run:
 
 | Phase | Delegated Skill | Gate to Continue |
 | ----- | --------------- | ---------------- |
-| 1. Land | `land-it` | Post-rebase checks green, branch pushed safely, PR open/updated |
-| 2. Wrap Up | `wrap-up` | Required checks green on pushed head SHA, PR confirmed `MERGED` |
-| 3. Cleanup & Ticket | `wrap-up` | Worktree/branch cleaned up only after `MERGED`; linked ticket updated |
+| 1. Land | `land-it` | Quick checks (queued) or post-rebase checks (non-queued) green; branch pushed safely; PR open/updated |
+| 2a. Submit (queued) | `yardmaster add` | Handoff in bead notes; PR enqueued; stop immediately (no `wrap-up`) |
+| 2b. Wrap Up (non-queued) | `wrap-up` | Required checks green on pushed head SHA, PR confirmed `MERGED` |
+| 3. Cleanup & Ticket (non-queued) | `wrap-up` | Worktree/branch cleaned up only after `MERGED`; linked ticket updated |
 
 ## Guardrails
 
