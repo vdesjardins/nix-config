@@ -48,6 +48,17 @@
         fi
       }
 
+      # Prints on/off when Quickshell owns notifications; fails so callers use dunstctl.
+      qs_dnd() {
+        local state
+        is_hyprland && return 1
+        [[ -n "$QS_BIN" ]] || return 1
+        state="$("$QS_BIN" ipc call notifications dnd "$1" 2>/dev/null)" || return 1
+        state="''${state##*$'\n'}"
+        [[ "$state" == "on" || "$state" == "off" ]] || return 1
+        printf '%s\n' "$state"
+      }
+
       signal_waybar() {
         "$PKILL_BIN" "-RTMIN+''${WAYBAR_SIGNAL}" waybar >/dev/null 2>&1 || true
       }
@@ -121,6 +132,9 @@
 
       dnd_status() {
         local paused
+        if qs_dnd status; then
+          return
+        fi
         paused="$("$DUNSTCTL_BIN" is-paused 2>/dev/null || printf 'false')"
         if [[ "$paused" == "true" ]]; then
           printf 'on\n'
@@ -130,29 +144,9 @@
       }
 
       dnd_set() {
+        local paused
         case "$1" in
-          on)
-            "$DUNSTCTL_BIN" set-paused true
-            if ! is_hyprland; then
-              qs_call osd display "󰂛" "Do Not Disturb On" -1
-            fi
-            ;;
-          off)
-            "$DUNSTCTL_BIN" set-paused false
-            if ! is_hyprland; then
-              qs_call osd display "󰂚" "Do Not Disturb Off" -1
-            fi
-            ;;
-          toggle)
-            "$DUNSTCTL_BIN" set-paused toggle
-            if ! is_hyprland; then
-              if [[ "$(dnd_status)" == "on" ]]; then
-                qs_call osd display "󰂛" "Do Not Disturb On" -1
-              else
-                qs_call osd display "󰂚" "Do Not Disturb Off" -1
-              fi
-            fi
-            ;;
+          on | off | toggle) ;;
           status)
             dnd_status
             return 0
@@ -162,6 +156,21 @@
             exit 2
             ;;
         esac
+        if ! qs_dnd "$1" >/dev/null; then
+          case "$1" in
+            on) paused=true ;;
+            off) paused=false ;;
+            toggle) paused=toggle ;;
+          esac
+          "$DUNSTCTL_BIN" set-paused "$paused"
+        fi
+        if ! is_hyprland; then
+          if [[ "$(dnd_status)" == "on" ]]; then
+            qs_call osd display "󰂛" "Do Not Disturb On" -1
+          else
+            qs_call osd display "󰂚" "Do Not Disturb Off" -1
+          fi
+        fi
         signal_bars
       }
 
@@ -226,6 +235,7 @@
             : > "$ZEN_STATE_FILE"
             if ! is_hyprland; then
               qs_call shell setZen true
+              qs_call osd display "󰚀" "Zen Mode On" -1
             fi
             "$PKILL_BIN" -SIGUSR1 waybar >/dev/null 2>&1 || true
             if is_hyprland; then
@@ -236,6 +246,7 @@
             rm -f "$ZEN_STATE_FILE"
             if ! is_hyprland; then
               qs_call shell setZen false
+              qs_call osd display "󰚀" "Zen Mode Off" -1
             fi
             "$PKILL_BIN" -SIGUSR1 waybar >/dev/null 2>&1 || true
             if is_hyprland; then

@@ -11,3 +11,5 @@ singleton PrinterService 1.0 PrinterService.qml
 singleton DesktopTogglesService 1.0 DesktopTogglesService.qml
 singleton RecordingService 1.0 RecordingService.qml
 singleton AiUsageService 1.0 AiUsageService.qml
+singleton NotificationService 1.0 NotificationService.qml
+NotificationEntry 1.0 NotificationEntry.qml

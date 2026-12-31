@@ -13,7 +13,7 @@
     name = "quickshell";
     module = modulePath;
     optionPath = ["modules" "desktop" "extensions" "quickshell"];
-    explicitDeps = [];
+    explicitDeps = [(flake.outPath + "/home/modules/modules/desktop/window-managers/niri")];
   };
 
   evalHome = extraModules:
@@ -33,6 +33,7 @@
             };
           }
           modulePath
+          ../../../window-managers/niri/default.nix
         ]
         ++ extraModules;
     })
@@ -92,7 +93,6 @@
     ../../waybar/default.nix
     ../../dunst/default.nix
     ../../rofi/default.nix
-    ../../../window-managers/niri/default.nix
     ../../../window-managers/hyprland/default.nix
     {
       modules.desktop.extensions = {
@@ -127,7 +127,6 @@
     ../../desktop-toggles/default.nix
     ../../../tools/screen-recorder/default.nix
     ../../waybar/default.nix
-    ../../../window-managers/niri/default.nix
     ../../../window-managers/hyprland/default.nix
     {
       programs.rofi.enable = true;
@@ -143,6 +142,34 @@
       };
     }
   ];
+
+  notifying = evalHome [
+    {
+      modules.desktop.extensions.quickshell = {
+        enable = true;
+        notifications.enable = true;
+      };
+    }
+  ];
+  quiet = evalHome [
+    {
+      modules.desktop.extensions.quickshell = {
+        enable = true;
+        osd.enable = false;
+      };
+    }
+  ];
+  conflicting = evalHome [
+    {
+      modules.desktop.extensions.quickshell = {
+        enable = true;
+        notifications.enable = true;
+      };
+      services.dunst.enable = true;
+    }
+  ];
+  niriBinds = c: c.modules.desktop.window-managers.niri.keybindings;
+  notificationKeys = ["Mod+Ctrl+Space" "Mod+Ctrl+Grave" "Mod+Ctrl+N"];
 
   shellDir = enabled.programs.quickshell.configs.default;
   customShellDir = customized.programs.quickshell.configs.default;
@@ -165,6 +192,16 @@ in {
       && enabled.programs.quickshell.activeConfig == "default"
       && enabled.programs.quickshell.configs ? default;
     notificationsOffByDefault = !enabled.modules.desktop.extensions.quickshell.notifications.enable;
+    notificationKeysOnlyWhenOwning =
+      lib.all (k: niriBinds notifying ? ${k}) notificationKeys
+      && lib.all (k: !(niriBinds enabled ? ${k})) notificationKeys
+      && lib.all (k: !(niriBinds off ? ${k})) notificationKeys;
+    # Home Manager throws from `.config` when an assertion fails.
+    dunstConflictRejected =
+      !(builtins.tryEval (builtins.seq conflicting.home.username true)).success;
+    osdCanBeDisabled =
+      !(lib.any (lib.hasPrefix "QUICKSHELL_UDEVADM_BIN=") quiet.systemd.user.services.quickshell.Service.Environment)
+      && lib.any (lib.hasPrefix "QUICKSHELL_UDEVADM_BIN=") qsUnitEnv;
     printerOffByDefault =
       !enabled.modules.desktop.extensions.quickshell.bar.widgets.printer.enable
       && !(lib.any (lib.hasPrefix "QUICKSHELL_PRINTER_STATUS_CMD=") qsUnitEnv)
@@ -211,7 +248,9 @@ in {
 
         # Default manifest
         jq -e '.bar.position == "bottom" and .bar.style == "island" and .bar.exclusiveZone == true' ${shellDir}/manifest.json >/dev/null
-        jq -e '.notifications.enable == false' ${shellDir}/manifest.json >/dev/null
+        jq -e '.notifications.enable == false and .osd.enable == true' ${shellDir}/manifest.json >/dev/null
+        jq -e '.osd.enable == false' ${quiet.programs.quickshell.configs.default}/manifest.json >/dev/null
+        jq -e '.widgets[] | select(.id == "notifications") | .section == "right"' ${notifying.programs.quickshell.configs.default}/manifest.json >/dev/null
         jq -e '([.widgets[] | select(.section == "left") | .id]) == ["workspaces", "active-window"]' ${shellDir}/manifest.json >/dev/null
         jq -e '([.widgets[] | select(.section == "center") | .id]) == ["system-monitors", "tray", "gamemode"]' ${shellDir}/manifest.json >/dev/null
         jq -e '([.widgets[] | select(.section == "right") | .id]) == ["media", "audio", "backlight", "network", "battery", "clock"]' ${shellDir}/manifest.json >/dev/null
@@ -400,6 +439,31 @@ in {
         run_case "dynamic-widgets" "$TMPDIR/dynamic-widgets.json" 4 "desktop-toggles"
         jq -e '.visibleWidgets | any(endswith(":ai-usage"))' "$TMPDIR/dynamic-widgets.status.json" >/dev/null
 
+        touch "$out"
+      '';
+
+    notifications-smoke = let
+      notifyingDir = notifying.programs.quickshell.configs.default;
+    in
+      pkgs.runCommand "quickshell-notifications-smoke" {
+        nativeBuildInputs = [
+          pkgs.quickshell
+          pkgs.sway
+          pkgs.dbus
+          pkgs.glib
+          pkgs.libnotify
+          pkgs.systemd
+          pkgs.jq
+          pkgs.python3
+        ];
+        FONTCONFIG_FILE = pkgs.makeFontsConf {fontDirectories = [pkgs.dejavu_fonts];};
+      } ''
+        set -euo pipefail
+        export HOME="$TMPDIR" LC_ALL=C.UTF-8 XDG_CONFIG_HOME="$TMPDIR/config"
+        export XDG_RUNTIME_DIR="$TMPDIR/run" XDG_CACHE_HOME="$TMPDIR/cache" XDG_STATE_HOME="$TMPDIR/state"
+        mkdir -m 700 "$XDG_RUNTIME_DIR"
+        timeout 240 dbus-run-session --config-file=${pkgs.dbus}/share/dbus-1/session.conf -- \
+          bash ${./notifications.sh} ${notifyingDir} ${./layer_surfaces.py}
         touch "$out"
       '';
 

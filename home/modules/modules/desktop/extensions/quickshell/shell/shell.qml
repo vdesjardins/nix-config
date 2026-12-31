@@ -4,7 +4,9 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import "./services"
+import "./components"
 
 ShellRoot {
     id: root
@@ -36,6 +38,7 @@ ShellRoot {
         property string osdIcon: "󰕾"
         property string osdLabel: ""
         property real osdValue: -1
+        property var osdScreen: null
 
         function syncPopoverServices(): void {
             if (Manifest.hasComponent("media")) {
@@ -76,11 +79,24 @@ ShellRoot {
         }
 
         function showOsd(icon: string, label: string, value: real): void {
+            if (!Manifest.osdEnabled) return;
+            if (!osdVisible) osdScreen = NotificationService.focusedScreen();
             osdIcon = icon || "󰕾";
             osdLabel = label || "";
             osdValue = value;
             osdVisible = true;
             osdHideTimer.restart();
+        }
+    }
+
+    // An unplugged output takes the surface with it; the next request maps a new one.
+    Connections {
+        target: Quickshell
+
+        function onScreensChanged(): void {
+            if (shellStateObj.osdVisible && Quickshell.screens.indexOf(shellStateObj.osdScreen) === -1) {
+                shellStateObj.osdVisible = false;
+            }
         }
     }
 
@@ -146,7 +162,10 @@ ShellRoot {
                 workspaceCount: (NiriService.workspaces || []).length,
                 windowCount: (NiriService.windows || []).length,
                 mprisPlayers: Manifest.hasComponent("media") ? (MediaService.players || []).length : 0,
-                pipewireReady: Manifest.hasComponent("audio") ? AudioService.ready : false
+                pipewireReady: Manifest.hasComponent("audio") ? AudioService.ready : false,
+                osdEnabled: Manifest.osdEnabled,
+                osdVisible: shellStateObj.osdVisible,
+                osdLabel: shellStateObj.osdLabel
             });
         }
     }
@@ -161,6 +180,55 @@ ShellRoot {
 
         function hide(): void {
             shellStateObj.osdVisible = false;
+        }
+    }
+
+    IpcHandler {
+        target: "notifications"
+
+        // Prints "unavailable" when another daemon owns notifications, so callers can fall back.
+        function dnd(action: string): string {
+            if (!NotificationService.available) return "unavailable";
+            if (action === "on" || action === "off") {
+                NotificationService.setDnd(action === "on");
+            } else if (action === "toggle") {
+                NotificationService.setDnd(!NotificationService.dnd);
+            }
+            return NotificationService.dnd ? "on" : "off";
+        }
+
+        function dismissAll(): void {
+            NotificationService.dismissToasts();
+        }
+
+        function recall(): void {
+            NotificationService.recallLast();
+        }
+
+        function clear(): void {
+            NotificationService.clearAll();
+        }
+
+        function toggleCenter(): bool {
+            shellStateObj.closePopovers();
+            return NotificationService.toggleCenter(null);
+        }
+
+        // "<queued toasts> <history entries>"
+        function count(): string {
+            return NotificationService.popups.length + " " + NotificationService.history.length;
+        }
+
+        function dump(): string {
+            return JSON.stringify(NotificationService.entries.map(e => ({
+                summary: e.summary,
+                progress: e.progress,
+                queued: e.position !== -1,
+                shown: e.shown,
+                top: e.toastY,
+                inDrawer: e.inDrawer,
+                closed: !e.source
+            })));
         }
     }
 
@@ -206,10 +274,41 @@ ShellRoot {
         }
     }
 
+    LazyLoader {
+        active: Manifest.osdEnabled
+
+        OsdSources {
+            shellState: shellStateObj
+        }
+    }
+
+    LazyLoader {
+        active: NotificationService.enabled
+
+        Scope {
+            NotificationToasts {}
+            NotificationCenter {}
+        }
+    }
+
     PanelWindow {
         id: osdOverlay
         visible: shellStateObj.osdVisible
+        screen: shellStateObj.osdScreen
         color: "transparent"
+        // Click-through: the OSD never takes input.
+        mask: Region {}
+
+        // Set imperatively: the attached object does not exist off Wayland.
+        // Overlay keeps the surface above fullscreen windows.
+        Component.onCompleted: {
+            // qmllint disable missing-property unqualified unresolved-type
+            if (this.WlrLayershell) {
+                this.WlrLayershell.layer = WlrLayer.Overlay;
+                this.WlrLayershell.namespace = "quickshell-osd";
+            }
+            // qmllint enable missing-property unqualified unresolved-type
+        }
         exclusionMode: ExclusionMode.Ignore
         aboveWindows: true
 

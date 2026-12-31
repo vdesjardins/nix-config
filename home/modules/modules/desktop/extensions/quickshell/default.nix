@@ -61,8 +61,8 @@
 
   needsSystemStats = hasComponent "system-monitors" || hasComponent "network";
   needsSystemMonitors = hasComponent "system-monitors";
-  needsBacklight = hasComponent "backlight";
-  needsBusctl = hasComponent "gamemode" || hasComponent "battery";
+  needsBacklight = hasComponent "backlight" || cfg.osd.enable;
+  needsBusctl = hasComponent "gamemode" || hasComponent "battery" || cfg.notifications.enable;
   needsAudio = hasComponent "audio";
   needsPrinter = hasComponent "printer";
   needsAiUsage = hasComponent "ai-usage";
@@ -115,6 +115,9 @@
   fileManagerCmd = lib.getExe pkgs.thunar;
   mixerCmd = lib.getExe pkgs.pwvucontrol;
   brightnessctlBin = lib.getExe pkgs.brightnessctl;
+  udevadmBin = lib.getExe' pkgs.systemd "udevadm";
+  gdbusBin = lib.getExe' pkgs.glib "gdbus";
+  qsBin = lib.getExe' cfg.package "qs";
   busctlBin = lib.getExe' pkgs.systemd "busctl";
   cupsOpenCmd = pkgs.writeShellScript "quickshell-cups-open" (
     if config.programs.firefox.enable
@@ -126,6 +129,9 @@
     version = 1;
     notifications = {
       inherit (cfg.notifications) enable;
+    };
+    osd = {
+      inherit (cfg.osd) enable;
     };
     bar = {
       inherit (cfg.bar) position style height exclusiveZone;
@@ -155,6 +161,8 @@
     ]
     ++ lib.optional needsSystemStats "QUICKSHELL_SYSTEM_STATS_CMD=${lib.getExe systemStatsCmd}"
     ++ lib.optional needsBacklight "QUICKSHELL_BRIGHTNESSCTL_BIN=${brightnessctlBin}"
+    ++ lib.optional cfg.osd.enable "QUICKSHELL_UDEVADM_BIN=${udevadmBin}"
+    ++ lib.optional cfg.notifications.enable "QUICKSHELL_GDBUS_BIN=${gdbusBin}"
     ++ lib.optional needsBusctl "QUICKSHELL_BUSCTL_BIN=${busctlBin}"
     ++ lib.optionals needsSystemMonitors [
       "QUICKSHELL_BTOP_CPU_CMD=${btopCpuCmd}"
@@ -183,6 +191,8 @@
       export QUICKSHELL_DEFAULT_THEME="${themeFile}"
       ${lib.optionalString needsSystemStats ''export QUICKSHELL_SYSTEM_STATS_CMD="${lib.getExe systemStatsCmd}"''}
       ${lib.optionalString needsBacklight ''export QUICKSHELL_BRIGHTNESSCTL_BIN="${brightnessctlBin}"''}
+      ${lib.optionalString cfg.notifications.enable ''export QUICKSHELL_GDBUS_BIN="${gdbusBin}"''}
+      ${lib.optionalString cfg.osd.enable ''export QUICKSHELL_UDEVADM_BIN="${udevadmBin}"''}
       ${lib.optionalString needsBusctl ''export QUICKSHELL_BUSCTL_BIN="${busctlBin}"''}
       ${lib.optionalString needsSystemMonitors ''
         export QUICKSHELL_BTOP_CPU_CMD="${btopCpuCmd}"
@@ -223,7 +233,13 @@ in {
       description = "Whether to enable the Niri-gated Quickshell systemd user service.";
     };
 
-    notifications.enable = mkEnableOption "Quickshell notification server (keep disabled while Dunst owns org.freedesktop.Notifications)";
+    notifications.enable = mkEnableOption "Quickshell notification toasts, Notification Center and bell widget (keep disabled while Dunst owns org.freedesktop.Notifications)";
+
+    osd.enable = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Whether to show on-screen displays for volume, microphone mute, brightness and desktop toggles.";
+    };
 
     bar = {
       position = mkOption {
@@ -389,6 +405,10 @@ in {
 
   config = mkIf cfg.enable {
     assertions = [
+      {
+        assertion = !(cfg.notifications.enable && config.services.dunst.enable);
+        message = "modules.desktop.extensions.quickshell.notifications and Dunst cannot both own org.freedesktop.Notifications; disable one.";
+      }
       {
         assertion = !(hasConflictingSettings "printer" "name");
         message = "modules.desktop.extensions.quickshell: multiple enabled printer widgets cannot specify different settings.name values.";
@@ -556,6 +576,14 @@ in {
         };
       };
 
+      notifications = {
+        enable = mkDefault cfg.notifications.enable;
+        section = mkDefault "right";
+        order = mkDefault 80;
+        component = mkDefault "notifications";
+        settings = mkDefault {};
+      };
+
       clock = {
         enable = mkDefault true;
         section = mkDefault "right";
@@ -565,6 +593,24 @@ in {
           showSeconds = true;
           showUtc = true;
         };
+      };
+    };
+
+    modules.desktop.window-managers.niri.keybindings = mkIf cfg.notifications.enable {
+      "Mod+Ctrl+Space" = {
+        title = "Dismiss All Notifications";
+        category = "Notifications";
+        action.spawn = [qsBin "ipc" "call" "notifications" "dismissAll"];
+      };
+      "Mod+Ctrl+Grave" = {
+        title = "Recall Last Notification";
+        category = "Notifications";
+        action.spawn = [qsBin "ipc" "call" "notifications" "recall"];
+      };
+      "Mod+Ctrl+N" = {
+        title = "Notification Center";
+        category = "Notifications";
+        action.spawn = [qsBin "ipc" "call" "notifications" "toggleCenter"];
       };
     };
 

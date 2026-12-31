@@ -12,6 +12,7 @@ Singleton {
     property int barHeight: 52
     property bool barExclusiveZone: true
     property bool notificationsEnabled: false
+    property bool osdEnabled: false
     property bool loadedFromFile: false
 
     property var defaultWidgets: [
@@ -177,6 +178,7 @@ Singleton {
             try {
                 const raw = manifestView.text();
                 if (!raw || raw.trim().length === 0) {
+                    root.osdEnabled = true;
                     root.widgets = root.defaultWidgets;
                     root.applyDevOverrides();
                     return;
@@ -199,6 +201,7 @@ Singleton {
                 if (data.notifications && data.notifications.enable !== undefined) {
                     root.notificationsEnabled = Boolean(data.notifications.enable);
                 }
+                root.osdEnabled = Boolean(data.osd && data.osd.enable);
                 if (Array.isArray(data.widgets)) {
                     root.widgets = data.widgets;
                 } else {
@@ -215,6 +218,7 @@ Singleton {
 
         onLoadFailed: {
             root.loadedFromFile = false;
+            root.osdEnabled = true;
             root.widgets = root.defaultWidgets;
             root.applyDevOverrides();
         }
