@@ -144,9 +144,9 @@
     }
   ];
 
-  shellDir = enabled.programs.quickshell.configs.shell;
-  customShellDir = customized.programs.quickshell.configs.shell;
-  providersShellDir = withProviders.programs.quickshell.configs.shell;
+  shellDir = enabled.programs.quickshell.configs.default;
+  customShellDir = customized.programs.quickshell.configs.default;
+  providersShellDir = withProviders.programs.quickshell.configs.default;
   quickshellDevPkg = lib.findFirst (p: lib.getName p == "quickshell-dev") null enabled.home.packages;
   qsUnit = enabled.systemd.user.services.quickshell;
   qsUnitEnv = qsUnit.Service.Environment or [];
@@ -162,8 +162,8 @@ in {
       && !off.programs.quickshell.enable;
     wrapsUpstreamProgramsQuickshell =
       enabled.programs.quickshell.enable
-      && enabled.programs.quickshell.activeConfig == "shell"
-      && enabled.programs.quickshell.configs ? shell;
+      && enabled.programs.quickshell.activeConfig == "default"
+      && enabled.programs.quickshell.configs ? default;
     notificationsOffByDefault = !enabled.modules.desktop.extensions.quickshell.notifications.enable;
     printerOffByDefault =
       !enabled.modules.desktop.extensions.quickshell.bar.widgets.printer.enable

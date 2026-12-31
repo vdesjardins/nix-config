@@ -102,8 +102,8 @@ if [[ -z $source_dir ]]; then
 		source_dir="$PWD/home/modules/modules/desktop/extensions/quickshell/shell"
 	elif [[ -f "$script_dir/shell/shell.qml" ]]; then
 		source_dir="$script_dir/shell"
-	elif [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/shell/shell.qml" ]]; then
-		source_dir="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/shell"
+	elif [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/default/shell.qml" ]]; then
+		source_dir="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/default"
 	else
 		echo "quickshell-dev: could not locate shell/shell.qml; pass --source DIR" >&2
 		exit 1
