@@ -17,6 +17,7 @@
         NOTIFY_SEND="''${SCREEN_RECORD_NOTIFY_SEND_BIN:-${getExe pkgs.libnotify}}"
         PKILL="''${SCREEN_RECORD_PKILL_BIN:-${getExe' pkgs.procps "pkill"}}"
         JQ="''${SCREEN_RECORD_JQ_BIN:-${getExe pkgs.jq}}"
+        QS_BIN="''${SCREEN_RECORD_QS_BIN:-$(command -v qs 2>/dev/null || true)}"
         OUTPUT_DIR="''${SCREEN_RECORD_OUTPUT_DIR:-${cfg.outputDirectory}}"
         STATE_DIR="''${SCREEN_RECORD_STATE_DIR:-''${XDG_RUNTIME_DIR:-/tmp}}"
         FPS="''${SCREEN_RECORD_FPS:-${toString cfg.fps}}"
@@ -34,6 +35,9 @@
         META_FILE="$STATE_DIR/screen-record.meta"
 
         signal_waybar() {
+          if [ -n "$QS_BIN" ]; then
+            "$QS_BIN" ipc call widgets refresh recording >/dev/null 2>&1 || true
+          fi
           "$PKILL" "-RTMIN+''${WAYBAR_SIGNAL}" waybar 2>/dev/null || true
         }
 
@@ -71,7 +75,7 @@
 
         cmd_status() {
           if ! is_recording; then
-            printf '{"text":"","class":"idle"}\n'
+            printf '{"text":"","class":"idle","recording":false,"elapsed":0,"duration":"","audioMode":"","outputFile":""}\n'
             return 0
           fi
 
@@ -99,7 +103,11 @@
           "$JQ" -cn \
             --arg text "$text" \
             --arg tooltip "$tooltip" \
-            '{text: $text, tooltip: $tooltip, class: "recording"}'
+            --argjson elapsed "$elapsed" \
+            --arg duration "$dur" \
+            --arg audioMode "''${audio_mode:-No Audio}" \
+            --arg outputFile "$output_file" \
+            '{text: $text, tooltip: $tooltip, class: "recording", recording: true, elapsed: $elapsed, duration: $duration, audioMode: $audioMode, outputFile: $outputFile}'
         }
 
         cmd_stop() {
@@ -138,10 +146,28 @@
         }
 
         cmd_start() {
-          local audio_choice
-          if ! audio_choice="$(printf 'No Audio\nDesktop Audio\nDesktop + Mic\n' | "$ROFI" -dmenu -i -p "Record Audio" 2>/dev/null)" || [ -z "$audio_choice" ]; then
-            exit 0
-          fi
+          local mode_arg="''${1:-}"
+          local audio_choice=""
+          case "$mode_arg" in
+            "")
+              if ! audio_choice="$(printf 'No Audio\nDesktop Audio\nDesktop + Mic\n' | "$ROFI" -dmenu -i -p "Record Audio" 2>/dev/null)" || [ -z "$audio_choice" ]; then
+                exit 0
+              fi
+              ;;
+            no-audio)
+              audio_choice="No Audio"
+              ;;
+            desktop)
+              audio_choice="Desktop Audio"
+              ;;
+            desktop-mic)
+              audio_choice="Desktop + Mic"
+              ;;
+            *)
+              "$NOTIFY_SEND" -u critical "Screen Recording Failed" "Unknown audio mode: $mode_arg" || true
+              exit 2
+              ;;
+          esac
 
           local geom
           if ! geom="$("$SLURP" -f "%wx%h+%x+%y" 2>/dev/null)" || [ -z "$geom" ]; then
@@ -199,6 +225,11 @@
               cmd_start
             fi
             ;;
+          start)
+            if ! is_recording; then
+              cmd_start "''${2:-}"
+            fi
+            ;;
           stop)
             cmd_stop
             ;;
@@ -206,7 +237,7 @@
             cmd_status
             ;;
           *)
-            printf 'Usage: screen-record-toggle [toggle|stop|status]\n' >&2
+            printf 'Usage: screen-record-toggle [toggle|start [no-audio|desktop|desktop-mic]|stop|status]\n' >&2
             exit 2
             ;;
         esac
@@ -267,6 +298,17 @@ in {
         enable = mkDefault true;
         command = mkDefault (getExe cfg.package);
         signal = mkDefault cfg.waybarSignal;
+      };
+
+      extensions.quickshell.bar.widgets.recording = {
+        enable = mkDefault true;
+        section = mkDefault "center";
+        order = mkDefault 40;
+        component = mkDefault "recording";
+        settings = mkDefault {
+          command = getExe cfg.package;
+          inherit (cfg) outputDirectory fps;
+        };
       };
     };
 
