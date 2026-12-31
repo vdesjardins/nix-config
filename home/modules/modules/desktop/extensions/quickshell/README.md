@@ -41,6 +41,10 @@ for live reloads.
 qs ipc call shell status
 qs ipc call shell cycleStyle
 qs ipc call shell toggleZen
+qs ipc call shell setZen true
 qs ipc call shell reloadTheme
 qs ipc call osd show "󰕾" "Volume" 0.65
+qs ipc call widgets refresh desktop-toggles
+qs ipc call widgets refresh recording
+qs ipc call widgets refresh ai-usage
 ```

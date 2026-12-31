@@ -100,6 +100,12 @@ ShellRoot {
             return shellStateObj.zenMode;
         }
 
+        function setZen(enabled: bool): bool {
+            shellStateObj.zenMode = enabled;
+            if (shellStateObj.zenMode) shellStateObj.closePopovers();
+            return shellStateObj.zenMode;
+        }
+
         function cycleStyle(): string {
             return Theme.cycleStyle();
         }
@@ -154,6 +160,40 @@ ShellRoot {
 
         function hide(): void {
             shellStateObj.osdVisible = false;
+        }
+    }
+
+    IpcHandler {
+        target: "widgets"
+
+        function refresh(widgetId: string): bool {
+            const target = String(widgetId || "all");
+            let handled = false;
+            if (target === "desktop-toggles" || target === "all") {
+                if (Manifest.hasComponent("desktop-toggles")) {
+                    DesktopTogglesService.refresh();
+                    handled = true;
+                }
+            }
+            if (target === "recording" || target === "all") {
+                if (Manifest.hasComponent("recording")) {
+                    RecordingService.refresh();
+                    handled = true;
+                }
+            }
+            if (target === "ai-usage" || target === "all") {
+                if (Manifest.hasComponent("ai-usage")) {
+                    AiUsageService.refresh();
+                    handled = true;
+                }
+            }
+            if (target === "printer" || target === "all") {
+                if (Manifest.hasComponent("printer")) {
+                    PrinterService.refresh();
+                    handled = true;
+                }
+            }
+            return handled;
         }
     }
 

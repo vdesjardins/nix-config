@@ -8,3 +8,6 @@ singleton BacklightService 1.0 BacklightService.qml
 singleton BatteryService 1.0 BatteryService.qml
 singleton NetworkService 1.0 NetworkService.qml
 singleton PrinterService 1.0 PrinterService.qml
+singleton DesktopTogglesService 1.0 DesktopTogglesService.qml
+singleton RecordingService 1.0 RecordingService.qml
+singleton AiUsageService 1.0 AiUsageService.qml
