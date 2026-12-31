@@ -136,6 +136,15 @@ by logical concern before committing:
 **Run required affected validation** (linters, tests, targeted builds) *after*
 the rebase, conflict resolution, and final commits, not only before.
 
+- **Queued repositories** (`merge_queue.enabled == true` in
+  `~/projects/chief-of-staff/projects.json` or `$YARDMASTER_CONFIG`): run
+  **quick checks only** (fast/targeted checks); the merge queue runs the full
+  rebase and full check suite. If working on a dispatched bead, also append the
+  required handoff to bead notes (`Intent`, `Choices`, `Owner instructions`,
+  `How to verify`, plus `Agent` and `Conversation ID` best effort) before
+  pushing. `land-it` still stops after creating/updating the PR so the owner
+  can review before running `yardmaster add` manually.
+
 ## Step 4: Push Safely & Create/Update the Pull Request
 
 After validation passes, execute the push plan and create or update the PR.

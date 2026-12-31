@@ -10,6 +10,15 @@ description: Use when wrapping up a finished branch or PR — waits for required
 A structured 4-step workflow to cleanly wrap up a finished task after a pull
 request has been opened:
 
+> **Queued repositories (`merge_queue.enabled == true` in `projects.json`):**
+> Do **not** use `wrap-up` to wait for checks, merge PRs, or close beads on a
+> Yardmaster-queued repository. For queued repos, `ship-it` submits via
+> `yardmaster add` and stops; Yardmaster removes the bead's Rex/Herdr session
+> and worktree at submit, runs full checks, fast-forwards the base branch, and
+> closes the bead with the PR link after landing. If invoked on a PR in a
+> queued repo, check `yardmaster status --repo <slug>` and report its queue
+> status instead of merging or deleting local state manually.
+
 1. **Wait for checks and merge the remote PR** — verify the exact PR head
    commit, wait for all required remote checks and merge prerequisites to
    succeed, merge without bypassing protections, and confirm `MERGED`.
