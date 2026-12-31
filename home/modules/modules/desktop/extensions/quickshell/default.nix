@@ -65,6 +65,7 @@
   needsBusctl = hasComponent "gamemode" || hasComponent "battery";
   needsAudio = hasComponent "audio";
   needsPrinter = hasComponent "printer";
+  needsAiUsage = hasComponent "ai-usage";
 
   systemStatsCmd = pkgs.writeShellApplication {
     name = "quickshell-system-stats";
@@ -81,6 +82,14 @@
   printerPython = pkgs.python3.withPackages (ps: [ps.pycups]);
   printerStatusCmd = pkgs.writeShellScript "quickshell-printer-status" ''
     exec ${lib.getExe printerPython} ${./scripts/printer-status.py} "$@"
+  '';
+
+  aiUsageCmd = pkgs.writeShellScript "quickshell-ai-usage" ''
+    exec ${lib.getExe pkgs.python3} ${./scripts/ai-usage.py} "$@"
+  '';
+
+  aiUsageTuiCmd = pkgs.writeShellScript "quickshell-tokscale-tui" ''
+    exec ${lib.getExe pkgs.ghostty} --class=org.my.tokscale -e tokscale tui
   '';
 
   # Wrap each multi-argument action in a single store-path executable so systemd
@@ -156,6 +165,10 @@
     ++ lib.optionals needsPrinter [
       "QUICKSHELL_PRINTER_STATUS_CMD=${printerStatusCmd}"
       "QUICKSHELL_CUPS_OPEN_CMD=${cupsOpenCmd}"
+    ]
+    ++ lib.optionals needsAiUsage [
+      "QUICKSHELL_AI_USAGE_CMD=${aiUsageCmd}"
+      "QUICKSHELL_AI_USAGE_TUI_CMD=${aiUsageTuiCmd}"
     ];
 
   quickshellDev = pkgs.writeShellApplication {
@@ -180,6 +193,10 @@
       ${lib.optionalString needsPrinter ''
         export QUICKSHELL_PRINTER_STATUS_CMD="${printerStatusCmd}"
         export QUICKSHELL_CUPS_OPEN_CMD="${cupsOpenCmd}"
+      ''}
+      ${lib.optionalString needsAiUsage ''
+        export QUICKSHELL_AI_USAGE_CMD="${aiUsageCmd}"
+        export QUICKSHELL_AI_USAGE_TUI_CMD="${aiUsageTuiCmd}"
       ''}
       export QUICKSHELL_DEFAULT_SOURCE="${
         if cfg.dev.sourceDir != null
@@ -384,6 +401,18 @@ in {
         assertion = !(hasConflictingSettings "media" "player") && !(hasConflictingSettings "media" "ignoredPlayers");
         message = "modules.desktop.extensions.quickshell: multiple enabled media widgets cannot specify conflicting player or ignoredPlayers settings.";
       }
+      {
+        assertion = !(hasConflictingSettings "ai-usage" "intervalSeconds");
+        message = "modules.desktop.extensions.quickshell: multiple enabled ai-usage widgets cannot specify conflicting intervalSeconds settings.";
+      }
+      {
+        assertion = !(hasConflictingSettings "desktop-toggles" "command");
+        message = "modules.desktop.extensions.quickshell: multiple enabled desktop-toggles widgets cannot specify conflicting command settings.";
+      }
+      {
+        assertion = !(hasConflictingSettings "recording" "command");
+        message = "modules.desktop.extensions.quickshell: multiple enabled recording widgets cannot specify conflicting command settings.";
+      }
     ];
 
     modules.desktop.extensions.quickshell.bar.widgets = {
@@ -485,6 +514,16 @@ in {
         component = mkDefault "backlight";
         settings = mkDefault {
           step = 5;
+        };
+      };
+
+      ai-usage = {
+        enable = mkDefault false;
+        section = mkDefault "right";
+        order = mkDefault 40;
+        component = mkDefault "ai-usage";
+        settings = mkDefault {
+          intervalSeconds = 300;
         };
       };
 
