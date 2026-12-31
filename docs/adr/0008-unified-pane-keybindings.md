@@ -24,9 +24,11 @@ accepting tool-specific gaps rather than inventing divergent per-tool chords.
 - **Ghostty cannot bind `Ctrl+Alt+hjkl`**: `ghostty +list-actions` has no split
   swap or move action; use Rex or tmux inside Ghostty when pane swapping is
   needed.
-- **Edge moves are Rex only**: where no neighbour lies on that side, Rex gives
-  the pane the whole window edge, changing its split orientation. Herdr TUI and
-  herdr-app cannot re-parent a running pane at a window edge.
+- **Column moves and consume/expel are Rex only**: Rex implements Niri's column
+  model on `Ctrl+Alt+h/l` (move whole column left/right), `Ctrl+Alt+j/k` (move
+  pane up/down within its column), and `Ctrl+Alt+[` / `Ctrl+Alt+]` (consume a
+  lone pane into the neighbouring column, or expel a stacked pane into its own
+  column). Herdr TUI and herdr-app cannot re-parent or move whole columns.
 - **Resize mode limits**: tmux and Herdr TUI expose resize only inside prefix
   `Z` mode; moving a pane to another tab or window has no direction key and
   stays palette/CLI/prefix-only.

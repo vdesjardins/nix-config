@@ -22,18 +22,23 @@ right.
 | --- | --- | --- | --- | --- | --- | --- |
 | Focus pane | `Ctrl+hjkl` | yes | yes | yes | yes | yes |
 | Resize (fine / coarse) | `Alt+hjkl` / `Alt+Shift+hjkl` | prefix `Z` mode | yes | prefix `Z` mode | yes | yes |
-| Move (swap) | `Ctrl+Alt+hjkl` | yes | yes | yes | yes | no action exists |
+| Move (swap / column) | `Ctrl+Alt+hjkl` | yes | yes | yes | yes | no action exists |
+| Consume / expel pane | `Ctrl+Alt+[` / `Ctrl+Alt+]` | no | yes | no | no | no |
 
-- In Rex only (`pane-move.lua`), `Ctrl+Alt+hjkl` does more than swap; the Herdr
-  TUI and herdr-app have no action for either behavior:
-  - Moving out of a column inserts the pane into the next one, never swapping
-    across. It lands beside the pane it overlaps most (first one on a tie),
-    above unless its own centre is lower. A column emptied this way gives its
-    width to the receiving one.
-  - Columns are the outermost side-by-side split around the pane. Rows behave
-    the same way only when the root split is vertical; any other stack swaps.
-  - With no neighbouring column, a pane at the window edge takes the whole edge,
-    which changes its split orientation.
+- In Rex only (`pane-move.lua`), `Ctrl+Alt+hjkl` and `Ctrl+Alt+[` / `Ctrl+Alt+]`
+  follow Niri's column model; the Herdr TUI and herdr-app have no action for
+  whole-column moves or consume/expel:
+  - `Ctrl+Alt+h/l` moves the whole column (every pane stacked in it) left or
+    right, carrying column widths and internal vertical ratios; at the window
+    edge it is a no-op.
+  - `Ctrl+Alt+j/k` moves the focused pane down or up within its column,
+    preserving pane heights; at the top/bottom edge it is a no-op.
+  - `Ctrl+Alt+[` / `Ctrl+Alt+]` mirrors Niri's `consume-or-expel-window-left` /
+    `right`: when the pane is alone in its column, it consumes into the
+    neighbouring column (appending to its vertical stack and giving the freed
+    width to that column); when stacked, it expels the pane into its own new
+    column on that side. `Ctrl+Space [` remains `pane.copy_mode`.
+  - Columns are the outermost side-by-side split around the pane.
 - Keep `Ctrl+Alt+h/j` excluded from fcitx5 hint triggers.
 - Moving a pane to another tab or window has no direction key.
 
