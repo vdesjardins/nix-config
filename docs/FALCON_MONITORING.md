@@ -312,7 +312,6 @@ ssh $FALCON 'readlink /run/current-system'
 
 | Item | Reason | Command |
 | --- | --- | --- |
-| Certificate expiry dates | `openssl` produced no output on the host | A-9 |
 | Last-success time of each backup and restore-validation DAG | Only run counts since the last Dagu start were readable | A-12 |
 | Frigate camera and ffmpeg health | Needs an authenticated API | A-11 |
 | MQTT broker functional check | Needs credentials | EX-8 |
@@ -418,8 +417,10 @@ collector (needs the system bus) and live Falcon series; both need a deploy.
 
 Module `hosts/modules/linux/shared/availability-probes` (option
 `modules.availabilityProbes`), registrations in `availability-probes/falcon-targets.nix`.
-Enabled for Falcon in `falcon.nix`. Nothing was applied, so every row below is
-**declared and built, not observed live**.
+Enabled for Falcon in `falcon.nix`. **Runtime**: every row below except
+`frigate-stats` passed on the deployed host on 2026-12-28, with up to 5.6 days of
+30 s samples behind it. `frigate-stats` and the authenticated MQTT login were
+verified on 2026-12-30 (nix-mm6.33, nix-mm6.32).
 
 **Components.** Blackbox Exporter 0.30.0 (nixpkgs module, `127.0.0.1:9115`)
 for HTTP, TCP banner and DNS; a small protocol exporter
@@ -469,6 +470,7 @@ rejects the flag on non-loopback URLs. Its `omada-proxy` twin verifies TLS.
 | `harmonia-*` | both | `/nix-cache-info` body `StoreDir: /nix/store` | C2 |
 | `omada-*` | both | `/` 200 | C2 |
 | `ittools-*` | both | `/` 200, body `IT Tools` | C3 |
+| `esphome-backend` | backend | `:6052/devices` 200, body `epaper-panel` | C2 |
 | `alloy-backend` | backend | `:12346/-/ready` | C1 |
 | `ssh-backend` | backend | TCP 22, banner `SSH-2.0-` | C1 |
 | `dns-resolver` | dns | `cache.kube-stack.org` A via `127.0.0.53` (resolved stub), NOERROR with an answer | C1 |
@@ -528,15 +530,12 @@ restarts the exporter when it changes.
 **Limitations and remaining steps.**
 
 - Frigate recording write errors are not probed (see **Frigate** above).
-- Dolt login with an empty password follows the repo's DAG convention; if Dolt
-  rejects it the probe reports `stage="auth"`.
+- Dolt accepts the empty-password `root` login, following the repo's DAG
+  convention; a change there shows up as `stage="auth"`.
 - Home Assistant API health beyond the login page needs a long-lived token.
   Not done.
-- Body regexes (`Dagu`, `Frigate`, `IT Tools`, `Home Assistant`) and the go2rtc
-  stream layout were written from upstream behaviour, not observed on Falcon. First
-  deploy may need regex adjustments; the audit commands below show the live bodies.
-- The exporter's `DynamicUser` may not read `/data/frigate/data/recordings`;
-  that only affects the informational recording metrics.
+- Deploys, reboots and Frigate consumer reconnects fail single samples. Alert
+  rules need a pending period of several samples.
 - Targets are registered centrally in `falcon-targets.nix`, not by each service
   module. A service module that is disabled still has its target registered unless
   that target's `enable` is cleared (the module proves target removal, not
