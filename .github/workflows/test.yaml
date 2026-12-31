@@ -8,6 +8,8 @@ on:
   push:
     branches:
       - main
+      # Candidate commits pushed by the local merge queue (Yardmaster).
+      - "queue/**"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
