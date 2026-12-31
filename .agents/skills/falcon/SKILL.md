@@ -56,6 +56,9 @@ Host entry point: `hosts/modules/linux/configurations/falcon.nix`.
   `hosts/modules/linux/shared/grafana/fragments/`, using
   `hosts/modules/linux/shared/grafana/lib/interfaces.nix`. Add no `vmalert` or
   Alertmanager.
+- Grafana does not start when a provisioned data source's uid differs from the
+  one in its database. Change a uid with a temporary `deleteDatasources` entry,
+  and remove it after the first successful start.
 - Name alerts `<service>: <condition>`, with `service` the lowercase `SVC-*` id.
 - LogsQL alert queries need `queryType: stats`. An empty grouped result
   (`stats by (...)`) creates no instance, so detect missing data from
