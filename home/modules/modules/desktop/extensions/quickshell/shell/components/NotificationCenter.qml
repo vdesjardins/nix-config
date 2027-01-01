@@ -77,6 +77,12 @@ PanelWindow {
 
         Keys.onEscapePressed: NotificationService.centerOpen = false
 
+        // Not a pop-up grab like AnchoredPopover: Niri refuses one without a
+        // click, and the center also opens from a key binding. It reports an
+        // outside click only by moving keyboard focus away.
+        readonly property bool windowActive: Window.active
+        onWindowActiveChanged: if (!windowActive) NotificationService.centerOpen = false
+
         ColumnLayout {
             id: body
             anchors.fill: parent

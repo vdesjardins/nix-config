@@ -540,7 +540,7 @@ in {
 
     bell-click =
       pkgs.runCommand "quickshell-bell-click" {
-        nativeBuildInputs = [pkgs.quickshell pkgs.sway-unwrapped pkgs.niri pkgs.dbus pkgs.glib pkgs.systemd pkgs.jq pkgs.python3];
+        nativeBuildInputs = [pkgs.quickshell pkgs.sway-unwrapped pkgs.niri pkgs.dbus pkgs.glib pkgs.systemd pkgs.jq pkgs.python3 pkgs.libnotify pkgs.wtype pkgs.foot];
         # The click target is the bell glyph, so the bar's own font is needed.
         FONTCONFIG_FILE = pkgs.makeFontsConf {fontDirectories = [pkgs.nerd-fonts.mononoki];};
         __EGL_VENDOR_LIBRARY_FILENAMES = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";

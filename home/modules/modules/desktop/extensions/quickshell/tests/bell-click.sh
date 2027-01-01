@@ -54,6 +54,68 @@ if [[ $1 == --session ]]; then
 	[[ $(state) == open ]] || fail "expected the center to be open"
 	click "${clock[@]}"
 	[[ $(popover) == clock ]] || fail "first click on the clock was lost"
+	click "${clock[@]}"
+
+	expect() {
+		sleep 0.5
+		[[ $(state) == "$1" ]] || fail "$2: expected the center to be $1"
+	}
+	open_center() {
+		quickshell ipc --pid "$qs_pid" call notifications toggleCenter >/dev/null
+		expect open "toggleCenter"
+	}
+	# Empty output, clear of both the center and the bar.
+	outside=(300 150)
+	# The bottom padding of the center.
+	inside=(900 652)
+
+	card_body=(1050 600)
+	card_action=(936 623)
+	card_dismiss=(1240 584)
+
+	# Opened without a click, as the keybinding does.
+	open_center
+	click "${inside[@]}"
+	expect open "click inside"
+	click "${outside[@]}"
+	expect closed "outside click"
+
+	open_center
+	click 640 695
+	expect closed "click on the empty bar"
+
+	click "${bell[@]}"
+	expect open "bell click"
+	wtype -k Escape
+	expect closed "Escape"
+
+	foot sleep 60 >"$TMPDIR/foot.log" 2>&1 &
+	for _ in {1..100}; do
+		niri msg --json windows | grep -q foot && break
+		sleep 0.1
+	done
+	sleep 1
+	open_center
+	click 100 100
+	expect closed "click on a window"
+
+	# A card with an action, then its dismiss button.
+	quickshell ipc --pid "$qs_pid" call notifications dnd on >/dev/null
+	notify-send --wait --expire-time=0 --action=ok=Confirm Summary >"$TMPDIR/action" &
+	sleep 1
+	open_center
+	click "${card_body[@]}"
+	expect open "click on a card"
+	click "${card_action[@]}"
+	expect open "click on an action"
+	[[ $(<"$TMPDIR/action") == ok ]] || fail "the action was not invoked"
+
+	# With an action too, so that the card has the same layout.
+	notify-send --expire-time=0 --action=ok=Confirm Second >/dev/null &
+	sleep 0.5
+	click "${card_dismiss[@]}"
+	expect open "click on a dismiss button"
+	[[ $(quickshell ipc --pid "$qs_pid" call notifications count) == "0 0" ]] || fail "the card was not dismissed"
 	exit
 fi
 

@@ -22,6 +22,9 @@ for the architecture.
   under Niri the open center holds keyboard focus, which cancels an ordinary
   click and refuses a pop-up grab. Only a real compositor test
   (`tests/bell-click.sh`) catches this.
+- Pop-ups close through their xdg grab (`AnchoredPopover`). The Notification
+  Center is a layer surface that also opens from a key binding, so it closes
+  when it loses keyboard focus instead.
 - Closing a toast closes the notification for its sender and keeps a copy for
   recall and the Notification Center. A timed-out toast stays open, so its
   actions still work there.
