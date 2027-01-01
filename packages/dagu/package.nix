@@ -26,10 +26,17 @@ in
 
     sourceRoot = ".";
     dontBuild = true;
+    # Dagu verifies each sandbox helper against a digest pinned in its binary.
+    dontStrip = true;
+    dontPatchELF = true;
 
     installPhase = ''
       runHook preInstall
-      install -Dm755 dagu $out/bin/dagu
+      install -Dm755 dagu $out/lib/dagu/dagu
+      # Dagu looks for the helpers beside its resolved executable.
+      cp -r dagu-sandbox $out/lib/dagu/dagu-sandbox
+      mkdir -p $out/bin
+      ln -s ../lib/dagu/dagu $out/bin/dagu
       runHook postInstall
     '';
 
