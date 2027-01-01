@@ -32,3 +32,15 @@ Calculator and emoji gaps against the rofi entries, from v0.1.39:
 - No arithmetic on quantities (`100 km / 2 h`, `5 m/s * 10 s`), area or energy
   conversion, or data-rate division. An unanswered query offers file and web
   search instead, so Return can send the expression to a search engine.
+
+Search Files (`Mod+Alt+F`) is a name index, not a browser; keep rofi
+`filebrowser` and `recursivebrowser` for the rest. In v0.1.39 it:
+
+- holds at most 40,000 entries under `$HOME`, XDG Desktop, Documents and
+  Downloads first, then breadth-first; anything past the cap is silently absent;
+- stops at depth 7, and skips hidden entries, symlinks (including Home Manager
+  files) and fixed directory names such as `build`, `dist`, `target`, `vendor`,
+  `node_modules`, `worktrees`, `cache`, `Pictures` and `Music`.
+
+Tune it in Settings > Search (`search.file_include_folders`,
+`search.file_ignore_patterns`) or with `--root`.

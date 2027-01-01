@@ -74,5 +74,13 @@ in {
       props.repeat = false;
       action.spawn = [(lib.getExe cfg.package) "--toggle"];
     };
+
+    modules.desktop.window-managers.niri.keybindings."Mod+Alt+F" = {
+      title = "Search Files (Switchblade)";
+      category = "Applications";
+      keywords = ["files" "search" "switchblade"];
+      props.repeat = false;
+      action.spawn = [(lib.getExe cfg.package) "switchblade://command/search_files"];
+    };
   };
 }

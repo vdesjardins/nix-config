@@ -82,6 +82,7 @@ in {
     disabled-removes-package = !(builtins.elem package disabled.home.packages);
     disabled-removes-service = !(disabled.systemd.user.services ? switchblade);
     disabled-removes-keybinding = !(binds disabled ? "Mod+Alt+Space");
+    disabled-removes-search-files-keybinding = !(binds disabled ? "Mod+Alt+F");
 
     disabled-removes-calculator-entry = entryExec disabled "switchblade-calculator" == null;
     disabled-removes-emoji-entry = entryExec disabled "switchblade-emoji" == null;
@@ -102,6 +103,9 @@ in {
     enabled-binds-toggle =
       (binds enabled)."Mod+Alt+Space".action.spawn
       == [(lib.getExe package) "--toggle"];
+    enabled-binds-search-files =
+      (binds enabled)."Mod+Alt+F".action.spawn
+      == [(lib.getExe package) "switchblade://command/search_files"];
   };
 
   # The derivation's versionCheckHook runs the patched binary.
