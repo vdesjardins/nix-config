@@ -5,13 +5,32 @@
   pkgs,
   ...
 }: let
-  inherit (lib) mkEnableOption mkIf mkPackageOption;
+  inherit (lib) mkEnableOption mkIf mkOption mkPackageOption types;
 
   cfg = config.modules.desktop.extensions.switchblade;
+
+  setCommand = key: value:
+    lib.escapeShellArgs [
+      (lib.getExe cfg.package)
+      "config"
+      "set"
+      key
+      (
+        if lib.isBool value
+        then lib.boolToString value
+        else toString value
+      )
+    ];
 in {
   options.modules.desktop.extensions.switchblade = {
     enable = mkEnableOption "the Switchblade launcher";
     package = mkPackageOption my-packages "switchblade" {};
+    settings = mkOption {
+      type = types.attrsOf (types.oneOf [types.bool types.int types.str]);
+      default = {};
+      example = {"clipboard.enabled" = false;};
+      description = "Keys of `switchblade config list`, reapplied on each service start.";
+    };
   };
 
   config = mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
@@ -24,6 +43,7 @@ in {
         After = ["graphical-session.target"];
       };
       Service = {
+        ExecStartPre = lib.mapAttrsToList setCommand cfg.settings;
         ExecStart = "${lib.getExe cfg.package} --background";
         Restart = "on-failure";
         RestartSec = 2;
