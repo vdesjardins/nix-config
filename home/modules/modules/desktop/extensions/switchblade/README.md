@@ -22,3 +22,13 @@ keeps the existing history.
 To test a daemon in isolation, give it its own `HOME` rather than
 `SWITCHBLADE_CONTROL_SOCK`: that override drops daemon mode, and with it the
 layer-shell overlay.
+
+Calculator and emoji gaps against the rofi entries, from v0.1.39:
+
+- Return on an emoji pastes with `Ctrl+V` on Niri, because the focused app is
+  unknown there. Terminals that need `Ctrl+Shift+V` get nothing: press `Ctrl+C`
+  to copy and paste by hand.
+- One global skin tone (`emoji_skin_tone` setting), with no per-pick choice.
+- No arithmetic on quantities (`100 km / 2 h`, `5 m/s * 10 s`), area or energy
+  conversion, or data-rate division. An unanswered query offers file and web
+  search instead, so Return can send the expression to a search engine.

@@ -36,6 +36,21 @@ in {
   config = mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
     home.packages = [cfg.package];
 
+    # Offered beside the rofi entries until parity is accepted.
+    xdg.desktopEntries = {
+      switchblade-calculator = {
+        name = "Switchblade: Calculator";
+        icon = "calc";
+        exec = "${lib.getExe cfg.package} switchblade://mode/root";
+        categories = ["Development"];
+      };
+      switchblade-emoji = {
+        name = "Switchblade: Emoji";
+        icon = "face-smile";
+        exec = "${lib.getExe cfg.package} switchblade://mode/emoji";
+      };
+    };
+
     systemd.user.services.switchblade = {
       Unit = {
         Description = "Switchblade launcher";
