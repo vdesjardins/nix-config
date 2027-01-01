@@ -6,6 +6,7 @@ EXPERIMENTAL_FEATURES = nix-command flakes ca-derivations
 DARWIN_SOURCE ?= .
 DARWIN_HOST ?= $(shell uname --nodename)
 DARWIN_SYSTEM = $(DARWIN_SOURCE)\#darwinConfigurations.$(DARWIN_HOST).system
+HM_PROFILE = $${XDG_STATE_HOME:-$$HOME/.local/state}/nix/profiles/home-manager
 
 .PHONY: flake-update
 flake-update:
@@ -33,8 +34,12 @@ hm/generate:
 
 .PHONY: hm/generate-diff
 ## hm/generate-diff: build current user and show diff
-hm/generate-diff:
-	nix build ./#homeConfigurations.$$USER@$$(uname --nodename).activationPackage && nvd diff ~/.nix-profile ./result
+hm/generate-diff: hm/generate
+	if [[ -e "$(HM_PROFILE)" ]]; then
+		nvd diff "$(HM_PROFILE)" ./result
+	else
+		echo 'No active Home Manager generation to compare against.'
+	fi
 
 .PHONY: host/generate
 ## host/generate: build current system
