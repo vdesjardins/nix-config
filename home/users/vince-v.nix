@@ -1,5 +1,6 @@
 {pkgs, ...}: let
   mcpIdentity = "/home/vince/.config/passage/identities/mcp.agekey";
+  printerName = "Brother-HL-3170CDW";
 in {
   home = {
     username = "vince";
@@ -58,7 +59,18 @@ in {
         music.enable = true;
         printer = {
           enable = true;
-          name = "Brother-HL-3170CDW";
+          name = printerName;
+        };
+      };
+      extensions.quickshell = {
+        bar = {
+          widgets = {
+            ai-usage.enable = true;
+            printer = {
+              enable = true;
+              settings.name = printerName;
+            };
+          };
         };
       };
     };

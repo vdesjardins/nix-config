@@ -98,6 +98,7 @@
     ++ lib.optionals (name == "shell/tools/terminal-browser") (["ai/tools/crit" "shell/tools/leaf"] ++ baseDepIds "shell/tools/leaf")
     ++ lib.optionals (name == "shell/tools/rex") ["ai/agents/antigravity" "ai/agents/codex" "ai/agents/claude-code" "ai/tools/diagnose-crash" "shell/nushell"]
     ++ lib.optionals (name == "desktop/extensions/dunst") ["desktop/window-managers/niri" "desktop/window-managers/hyprland"]
+    ++ lib.optionals (name == "services/wifi") ["desktop/extensions/quickshell" "desktop/window-managers/niri"]
     ++ lib.optional (name == "shell/tools/push-cache-key") "shell/tools/automation-ssh"
     ++ lib.optional (name == "shell/tools/claude") "ai/tools/diagnose-crash"
     ++ lib.optional (builtins.elem name ["ai/tools/hex" "desktop/extensions/quickshell" "desktop/extensions/rofi" "desktop/extensions/shortcut-overlay" "desktop/extensions/desktop-toggles" "desktop/tools/screen-recorder" "desktop/tools/ocr" "desktop/tools/satty"]) "desktop/window-managers/niri"

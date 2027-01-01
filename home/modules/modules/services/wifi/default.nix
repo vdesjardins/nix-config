@@ -17,8 +17,9 @@ in {
     home.packages = with pkgs; [iwgtk];
 
     programs.waybar.settings.mainBar.network.on-click = getExe pkgs.iwgtk;
+    modules.desktop.extensions.quickshell.bar.widgets.network.settings.manageCommand = getExe pkgs.iwgtk;
 
-    # Waybar already reports network status; keep iwgtk available on click
+    # The bar already reports network status; keep iwgtk available on click
     # without launching its duplicate tray indicator at session startup.
     xdg.configFile."autostart/iwgtk-indicator.desktop".text = ''
       [Desktop Entry]
