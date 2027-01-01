@@ -1,18 +1,20 @@
 # Quickshell desktop shell
 
-Opt-in, Niri-only Quickshell prototype that coexists with Waybar, Dunst, and
-Rofi. See
+Niri-only Quickshell shell, on by default in the desktop role. See
 [ADR 0023](../../../../../../docs/adr/0023-unified-quickshell-desktop-shell.md)
-for the architecture and migration plan.
+for the architecture.
 
 ## Coexistence constraints
 
-- `modules.desktop.extensions.quickshell.enable` defaults to `false`.
-- `notifications.enable` defaults to `false` so Dunst keeps owning
-  `org.freedesktop.Notifications` until cutover. Enabling it requires disabling
-  Dunst, which also removes Dunst's Hyprland notification bindings; Quickshell
-  provides none for Hyprland.
-- Notification history lives in memory and is lost when the service restarts.
+- Waybar and Dunst stay installed for Hyprland and Sway. The desktop role keeps
+  them off Niri with their `skipDesktops` options; setting
+  `quickshell.enable = false` hands Niri back to both.
+- Both daemons cannot own `org.freedesktop.Notifications` under Niri, so
+  `notifications.enable` requires Dunst to be disabled or to skip `niri`.
+- After the first switch to Quickshell, log out and back in: the running session
+  may still hold the old notification daemon.
+- Notification history lives in memory and is lost when the service restarts,
+  which a switch does whenever the shell, manifest or theme changes.
   A hot reload keeps only notifications still open on D-Bus.
 - Changing `notifications.enable` needs a restart: a hot reload does not
   release the D-Bus name.
@@ -24,20 +26,18 @@ for the architecture and migration plan.
 - Sender images are not shown, only themed app icons: Quickshell 0.3.2 does not
   validate raw image data.
 - `quickshell.service` is gated with
-  `ConditionEnvironment=XDG_CURRENT_DESKTOP=niri` so Hyprland and Sway stay on
-  Waybar.
+  `ConditionEnvironment=XDG_CURRENT_DESKTOP=niri`.
 
 ## Hot-reload development loop
 
 Run the prototype directly from a writable worktree without rebuilding Home
-Manager (defaults to `--position top` so it sits cleanly opposite bottom
-Waybar):
+Manager (defaults to `--position top` so it sits opposite the installed bar):
 
 ```sh
 quickshell-dev --source "$PWD/home/modules/modules/desktop/extensions/quickshell/shell"
 ```
 
-Or run `dev-shell.sh` before enabling the module:
+Or run `dev-shell.sh` without the module:
 
 ```sh
 ./home/modules/modules/desktop/extensions/quickshell/dev-shell.sh \

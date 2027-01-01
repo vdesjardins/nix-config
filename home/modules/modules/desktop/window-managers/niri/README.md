@@ -12,7 +12,7 @@ modules.desktop.window-managers.niri.keybindings."Mod+Shift+1".action =
 
 ## Notifications
 
-With Dunst enabled, press **Mod+Ctrl+Space** to dismiss all notifications
-(`dunstctl close-all`) or **Mod+Ctrl+Grave** to recall the most recent one
-(`dunstctl history-pop`). These shortcuts also work in Hyprland with Super as
-Mod. Recalled notifications stay visible until dismissed.
+Press **Mod+Ctrl+Space** to dismiss all notifications or **Mod+Ctrl+Grave** to
+recall the most recent one; **Mod+Ctrl+N** opens the Quickshell Notification
+Center. Without Quickshell, the first two drive Dunst. Hyprland uses Dunst with
+Super as Mod. Recalled notifications stay visible until dismissed.

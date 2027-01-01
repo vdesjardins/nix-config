@@ -59,6 +59,12 @@
   in
     lib.length vals > 1;
 
+  dunstRunsOnNiri =
+    config.services.dunst.enable
+    && !lib.elem "!XDG_CURRENT_DESKTOP=niri" (
+      lib.toList (config.systemd.user.services.dunst.Unit.ConditionEnvironment or [])
+    );
+
   needsSystemStats = hasComponent "system-monitors" || hasComponent "network";
   needsSystemMonitors = hasComponent "system-monitors";
   needsBacklight = hasComponent "backlight" || cfg.osd.enable;
@@ -233,7 +239,7 @@ in {
       description = "Whether to enable the Niri-gated Quickshell systemd user service.";
     };
 
-    notifications.enable = mkEnableOption "Quickshell notification toasts, Notification Center and bell widget (keep disabled while Dunst owns org.freedesktop.Notifications)";
+    notifications.enable = mkEnableOption "Quickshell notification toasts, Notification Center and bell widget (requires Dunst to be disabled or kept off Niri)";
 
     osd.enable = mkOption {
       type = types.bool;
@@ -406,8 +412,8 @@ in {
   config = mkIf cfg.enable {
     assertions = [
       {
-        assertion = !(cfg.notifications.enable && config.services.dunst.enable);
-        message = "modules.desktop.extensions.quickshell.notifications and Dunst cannot both own org.freedesktop.Notifications; disable one.";
+        assertion = !(cfg.notifications.enable && dunstRunsOnNiri);
+        message = "modules.desktop.extensions.quickshell.notifications and Dunst cannot both own org.freedesktop.Notifications under Niri; disable one or add \"niri\" to modules.desktop.extensions.dunst.skipDesktops.";
       }
       {
         assertion = !(hasConflictingSettings "printer" "name");
@@ -630,6 +636,8 @@ in {
 
     systemd.user.services.quickshell = mkIf cfg.systemd.enable {
       Unit.ConditionEnvironment = "XDG_CURRENT_DESKTOP=niri";
+      # The shell is loaded through a stable symlink, so a switch would not restart it.
+      Unit.X-Restart-Triggers = ["${shellConfigDir}"];
       Service.Environment = helperEnv;
     };
   };

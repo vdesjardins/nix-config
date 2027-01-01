@@ -26,7 +26,33 @@
   };
   cfg = flake.homeConfigurations."vince@v".config;
   dunstctl = lib.getExe' cfg.services.dunst.package "dunstctl";
-  niriBinds = cfg.wayland.windowManager.niri.settings.binds;
+  fixture = skipDesktops:
+    (flake.inputs.home-manager.lib.homeManagerConfiguration {
+      inherit pkgs lib;
+      modules = [
+        ../default.nix
+        ../../../window-managers/niri/default.nix
+        ../../../window-managers/hyprland/default.nix
+        {
+          home = {
+            username = "dunst-test";
+            homeDirectory = "/home/dunst-test";
+            stateVersion = "24.11";
+          };
+          modules.desktop.extensions.dunst = {
+            enable = true;
+            font = "monospace 10";
+            settings = {};
+            inherit skipDesktops;
+          };
+        }
+      ];
+    })
+    .config;
+  everywhere = fixture [];
+  offNiri = fixture ["niri"];
+  notificationKeys = ["Mod+Ctrl+Space" "Mod+Ctrl+Grave"];
+  fixtureDunstctl = lib.getExe' everywhere.services.dunst.package "dunstctl";
   hyprBinds = cfg.wayland.windowManager.hyprland.settings.bind;
   hasHyprBind = key: command:
     lib.any (bind: let
@@ -42,9 +68,15 @@ in {
   assertions = {
     independent = independence.ok || throw (builtins.toJSON independence);
     niriBindings =
-      niriBinds."Mod+Ctrl+Space".spawn
-      == [dunstctl "close-all"]
-      && niriBinds."Mod+Ctrl+Grave".spawn == [dunstctl "history-pop"];
+      (bindings everywhere).niri.keybindings."Mod+Ctrl+Space".action.spawn
+      == [fixtureDunstctl "close-all"]
+      && (bindings everywhere).niri.keybindings."Mod+Ctrl+Grave".action.spawn == [fixtureDunstctl "history-pop"];
+    unconditionalByDefault = !(everywhere.systemd.user.services.dunst.Unit ? ConditionEnvironment);
+    skippingNiri =
+      offNiri.systemd.user.services.dunst.Unit.ConditionEnvironment
+      == ["!XDG_CURRENT_DESKTOP=niri"]
+      && lib.all (key: !((bindings offNiri).niri.keybindings ? ${key})) notificationKeys
+      && (bindings offNiri).hyprland.keybindings ? "SUPER + CTRL + space";
     hyprlandBindings =
       hasHyprBind "SUPER + CTRL + space" "close-all"
       && hasHyprBind "SUPER + CTRL + grave" "history-pop";

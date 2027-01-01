@@ -9,6 +9,7 @@
   inherit (lib.options) mkEnableOption;
 
   cfg = config.roles.desktop.extensions;
+  shell = config.modules.desktop.extensions.quickshell;
 in {
   options.roles.desktop.extensions = {
     enable = mkEnableOption "desktop.extensions";
@@ -80,8 +81,19 @@ in {
     modules.desktop.extensions = {
       dconf.enable = true;
       desktop-toggles.enable = true;
-      dunst.enable = true;
-      waybar.enable = true;
+      # Quickshell is the Niri shell; Waybar and Dunst cover the other compositors.
+      quickshell = {
+        enable = lib.mkDefault true;
+        notifications.enable = lib.mkDefault true;
+      };
+      dunst = {
+        enable = true;
+        skipDesktops = mkIf (shell.enable && shell.notifications.enable) ["niri"];
+      };
+      waybar = {
+        enable = true;
+        skipDesktops = mkIf shell.enable ["niri"];
+      };
       rofi.enable = true;
       shortcut-overlay.enable = lib.mkDefault true;
       swaylock.enable = true;

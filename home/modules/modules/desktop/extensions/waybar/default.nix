@@ -124,6 +124,13 @@ in {
       };
     };
 
+    skipDesktops = mkOption {
+      type = lib.types.listOf str;
+      default = [];
+      example = ["niri"];
+      description = "XDG_CURRENT_DESKTOP values where waybar.service does not start.";
+    };
+
     font = mkOption {
       type = str;
     };
@@ -413,6 +420,11 @@ in {
     systemd.user.services.waybar = {
       Service.Restart = "on-failure";
       Service.RestartSec = "2s";
+      # Upstream defines a plain string, which a list definition cannot extend.
+      Unit.ConditionEnvironment = mkIf (cfg.skipDesktops != []) (lib.mkForce (
+        ["WAYLAND_DISPLAY"]
+        ++ map (desktop: "!XDG_CURRENT_DESKTOP=${desktop}") cfg.skipDesktops
+      ));
     };
 
     wayland.windowManager.sway = {

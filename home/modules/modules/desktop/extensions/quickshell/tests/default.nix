@@ -168,6 +168,43 @@
       services.dunst.enable = true;
     }
   ];
+  # The desktop role's composition: fallback daemons stay installed, off Niri.
+  cutover = evalHome [
+    ../../waybar/default.nix
+    ../../dunst/default.nix
+    ../../../../services/wifi/default.nix
+    ../../../window-managers/hyprland/default.nix
+    {
+      modules = {
+        services.wifi.enable = true;
+        desktop.extensions = {
+          quickshell = {
+            enable = true;
+            notifications.enable = true;
+          };
+          waybar = {
+            enable = true;
+            font = "mononoki Nerd Font";
+            skipDesktops = ["niri"];
+          };
+          dunst = {
+            enable = true;
+            font = "mononoki Nerd Font 12";
+            settings = {};
+            skipDesktops = ["niri"];
+          };
+        };
+      };
+    }
+  ];
+  conditions = c: name: lib.toList c.systemd.user.services.${name}.Unit.ConditionEnvironment;
+  host = flake.homeConfigurations."vince@v".config;
+  hostWidgets = host.modules.desktop.extensions.quickshell.bar.widgets;
+  hostWithoutShell =
+    (flake.homeConfigurations."vince@v".extendModules {
+      modules = [{modules.desktop.extensions.quickshell.enable = false;}];
+    })
+    .config;
   niriBinds = c: c.modules.desktop.window-managers.niri.keybindings;
   notificationKeys = ["Mod+Ctrl+Space" "Mod+Ctrl+Grave" "Mod+Ctrl+N"];
 
@@ -228,6 +265,10 @@ in {
       && lib.any (lib.hasPrefix "QUICKSHELL_SYSTEM_STATS_CMD=") qsUnitEnv
       && lib.any (lib.hasPrefix "QUICKSHELL_BRIGHTNESSCTL_BIN=") qsUnitEnv
       && lib.any (lib.hasPrefix "QUICKSHELL_BUSCTL_BIN=") qsUnitEnv;
+    restartsOnConfigChange =
+      qsUnit.Unit.X-Restart-Triggers
+      == ["${shellDir}"]
+      && customized.programs.quickshell.configs.default.outPath != shellDir.outPath;
     systemdCanBeDisabled = !(customized.systemd.user.services ? quickshell);
     installsDevHelper = quickshellDevPkg != null;
     coexistsWithWaybarDunstRofi =
@@ -236,7 +277,31 @@ in {
       && coexisting.services.dunst.enable
       && coexisting.programs.rofi.enable
       && !coexisting.modules.desktop.extensions.quickshell.notifications.enable;
-    notEnabledByDefaultOnHost = !flake.homeConfigurations."vince@v".config.modules.desktop.extensions.quickshell.enable;
+    fallbackDaemonsSkipNiri =
+      lib.elem "!XDG_CURRENT_DESKTOP=niri" (conditions cutover "dunst")
+      && conditions cutover "waybar" == ["WAYLAND_DISPLAY" "!XDG_CURRENT_DESKTOP=niri"];
+    fallbackDaemonsKeepHyprland =
+      cutover.services.dunst.enable
+      && cutover.programs.waybar.enable
+      && cutover.modules.desktop.window-managers.hyprland.keybindings ? "SUPER + CTRL + space";
+    shellOwnsNiriNotificationKeys =
+      lib.all (k: cutover.modules.desktop.window-managers.niri.keybindings ? ${k}) notificationKeys
+      && (cutover.modules.desktop.window-managers.niri.keybindings."Mod+Ctrl+Space".action.spawn
+        == (niriBinds notifying)."Mod+Ctrl+Space".action.spawn);
+    wifiRegistersNetworkCommand =
+      lib.hasSuffix "/bin/iwgtk" cutover.modules.desktop.extensions.quickshell.bar.widgets.network.settings.manageCommand;
+    hostRunsShell =
+      host.modules.desktop.extensions.quickshell.enable
+      && host.modules.desktop.extensions.quickshell.notifications.enable
+      && lib.elem "!XDG_CURRENT_DESKTOP=niri" (conditions host "dunst")
+      && lib.elem "!XDG_CURRENT_DESKTOP=niri" (conditions host "waybar")
+      && hostWidgets.ai-usage.enable
+      && hostWidgets.printer.enable;
+    # Turning the shell off must hand Niri back to Waybar and Dunst.
+    hostRollsBack =
+      !(lib.elem "!XDG_CURRENT_DESKTOP=niri" (conditions hostWithoutShell "waybar"))
+      && !(hostWithoutShell.systemd.user.services.dunst.Unit ? ConditionEnvironment)
+      && lib.hasSuffix "dunstctl" (lib.head hostWithoutShell.modules.desktop.window-managers.niri.keybindings."Mod+Ctrl+Space".action.spawn);
   };
 
   checks = {

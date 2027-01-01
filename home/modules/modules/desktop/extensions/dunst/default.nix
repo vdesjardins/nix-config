@@ -20,6 +20,13 @@ in {
   options.modules.desktop.extensions.dunst = {
     enable = mkEnableOption "dunst notifications";
 
+    skipDesktops = mkOption {
+      type = lib.types.listOf str;
+      default = [];
+      example = ["niri"];
+      description = "XDG_CURRENT_DESKTOP values where dunst.service does not start; listing niri also drops the niri keybindings.";
+    };
+
     font = mkOption {
       type = str;
     };
@@ -38,7 +45,7 @@ in {
         category = "Notifications";
       };
     in {
-      niri.keybindings = {
+      niri.keybindings = mkIf (!lib.elem "niri" cfg.skipDesktops) {
         "Mod+Ctrl+Space" = bind closeTitle // {action.spawn = [dunstctl "close-all"];};
         "Mod+Ctrl+Grave" = bind historyTitle // {action.spawn = [dunstctl "history-pop"];};
       };
@@ -46,6 +53,10 @@ in {
         "SUPER + CTRL + space" = bind closeTitle // {exec = "${dunstctl} close-all";};
         "SUPER + CTRL + grave" = bind historyTitle // {exec = "${dunstctl} history-pop";};
       };
+    };
+
+    systemd.user.services.dunst = mkIf (cfg.skipDesktops != []) {
+      Unit.ConditionEnvironment = map (desktop: "!XDG_CURRENT_DESKTOP=${desktop}") cfg.skipDesktops;
     };
 
     services.dunst = {
