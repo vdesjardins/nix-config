@@ -170,7 +170,7 @@ in {
     modules.desktop.window-managers.hyprland.keybindings = let
       rofi = config.programs.rofi.finalPackage;
     in {
-      "SUPER + SHIFT + C" = {
+      "SUPER + SHIFT + C" = lib.mkDefault {
         title = "Clipboard History";
         category = "Applications";
         keywords = ["clipboard" "cliphist" "paste" "history"];

@@ -8,6 +8,10 @@ in {
     stateVersion = "24.11";
   };
 
+  # Switchblade records the clipboard instead. To get the rofi pickers back,
+  # drop this line and `switchblade.clipboardHistory`.
+  services.cliphist.enable = pkgs.lib.mkForce false;
+
   modules = {
     ai.agents = {
       antigravity.enable = true;
@@ -63,9 +67,10 @@ in {
       extensions = {
         switchblade = {
           enable = true;
+          clipboardHistory.enable = true;
           settings = {
             auto_updates = false;
-            "clipboard.enabled" = false;
+            "clipboard.encrypt" = true;
             "clipboard.link_previews" = false;
             "opencode.enabled" = false;
             "search.clipboard" = false;
