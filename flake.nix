@@ -314,6 +314,9 @@
               module-test-harness = import ./checks/module-test-harness.nix {
                 pkgs = pkgs.${system};
               };
+              beads-config = import ./checks/beads-config.nix {
+                pkgs = pkgs.${system};
+              };
               project-skills = import ./checks/project-skills.nix {
                 pkgs = pkgs.${system};
               };
