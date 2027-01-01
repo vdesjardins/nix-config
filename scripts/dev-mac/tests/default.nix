@@ -7,6 +7,13 @@
         bash ${./transport.sh} ${../apply.sh}
         touch "$out"
       '';
+    home-targets =
+      pkgs.runCommand "dev-mac-home-targets" {
+        nativeBuildInputs = [pkgs.bash pkgs.gnumake];
+      } ''
+        bash ${./home-targets.sh} ${../../../Makefile}
+        touch "$out"
+      '';
     check-transport =
       pkgs.runCommand "dev-mac-check-transport" {
         nativeBuildInputs = [pkgs.bash pkgs.jq];

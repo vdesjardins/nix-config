@@ -31,8 +31,19 @@ for mode in generate generate-diff; do
 	: >"$TRACE"
 	bash "$helper" "$mode"
 	[[ $(head -n 1 "$TRACE") == copy ]]
-	grep -F "'host/$mode' DARWIN_SOURCE='path:$SOURCE' DARWIN_HOST=dev-mac" "$TRACE"
+	grep -F "host/$mode DARWIN_SOURCE='path:$SOURCE' DARWIN_HOST=dev-mac" "$TRACE"
 	! grep -Eq 'host/apply|sudo|switch' "$TRACE" || exit 1
+done
+
+for mode in hm-generate:hm/generate hm-generate-diff:hm/generate-diff \
+	'hm-apply:hm/generate-diff hm/apply'; do
+	: >"$TRACE"
+	# No TTY: Home Manager activation needs no sudo.
+	bash "$helper" "${mode%%:*}" </dev/null
+	[[ $(head -n 1 "$TRACE") == copy ]]
+	grep -F "Makefile' ${mode#*:} DARWIN_SOURCE=" "$TRACE"
+	grep -F "HM_SOURCE='path:$SOURCE' HM_HOST=dev-mac" "$TRACE"
+	! grep -Eq 'host/|sudo|switch' "$TRACE" || exit 1
 done
 
 : >"$TRACE"

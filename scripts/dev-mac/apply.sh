@@ -2,14 +2,20 @@
 set -euo pipefail
 
 mode=${1:-}
+tty=(-T)
 case "$mode" in
-generate | generate-diff) tty=(-T) ;;
+generate | generate-diff) targets="host/$mode" ;;
+# Home Manager activation needs no sudo, so no mode here needs a TTY.
+hm-generate) targets=hm/generate ;;
+hm-generate-diff) targets=hm/generate-diff ;;
+hm-apply) targets='hm/generate-diff hm/apply' ;;
 apply)
 	if [[ ! -t 0 ]]; then
 		echo 'dev-mac/apply needs an interactive terminal for sudo.' >&2
 		exit 1
 	fi
 	tty=(-t)
+	targets=host/apply
 	;;
 *) exit 2 ;;
 esac
@@ -33,5 +39,6 @@ set -eu
 work=\$(mktemp -d)
 trap 'rm -rf -- \"\$work\"' EXIT
 cd \"\$work\"
-make -f '$source/Makefile' 'host/$mode' DARWIN_SOURCE='path:$source' DARWIN_HOST=dev-mac
+make -f '$source/Makefile' $targets DARWIN_SOURCE='path:$source' DARWIN_HOST=dev-mac \\
+	HM_SOURCE='path:$source' HM_HOST=dev-mac HM_BUILD_FLAGS=--no-write-lock-file
 "
