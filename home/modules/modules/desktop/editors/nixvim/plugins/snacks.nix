@@ -358,12 +358,6 @@
         action.__raw = "Snacks.picker.keymaps";
         options.desc = "Keymaps (Snacks)";
       }
-      {
-        mode = "n";
-        key = "<leader>fy";
-        action.__raw = "Snacks.picker.cliphist";
-        options.desc = "Clipboard History (Snacks)";
-      }
 
       # git
       {
