@@ -62,10 +62,14 @@ IslandPill {
             MouseArea {
                 id: cpuMouse
                 anchors.fill: parent
+                anchors.topMargin: (parent.height - root.height) / 2
+                anchors.bottomMargin: (parent.height - root.height) / 2
+                anchors.leftMargin: -root.horizontalPadding
+                anchors.rightMargin: -5
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
-                onClicked: mouse => {
+                onPressed: mouse => {
                     if (mouse.button === Qt.RightButton || root.btopCpuCmd.length === 0) {
                         if (root.shellState) root.shellState.togglePopover(root.widgetId, root.screenName, "system-monitors");
                     } else {
@@ -104,10 +108,14 @@ IslandPill {
             MouseArea {
                 id: memMouse
                 anchors.fill: parent
+                anchors.topMargin: (parent.height - root.height) / 2
+                anchors.bottomMargin: (parent.height - root.height) / 2
+                anchors.leftMargin: -5
+                anchors.rightMargin: -5
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
-                onClicked: mouse => {
+                onPressed: mouse => {
                     if (mouse.button === Qt.RightButton || root.btopMemCmd.length === 0) {
                         if (root.shellState) root.shellState.togglePopover(root.widgetId, root.screenName, "system-monitors");
                     } else {
@@ -146,10 +154,14 @@ IslandPill {
             MouseArea {
                 id: diskMouse
                 anchors.fill: parent
+                anchors.topMargin: (parent.height - root.height) / 2
+                anchors.bottomMargin: (parent.height - root.height) / 2
+                anchors.leftMargin: -5
+                anchors.rightMargin: -5
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
-                onClicked: mouse => {
+                onPressed: mouse => {
                     if (mouse.button === Qt.RightButton || root.fileManagerCmd.length === 0) {
                         if (root.shellState) root.shellState.togglePopover(root.widgetId, root.screenName, "system-monitors");
                     } else {
@@ -188,10 +200,14 @@ IslandPill {
             MouseArea {
                 id: tempMouse
                 anchors.fill: parent
+                anchors.topMargin: (parent.height - root.height) / 2
+                anchors.bottomMargin: (parent.height - root.height) / 2
+                anchors.leftMargin: -5
+                anchors.rightMargin: -root.horizontalPadding
                 hoverEnabled: true
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
+                onPressed: {
                     if (root.shellState) root.shellState.togglePopover(root.widgetId, root.screenName, "system-monitors");
                 }
             }

@@ -1,6 +1,9 @@
 import QtQuick
 import "../services"
 
+// A widget's click area sets `parent: root` so the padding responds too, and acts
+// on press: Niri moves keyboard focus off an open panel on press, and Qt then
+// cancels an ordinary click.
 Rectangle {
     id: root
 
@@ -11,7 +14,7 @@ Rectangle {
     default property alias content: contentItem.data
 
     implicitWidth: contentItem.childrenRect.width + horizontalPadding * 2
-    implicitHeight: Math.max(34, contentItem.childrenRect.height + verticalPadding * 2)
+    implicitHeight: Math.max(Manifest.barHeight - 18, contentItem.childrenRect.height + verticalPadding * 2)
 
     radius: Theme.radius
     color: {

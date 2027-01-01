@@ -53,10 +53,11 @@ IslandPill {
     MouseArea {
         id: printerMouse
         anchors.fill: parent
+        parent: root
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: mouse => {
+        onPressed: mouse => {
             if (mouse.button === Qt.RightButton) {
                 PrinterService.refresh();
             } else if (root.shellState) {

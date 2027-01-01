@@ -61,10 +61,11 @@ IslandPill {
     MouseArea {
         id: recMouse
         anchors.fill: parent
+        parent: root
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: mouse => {
+        onPressed: mouse => {
             if (mouse.button === Qt.RightButton || mouse.button === Qt.MiddleButton) {
                 if (root.shellState) root.shellState.closePopover(root.widgetId, root.screenName);
                 RecordingService.stop();

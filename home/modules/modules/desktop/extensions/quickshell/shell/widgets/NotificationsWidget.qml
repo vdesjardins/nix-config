@@ -41,10 +41,13 @@ IslandPill {
     MouseArea {
         id: bellMouse
         anchors.fill: parent
+        parent: root
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: mouse => {
+        // Not onPressed: Niri moves keyboard focus off the open Center on press,
+        // and Qt then cancels the click.
+        onPressed: mouse => {
             if (mouse.button === Qt.RightButton) {
                 NotificationService.setDnd(!NotificationService.dnd);
                 return;

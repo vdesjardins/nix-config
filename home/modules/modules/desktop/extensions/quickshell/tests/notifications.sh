@@ -186,6 +186,19 @@ ipc notifications toggleCenter >/dev/null
 eventually has_surface quickshell-notification-center "HEADLESS-1 overlay" || fail "center: $(surfaces quickshell-notification-center)"
 read -r _ _ _ _ zone < <(surfaces quickshell-notification-center)
 [[ $zone == 0 ]] || fail "center reserves $zone px"
+
+# The center is as tall as its content, up to a third of the 800px output.
+center_height() { surfaces quickshell-notification-center | awk '{ print $4 }'; }
+fitted() {
+	local h
+	h=$(center_height)
+	((h > 60 && h < 267))
+}
+eventually fitted || fail "center with one notification is $(center_height) px"
+for i in $(seq 1 12); do notify-send -t 0 "Filler $i" "body" >/dev/null; done
+eventually is 267 center_height || fail "full center is $(center_height) px"
+ipc notifications clear >/dev/null
+eventually fitted || fail "emptied center is $(center_height) px"
 ipc notifications toggleCenter >/dev/null
 
 # Closing a toast tells the sender; the recalled copy stays until dismissed.

@@ -55,6 +55,8 @@ ShellRoot {
                 activePopoverScreen = "";
                 activePopoverComponent = "";
             } else {
+                // Niri refuses a pop-up its grab while the center holds keyboard focus.
+                NotificationService.centerOpen = false;
                 activePopoverId = id;
                 activePopoverScreen = screenName;
                 activePopoverComponent = componentName || id;
@@ -152,6 +154,7 @@ ShellRoot {
         function status(): string {
             return JSON.stringify({
                 zenMode: shellStateObj.zenMode,
+                activePopover: shellStateObj.activePopoverId,
                 style: Theme.barStyle,
                 theme: Theme.name,
                 barPosition: Manifest.barPosition,

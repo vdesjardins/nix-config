@@ -18,6 +18,10 @@ for the architecture.
   A hot reload keeps only notifications still open on D-Bus.
 - Changing `notifications.enable` needs a restart: a hot reload does not
   release the D-Bus name.
+- Bar items act on press, and opening a pop-up closes the Notification Center:
+  under Niri the open center holds keyboard focus, which cancels an ordinary
+  click and refuses a pop-up grab. Only a real compositor test
+  (`tests/bell-click.sh`) catches this.
 - Closing a toast closes the notification for its sender and keeps a copy for
   recall and the Notification Center. A timed-out toast stays open, so its
   actions still work there.
@@ -43,6 +47,9 @@ Or run `dev-shell.sh` without the module:
 ./home/modules/modules/desktop/extensions/quickshell/dev-shell.sh \
   --position top --style glassy
 ```
+
+A JavaScript array read through a delegate's `modelData` arrives as a Qt list:
+`Array.isArray` is false for it.
 
 Quickshell watches QML files (`settings.watchFiles: true`), `manifest.json`,
 and `theme.json` (plus `~/.local/state/quickshell-shell/theme.json` overrides)
