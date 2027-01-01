@@ -28,6 +28,7 @@ in {
     "maccy"
     "middleclick"
     "stats"
+    "anomalyco/tap/switchblade"
   ];
 
   networking.hostName = hostname;
