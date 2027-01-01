@@ -276,27 +276,12 @@ in {
         touch "$out"
       '';
 
-    qml-lint =
-      pkgs.runCommand "quickshell-qml-lint" {
-        nativeBuildInputs = [pkgs.qt6.qtdeclarative];
-      } ''
+    qml-lint = let
+      lint = lib.getExe (import (flake.outPath + "/checks/qml-lint.nix") {inherit pkgs;});
+    in
+      pkgs.runCommand "quickshell-qml-lint" {} ''
         set -euo pipefail
-        mapfile -t qml_files < <(find ${shellDir} -name '*.qml' | sort)
-        test "''${#qml_files[@]}" -gt 0
-
-        lint_args=(
-          -I ${pkgs.qt6.qtdeclarative}/lib/qt-6/qml
-          -I ${pkgs.quickshell}/lib/qt-6/qml
-          -I ${shellDir}
-          -I ${shellDir}/services
-          -I ${shellDir}/components
-          -I ${shellDir}/widgets
-          --import error
-          --unresolved-type error
-          --missing-property error
-        )
-
-        qmllint "''${lint_args[@]}" "''${qml_files[@]}"
+        ${lint} ${shellDir}
 
         # Negative fixture: verify qmllint actually fails on an unknown property.
         cat > "$TMPDIR/Broken.qml" <<'EOF'
@@ -305,7 +290,7 @@ in {
             nonExistentPropertyForTest: 42
         }
         EOF
-        if qmllint "''${lint_args[@]}" "$TMPDIR/Broken.qml" >/dev/null 2>&1; then
+        if ${lint} ${shellDir} "$TMPDIR/Broken.qml" >/dev/null 2>&1; then
           echo "expected qmllint to fail on Broken.qml" >&2
           exit 1
         fi

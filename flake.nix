@@ -312,6 +312,14 @@
               project-skills = import ./checks/project-skills.nix {
                 pkgs = pkgs.${system};
               };
+              quickshell-qml-lint = {
+                enable = lib.hasSuffix "linux" system;
+                name = "lint Quickshell QML";
+                files = "^home/modules/modules/desktop/extensions/quickshell/shell/";
+                pass_filenames = false;
+                # qmllint resolves types across files, so always lint the whole tree.
+                entry = "${lib.getExe (import ./checks/qml-lint.nix {pkgs = pkgs.${system};})} home/modules/modules/desktop/extensions/quickshell/shell";
+              };
               kanata-layout = {
                 enable = true;
                 name = "Validate Miryoku Kanata layout";
