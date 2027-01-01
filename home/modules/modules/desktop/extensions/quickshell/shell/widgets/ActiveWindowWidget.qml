@@ -45,6 +45,7 @@ IslandPill {
     MouseArea {
         id: winMouse
         anchors.fill: parent
+        parent: root
         hoverEnabled: true
     }
 }

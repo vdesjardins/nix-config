@@ -46,6 +46,7 @@ IslandPill {
             delegate: Item {
                 id: trayDelegate
                 required property var modelData
+                required property int index
 
                 readonly property bool needsAttention: modelData && modelData.status === Status.NeedsAttention
 
@@ -77,11 +78,16 @@ IslandPill {
                 MouseArea {
                     id: trayMouse
                     anchors.fill: parent
+                    anchors.topMargin: (parent.height - root.height) / 2
+                    anchors.bottomMargin: (parent.height - root.height) / 2
+                    anchors.leftMargin: trayDelegate.index === 0 ? -root.horizontalPadding : -root.itemSpacing / 2
+                    anchors.rightMargin: trayDelegate.index === root.visibleItems.length - 1 && root.overflowCount === 0
+                        ? -root.horizontalPadding : -root.itemSpacing / 2
                     hoverEnabled: true
                     acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
                     cursorShape: Qt.PointingHandCursor
 
-                    onClicked: mouse => {
+                    onPressed: mouse => {
                         const item = trayDelegate.modelData;
                         if (!item) return;
                         if (mouse.button === Qt.LeftButton) {
@@ -134,9 +140,13 @@ IslandPill {
             MouseArea {
                 id: overflowMouse
                 anchors.fill: parent
+                anchors.topMargin: (parent.height - root.height) / 2
+                anchors.bottomMargin: (parent.height - root.height) / 2
+                anchors.leftMargin: -root.itemSpacing / 2
+                anchors.rightMargin: -root.horizontalPadding
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
+                onPressed: {
                     if (root.shellState) {
                         root.shellState.togglePopover(root.widgetId, root.screenName, "tray");
                     }

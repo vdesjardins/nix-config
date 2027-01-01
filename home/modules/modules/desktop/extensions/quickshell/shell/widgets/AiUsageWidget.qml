@@ -39,10 +39,78 @@ IslandPill {
         return base;
     }
 
-    function severityColor(sev: string): color {
-        if (sev === "critical") return Theme.danger;
-        if (sev === "warning") return Theme.warning;
-        return Theme.success;
+    // `metrics` is a Qt list when read through a delegate, which Array.isArray rejects.
+    component QuotaMetricList: ColumnLayout {
+        id: metricList
+
+        property var metrics: []
+        readonly property alias rowCount: metricRows.count
+
+        spacing: 4
+
+        Repeater {
+            id: metricRows
+            model: metricList.metrics || []
+
+            delegate: RowLayout {
+                id: metricRow
+                required property var modelData
+                readonly property color metricCol: {
+                    const severity = String(modelData.severity || "normal");
+                    if (severity === "critical") return Theme.danger;
+                    if (severity === "warning") return Theme.warning;
+                    return Theme.success;
+                }
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    Layout.preferredWidth: (Theme.fontSize - 2) * 5.5
+                    text: String(metricRow.modelData.label || "")
+                    textFormat: Text.PlainText
+                    color: Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize - 2
+                    elide: Text.ElideRight
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 6
+                    radius: 3
+                    color: Theme.background
+
+                    Rectangle {
+                        height: parent.height
+                        radius: parent.radius
+                        width: Math.max(0, Math.min(parent.width, parent.width * Number(metricRow.modelData.fraction || 0)))
+                        color: metricRow.metricCol
+                    }
+                }
+
+                Text {
+                    Layout.preferredWidth: (Theme.fontSize - 2) * 2.6
+                    horizontalAlignment: Text.AlignRight
+                    text: String(metricRow.modelData.pctFormatted || "0%")
+                    textFormat: Text.PlainText
+                    color: metricRow.metricCol
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize - 2
+                    font.weight: Font.DemiBold
+                }
+
+                Text {
+                    Layout.preferredWidth: (Theme.fontSize - 3) * 9
+                    horizontalAlignment: Text.AlignRight
+                    text: String(metricRow.modelData.resetText || "")
+                    textFormat: Text.PlainText
+                    color: Theme.textMuted
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize - 3
+                    elide: Text.ElideRight
+                }
+            }
+        }
     }
 
     hovered: aiMouse.containsMouse
@@ -72,10 +140,11 @@ IslandPill {
     MouseArea {
         id: aiMouse
         anchors.fill: parent
+        parent: root
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: mouse => {
+        onPressed: mouse => {
             if (mouse.button === Qt.RightButton) {
                 AiUsageService.refresh();
             } else if (root.shellState) {
@@ -93,7 +162,7 @@ IslandPill {
         }
 
         ColumnLayout {
-            width: 430
+            width: 500
             spacing: 10
 
             // Header
@@ -373,7 +442,7 @@ IslandPill {
                                 }
 
                                 Text {
-                                    Layout.preferredWidth: 88
+                                    Layout.preferredWidth: (Theme.fontSize - 2) * 7
                                     text: String(modelData.agent || "unknown")
                                     textFormat: Text.PlainText
                                     color: Theme.text
@@ -397,7 +466,7 @@ IslandPill {
                                 }
 
                                 Text {
-                                    Layout.preferredWidth: 34
+                                    Layout.preferredWidth: (Theme.fontSize - 2) * 2.6
                                     horizontalAlignment: Text.AlignRight
                                     text: String(modelData.sharePercent || "0%")
                                     textFormat: Text.PlainText
@@ -407,7 +476,7 @@ IslandPill {
                                 }
 
                                 Text {
-                                    Layout.preferredWidth: 64
+                                    Layout.preferredWidth: (Theme.fontSize - 2) * 5.2
                                     horizontalAlignment: Text.AlignRight
                                     text: String(modelData.costFormatted || "$0.00")
                                     textFormat: Text.PlainText
@@ -418,7 +487,7 @@ IslandPill {
                                 }
 
                                 Text {
-                                    Layout.preferredWidth: 48
+                                    Layout.preferredWidth: (Theme.fontSize - 2) * 3.8
                                     horizontalAlignment: Text.AlignRight
                                     text: String(modelData.tokensFormatted || "0")
                                     textFormat: Text.PlainText
@@ -448,7 +517,7 @@ IslandPill {
 
                 Flickable {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Math.min(180, quotaList.implicitHeight)
+                    Layout.preferredHeight: Math.min(420, quotaList.implicitHeight)
                     contentWidth: width
                     contentHeight: quotaList.implicitHeight
                     clip: true
@@ -489,61 +558,9 @@ IslandPill {
                                     }
                                 }
 
-                                Repeater {
-                                    model: Array.isArray(modelData.metrics) ? modelData.metrics : []
-
-                                    delegate: RowLayout {
-                                        required property var modelData
-                                        readonly property color metricCol: root.severityColor(String(modelData.severity || "normal"))
-                                        Layout.fillWidth: true
-                                        spacing: 8
-
-                                        Text {
-                                            Layout.preferredWidth: 74
-                                            text: String(modelData.label || "")
-                                            textFormat: Text.PlainText
-                                            color: Theme.text
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSize - 2
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Rectangle {
-                                            Layout.fillWidth: true
-                                            implicitHeight: 6
-                                            radius: 3
-                                            color: Theme.background
-
-                                            Rectangle {
-                                                height: parent.height
-                                                radius: parent.radius
-                                                width: Math.max(0, Math.min(parent.width, parent.width * Number(modelData.fraction || 0)))
-                                                color: metricCol
-                                            }
-                                        }
-
-                                        Text {
-                                            Layout.preferredWidth: 36
-                                            horizontalAlignment: Text.AlignRight
-                                            text: String(modelData.pctFormatted || "0%")
-                                            textFormat: Text.PlainText
-                                            color: metricCol
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSize - 2
-                                            font.weight: Font.DemiBold
-                                        }
-
-                                        Text {
-                                            Layout.preferredWidth: 94
-                                            horizontalAlignment: Text.AlignRight
-                                            text: String(modelData.resetText || "")
-                                            textFormat: Text.PlainText
-                                            color: Theme.textMuted
-                                            font.family: Theme.fontFamily
-                                            font.pixelSize: Theme.fontSize - 3
-                                            elide: Text.ElideRight
-                                        }
-                                    }
+                                QuotaMetricList {
+                                    Layout.fillWidth: true
+                                    metrics: modelData.metrics
                                 }
 
                                 RowLayout {

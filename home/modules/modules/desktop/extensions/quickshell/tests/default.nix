@@ -517,6 +517,42 @@ in {
         touch "$out"
       '';
 
+    # Quotas reach the rows through a delegate, as Qt lists rather than JS arrays.
+    ai-usage-quota-rows =
+      pkgs.runCommand "quickshell-ai-usage-quota-rows" {
+        nativeBuildInputs = [pkgs.quickshell pkgs.xvfb-run];
+      } ''
+        set -euo pipefail
+        export HOME="$TMPDIR" LC_ALL=C.UTF-8 XDG_RUNTIME_DIR="$TMPDIR/run"
+        export XDG_CACHE_HOME="$TMPDIR/cache" XDG_STATE_HOME="$TMPDIR/state"
+        export QT_QPA_PLATFORM=xcb QSG_RHI_BACKEND=software
+        export QUICKSHELL_THEME_PATH=${shellDir}/theme.json
+        export QUICKSHELL_MANIFEST_PATH=${shellDir}/manifest.json
+        mkdir -m 700 "$XDG_RUNTIME_DIR"
+        cp -rL ${shellDir} shell
+        chmod -R u+w shell
+        cp ${./quota-rows.qml} shell/quota-rows.qml
+
+        timeout 60 xvfb-run -a quickshell -p "$PWD/shell/quota-rows.qml" >log 2>&1 || true
+        grep -q "quota rows: 2,1,0" log || { cat log >&2; exit 1; }
+        touch "$out"
+      '';
+
+    bell-click =
+      pkgs.runCommand "quickshell-bell-click" {
+        nativeBuildInputs = [pkgs.quickshell pkgs.sway-unwrapped pkgs.niri pkgs.dbus pkgs.glib pkgs.systemd pkgs.jq pkgs.python3];
+        # The click target is the bell glyph, so the bar's own font is needed.
+        FONTCONFIG_FILE = pkgs.makeFontsConf {fontDirectories = [pkgs.nerd-fonts.mononoki];};
+        __EGL_VENDOR_LIBRARY_FILENAMES = "${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json";
+        LIBGL_DRIVERS_PATH = "${pkgs.mesa}/lib/dri";
+        GBM_BACKENDS_PATH = "${pkgs.mesa}/lib/gbm";
+      } ''
+        set -euo pipefail
+        export HOME="$TMPDIR" LC_ALL=C.UTF-8
+        timeout 120 bash ${./bell-click.sh} ${notifying.programs.quickshell.configs.default} ${./virtual_pointer.py}
+        touch "$out"
+      '';
+
     dev-script =
       pkgs.runCommand "quickshell-dev-script" {
         nativeBuildInputs = [pkgs.jq];

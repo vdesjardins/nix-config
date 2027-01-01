@@ -59,11 +59,12 @@ IslandPill {
     MouseArea {
         id: audioMouse
         anchors.fill: parent
+        parent: root
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
 
-        onClicked: mouse => {
+        onPressed: mouse => {
             if (mouse.button === Qt.LeftButton) {
                 if (root.shellState) {
                     root.shellState.togglePopover(root.widgetId, root.screenName, "audio");

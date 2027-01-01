@@ -62,10 +62,11 @@ IslandPill {
     MouseArea {
         id: togglesMouse
         anchors.fill: parent
+        parent: root
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: mouse => {
+        onPressed: mouse => {
             if (mouse.button === Qt.RightButton) {
                 DesktopTogglesService.refresh();
             } else if (root.shellState) {

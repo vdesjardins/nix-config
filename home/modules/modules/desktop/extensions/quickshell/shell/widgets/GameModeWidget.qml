@@ -44,9 +44,10 @@ IslandPill {
     MouseArea {
         id: gmMouse
         anchors.fill: parent
+        parent: root
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: {
+        onPressed: {
             if (root.shellState) {
                 root.shellState.togglePopover(root.widgetId, root.screenName, "gamemode");
             }

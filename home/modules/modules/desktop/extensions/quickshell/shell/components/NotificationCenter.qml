@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
@@ -27,9 +28,10 @@ PanelWindow {
         // qmllint enable missing-property unqualified unresolved-type
     }
 
+    // Grows from the bar, next to the bell.
     anchors {
-        top: true
-        bottom: true
+        top: Manifest.barPosition === "top"
+        bottom: Manifest.barPosition !== "top"
         right: true
     }
 
@@ -42,6 +44,10 @@ PanelWindow {
     // qmllint enable missing-property
 
     implicitWidth: 390
+    // qmllint disable missing-property
+    readonly property real maxHeight: Math.round((screen ? screen.height : 800) / 3)
+    // qmllint enable missing-property
+    implicitHeight: Math.min(maxHeight, body.implicitHeight + body.anchors.margins * 2)
 
     component HeaderButton: Text {
         id: button
@@ -72,6 +78,7 @@ PanelWindow {
         Keys.onEscapePressed: NotificationService.centerOpen = false
 
         ColumnLayout {
+            id: body
             anchors.fill: parent
             anchors.margins: 14
             spacing: 10
@@ -138,17 +145,32 @@ PanelWindow {
                 id: list
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.preferredHeight: contentHeight
+                visible: count > 0
+                boundsBehavior: Flickable.StopAtBounds
                 clip: true
                 spacing: 8
                 model: ScriptModel {
                     values: NotificationService.history
                 }
 
+                readonly property bool overflowing: contentHeight > height
+
+                ScrollBar.vertical: ScrollBar {
+                    id: scrollBar
+                    policy: list.overflowing ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                    contentItem: Rectangle {
+                        implicitWidth: 5
+                        radius: width / 2
+                        color: scrollBar.pressed ? Theme.accent : Theme.textMuted
+                    }
+                }
+
                 delegate: NotificationCard {
                     id: card
                     required property var modelData
 
-                    width: ListView.view.width
+                    width: ListView.view.width - (list.overflowing ? scrollBar.width + 4 : 0)
                     entry: modelData
                     onActivated: if (card.modelData) card.modelData.invokeDefault()
                     onCloseRequested: NotificationService.dismiss(card.modelData)

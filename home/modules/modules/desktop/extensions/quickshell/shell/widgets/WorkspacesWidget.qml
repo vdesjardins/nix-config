@@ -44,13 +44,14 @@ IslandPill {
             delegate: Rectangle {
                 id: wsButton
                 required property var modelData
+                required property int index
 
                 readonly property bool isFocused: Boolean(modelData.is_focused)
                 readonly property bool isActive: Boolean(modelData.is_active)
                 readonly property bool isUrgent: Boolean(modelData.is_urgent)
 
                 implicitWidth: Math.max(28, wsLabel.implicitWidth + 14)
-                implicitHeight: 26
+                implicitHeight: Theme.iconSize + 10
                 radius: Math.max(4, Theme.radius - 3)
                 color: {
                     if (isUrgent) return Theme.urgent;
@@ -79,9 +80,13 @@ IslandPill {
                 MouseArea {
                     id: wsMouse
                     anchors.fill: parent
+                    anchors.topMargin: (parent.height - root.height) / 2
+                    anchors.bottomMargin: (parent.height - root.height) / 2
+                    anchors.leftMargin: wsButton.index === 0 ? -root.horizontalPadding : -2
+                    anchors.rightMargin: wsButton.index === root.monitorWorkspaces.length - 1 ? -root.horizontalPadding : -2
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: NiriService.focusWorkspaceById(wsButton.modelData.id)
+                    onPressed: NiriService.focusWorkspaceById(wsButton.modelData.id)
                 }
             }
         }
