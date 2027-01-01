@@ -36,6 +36,7 @@
         "desktop/window-managers/niri"
         "desktop/window-managers/sway"
         "services/google-drive"
+        "services/pi-roam"
         "services/wifi"
         "shell/tools/spotifyd"
       ]));

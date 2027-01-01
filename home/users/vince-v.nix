@@ -88,15 +88,18 @@ in {
         };
       };
     };
-    services.sqlite-backups = {
-      enable = true;
-      passagePrefix = "hosts/v/backups";
-      passageIdentityFile = "/home/vince/.config/passage/identities/unattended.agekey";
-      repositoryPrefix = "s3:s3.ca-east-006.backblazeb2.com/kube-backups-v/backups";
-    };
-    services.google-drive = {
-      enable = true;
-      passage.enable = true;
+    services = {
+      pi-roam.enable = true;
+      sqlite-backups = {
+        enable = true;
+        passagePrefix = "hosts/v/backups";
+        passageIdentityFile = "/home/vince/.config/passage/identities/unattended.agekey";
+        repositoryPrefix = "s3:s3.ca-east-006.backblazeb2.com/kube-backups-v/backups";
+      };
+      google-drive = {
+        enable = true;
+        passage.enable = true;
+      };
     };
   };
 

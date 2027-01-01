@@ -37,6 +37,14 @@ in {
 
   networking.hostName = hostname;
 
+  # Pi Roam rejects symlinked device policy files.
+  environment.etc."pi/pi.json" = {
+    source = ../../../../home/modules/modules/services/pi-roam/device-policy.json;
+    mode = "0444";
+    user = "root";
+    group = "root";
+  };
+
   # Avoid waiting for wired DHCP during workstation boot, which stalls
   # graphical.target and greetd's Type=idle timeout. tailscaled is the only
   # system consumer of network-online.target on host v and rebinds on LinkChange.

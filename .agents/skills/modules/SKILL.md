@@ -67,6 +67,7 @@ Follow these ADRs; to change a decision, supersede its ADR:
 | --- | --- | --- |
 | Google Drive mount | The mount is read-write; never replace an existing rclone config | [README](../../../home/modules/modules/services/google-drive/README.md) |
 | SQLite backups | Keep them as user services with host lingering | [README](../../../home/modules/modules/services/sqlite-backups/README.md) |
+| Pi Roam | Install the host policy first; review same-UID access before activation | [README](../../../home/modules/modules/services/pi-roam/README.md) |
 | Spotifyd | Keep the pre-start network wait; a user unit cannot order on system `network-online.target` | [README](../../../home/modules/modules/shell/tools/spotifyd/README.md) |
 
 Validate as the `testing` skill describes.
