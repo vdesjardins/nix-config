@@ -37,6 +37,23 @@ Native builds on the Mac avoid configuring a Darwin builder or trusting v as a
 build client. A binary cache can substitute Darwin outputs when they exist, but
 Harmonia (`nix-yxt`) is not a prerequisite and cannot build missing outputs.
 
+### Home Manager only
+
+To deploy `homeConfigurations."<user>@dev-mac"` without touching the
+nix-darwin system, where `<user>` is the SSH user on the Mac:
+
+```sh
+nix develop -c make dev-mac/hm-generate       # build only
+nix develop -c make dev-mac/hm-generate-diff  # build and compare to active generation
+# Only after the owner approves the reviewed change:
+nix develop -c make dev-mac/hm-apply          # diff, then activate
+```
+
+The source copy and host checks are the same as above. Activation needs neither
+sudo nor a TTY. On dev-mac itself these run the local `hm/*` targets. To roll
+back, run `home-manager generations` on the Mac and execute `activate` from the
+previous generation's store path.
+
 ## From a fresh clone on the Mac
 
 These steps assume Nix, nix-darwin, Homebrew, and `nvd` are already installed and
@@ -55,7 +72,8 @@ make hm/apply
 
 On dev-mac itself, `make dev-mac/generate`, `make dev-mac/generate-diff`, and
 `make dev-mac/apply` delegate to the corresponding local `host/*` targets. The
-remote flow also uses these targets. Home Manager remains a separate operation.
+remote flow also uses these targets. Home Manager remains a separate operation
+with its own `dev-mac/hm-*` targets.
 
 ## Passage (only if activation needs it)
 

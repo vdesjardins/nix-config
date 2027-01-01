@@ -6,6 +6,9 @@ EXPERIMENTAL_FEATURES = nix-command flakes ca-derivations
 DARWIN_SOURCE ?= .
 DARWIN_HOST ?= $(shell uname --nodename)
 DARWIN_SYSTEM = $(DARWIN_SOURCE)\#darwinConfigurations.$(DARWIN_HOST).system
+HM_SOURCE ?= ./
+HM_HOST ?= $(shell uname --nodename)
+HM_BUILD_FLAGS ?=
 HM_PROFILE = $${XDG_STATE_HOME:-$$HOME/.local/state}/nix/profiles/home-manager
 
 .PHONY: flake-update
@@ -30,7 +33,7 @@ host/apply: host/generate
 .PHONY: hm/generate
 ## hm/generate: build current user
 hm/generate:
-	nix build ./#homeConfigurations.$$USER@$$(uname --nodename).activationPackage
+	nix build $(HM_BUILD_FLAGS) "$(HM_SOURCE)#homeConfigurations.$$USER@$(HM_HOST).activationPackage"
 
 .PHONY: hm/generate-diff
 ## hm/generate-diff: build current user and show diff
@@ -77,6 +80,20 @@ falcon/generate-diff:
 dev-mac/apply dev-mac/generate dev-mac/generate-diff:
 	if [[ "$$(uname -o)" == Darwin && "$$(uname --nodename)" == dev-mac ]]; then
 		$(MAKE) host/$(@F)
+	else
+		bash scripts/dev-mac/apply.sh '$(@F)'
+	fi
+
+.PHONY: dev-mac/hm-apply dev-mac/hm-generate dev-mac/hm-generate-diff
+## dev-mac/hm-apply: build, show diff, and activate Home Manager on dev-mac over SSH (or locally on dev-mac)
+## dev-mac/hm-generate: build dev-mac Home Manager without activation
+## dev-mac/hm-generate-diff: build dev-mac Home Manager and compare against its active generation
+dev-mac/hm-generate: HM_TARGETS = hm/generate
+dev-mac/hm-generate-diff: HM_TARGETS = hm/generate-diff
+dev-mac/hm-apply: HM_TARGETS = hm/generate-diff hm/apply
+dev-mac/hm-apply dev-mac/hm-generate dev-mac/hm-generate-diff:
+	if [[ "$$(uname -o)" == Darwin && "$$(uname --nodename)" == dev-mac ]]; then
+		$(MAKE) $(HM_TARGETS)
 	else
 		bash scripts/dev-mac/apply.sh '$(@F)'
 	fi

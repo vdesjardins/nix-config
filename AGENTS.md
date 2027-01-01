@@ -10,6 +10,8 @@ File inspection and version-control commands do not require the development shel
 - Apply user configuration: `make hm/apply`
 - Apply system configuration: `make host/apply` (this machine only; deploy falcon
   with `make falcon/apply`)
+- Deploy to `dev-mac`: `make dev-mac/apply` (system), `make dev-mac/hm-apply`
+  (Home Manager only); see [dev-mac deploy](docs/DEV_MAC_APPLY.md)
 - Build a package: `nix build '.#<package>'`
 - Run Darwin checks on `dev-mac`: `make check/darwin`
 - Run Linux and Darwin test suites: `make test/all`
