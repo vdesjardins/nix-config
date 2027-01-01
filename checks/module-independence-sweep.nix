@@ -108,7 +108,7 @@
     ++ lib.optional (name == "shell/tools/claude") "ai/tools/diagnose-crash"
     ++ lib.optional (name == "desktop/tools/darkline") "ai/registry"
     ++ lib.optional (builtins.elem name ["ai/tools/hex" "desktop/extensions/quickshell" "desktop/extensions/rofi" "desktop/extensions/shortcut-overlay" "desktop/extensions/desktop-toggles" "desktop/extensions/switchblade" "desktop/tools/screen-recorder" "desktop/tools/ocr" "desktop/tools/satty"]) "desktop/window-managers/niri"
-    ++ lib.optional (builtins.elem name ["desktop/extensions/rofi" "desktop/extensions/rofi-rbw" "desktop/extensions/wofi" "desktop/extensions/swayidle" "desktop/extensions/shortcut-overlay" "desktop/extensions/desktop-toggles" "desktop/tools/screen-recorder" "desktop/tools/ocr" "desktop/tools/satty"]) "desktop/window-managers/hyprland"
+    ++ lib.optional (builtins.elem name ["desktop/extensions/rofi" "desktop/extensions/rofi-rbw" "desktop/extensions/wofi" "desktop/extensions/swayidle" "desktop/extensions/shortcut-overlay" "desktop/extensions/desktop-toggles" "desktop/tools/screen-recorder" "desktop/tools/ocr" "desktop/tools/satty" "desktop/extensions/switchblade"]) "desktop/window-managers/hyprland"
     ++ lib.optionals (builtins.elem name ["desktop/extensions/desktop-toggles" "desktop/tools/screen-recorder"]) ["desktop/extensions/waybar" "desktop/extensions/quickshell"]
     ++ lib.optionals (name == "desktop/terminal/ghostty") ["desktop/editors/nixvim" "@nixvim"]
     ++ lib.optional (name == "shell/tools/granted") "desktop/browsers/firefox"

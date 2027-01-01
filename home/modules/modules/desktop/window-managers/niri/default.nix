@@ -747,7 +747,7 @@ in {
         action.screenshot-screen = {};
       };
 
-      "Mod+Shift+C" = {
+      "Mod+Shift+C" = lib.mkDefault {
         title = "Clipboard History";
         category = "System & Overlays";
         keywords = ["cliphist" "paste" "copy"];

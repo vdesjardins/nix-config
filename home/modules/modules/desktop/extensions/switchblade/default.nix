@@ -5,7 +5,7 @@
   pkgs,
   ...
 }: let
-  inherit (lib) mkEnableOption mkIf mkOption mkPackageOption types;
+  inherit (lib) mkDefault mkEnableOption mkIf mkOption mkPackageOption types;
 
   cfg = config.modules.desktop.extensions.switchblade;
 
@@ -21,6 +21,8 @@
         else toString value
       )
     ];
+
+  clipboardUrl = "switchblade://mode/clipboard";
 in {
   options.modules.desktop.extensions.switchblade = {
     enable = mkEnableOption "the Switchblade launcher";
@@ -31,6 +33,10 @@ in {
       example = {"clipboard.enabled" = false;};
       description = "Keys of `switchblade config list`, reapplied on each service start.";
     };
+    clipboardHistory.enable = mkEnableOption ''
+      Switchblade clipboard history: record copies and take over the Niri and
+      Hyprland clipboard keys
+    '';
   };
 
   config = mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
@@ -66,21 +72,46 @@ in {
       Install.WantedBy = ["graphical-session.target"];
     };
 
-    # Niri has no GlobalShortcuts portal, so the built-in hotkey never fires.
-    modules.desktop.window-managers.niri.keybindings."Mod+Alt+Space" = {
-      title = "Toggle Switchblade";
-      category = "Applications";
-      keywords = ["launcher" "switchblade" "clipboard" "calculator"];
-      props.repeat = false;
-      action.spawn = [(lib.getExe cfg.package) "--toggle"];
-    };
+    modules.desktop = {
+      # Always written: turning history off must also stop recording.
+      extensions.switchblade.settings."clipboard.enabled" =
+        mkDefault cfg.clipboardHistory.enable;
 
-    modules.desktop.window-managers.niri.keybindings."Mod+Alt+F" = {
-      title = "Search Files (Switchblade)";
-      category = "Applications";
-      keywords = ["files" "search" "switchblade"];
-      props.repeat = false;
-      action.spawn = [(lib.getExe cfg.package) "switchblade://command/search_files"];
+      window-managers = {
+        # `Mod+Shift+C` outranks the `mkDefault` rofi picker on the same key.
+        niri.keybindings = {
+          "Mod+Shift+C" = mkIf cfg.clipboardHistory.enable {
+            title = "Clipboard History";
+            category = "System & Overlays";
+            keywords = ["switchblade" "paste" "copy"];
+            action.spawn = [(lib.getExe cfg.package) clipboardUrl];
+          };
+
+          # Niri has no GlobalShortcuts portal, so the built-in hotkey never fires.
+          "Mod+Alt+Space" = {
+            title = "Toggle Switchblade";
+            category = "Applications";
+            keywords = ["launcher" "switchblade" "clipboard" "calculator"];
+            props.repeat = false;
+            action.spawn = [(lib.getExe cfg.package) "--toggle"];
+          };
+
+          "Mod+Alt+F" = {
+            title = "Search Files (Switchblade)";
+            category = "Applications";
+            keywords = ["files" "search" "switchblade"];
+            props.repeat = false;
+            action.spawn = [(lib.getExe cfg.package) "switchblade://command/search_files"];
+          };
+        };
+
+        hyprland.keybindings."SUPER + SHIFT + C" = mkIf cfg.clipboardHistory.enable {
+          title = "Clipboard History";
+          category = "Applications";
+          keywords = ["switchblade" "clipboard" "paste" "history"];
+          exec = "${lib.getExe cfg.package} ${clipboardUrl}";
+        };
+      };
     };
   };
 }

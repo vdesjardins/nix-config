@@ -44,3 +44,18 @@ Search Files (`Mod+Alt+F`) is a name index, not a browser; keep rofi
 
 Tune it in Settings > Search (`search.file_include_folders`,
 `search.file_ignore_patterns`) or with `--root`.
+
+`clipboardHistory.enable` records copies and takes over the rofi clipboard keys.
+It does not stop cliphist; a host does that itself. Seen with v0.1.39 on a nested
+Niri, synthetic data only:
+
+- `clipboard.ignored_apps` does not match on Niri: only the
+  `x-kde-passwordManagerHint` MIME type and the built-in token and private-key
+  detection keep secrets out. Other passwords are recorded.
+- The `paste` Enter action sends `Ctrl+V`: Rex Rune pastes it (owner's session),
+  `foot` does not. Set `clipboard.enter_action = "copy"` to only copy.
+- History is plaintext unless `clipboard.encrypt` is on, which needs a Secret
+  Service. If a host sets it in `settings` and the keyring is unavailable or
+  locked at start, the service stays down instead of recording plaintext.
+- Link previews contact the linked site and its API. Exchange rates are fetched
+  at startup and have no setting.

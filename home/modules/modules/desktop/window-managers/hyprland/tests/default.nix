@@ -30,6 +30,7 @@
             extensions = {
               desktop-toggles.enable = lib.mkForce false;
               rofi.enable = lib.mkForce false;
+              switchblade.clipboardHistory.enable = lib.mkForce false;
             };
           };
         }

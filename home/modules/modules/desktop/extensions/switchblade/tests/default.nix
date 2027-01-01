@@ -9,6 +9,7 @@
 
   module = ../default.nix;
   niri = ../../../window-managers/niri;
+  hyprland = ../../../window-managers/hyprland;
 
   independence =
     (import (flake + "/checks/module-independence-eval.nix") {inherit flake system;}).checkModule
@@ -16,10 +17,10 @@
       name = "desktop/extensions/switchblade";
       inherit module;
       optionPath = ["modules" "desktop" "extensions" "switchblade"];
-      explicitDeps = [niri];
+      explicitDeps = [niri hyprland];
     };
 
-  evaluate = enable:
+  evaluate = switchblade:
     (homeManagerConfiguration {
       inherit pkgs;
       extraSpecialArgs = {
@@ -29,22 +30,26 @@
       modules = [
         module
         niri
+        hyprland
         {
           home = {
             username = "test";
             homeDirectory = "/home/test";
             stateVersion = "24.11";
           };
-          modules.desktop.extensions.switchblade = {
-            inherit enable;
-            settings."clipboard.enabled" = false;
-          };
+          modules.desktop.extensions.switchblade = switchblade;
         }
       ];
     }).config;
 
-  enabled = evaluate true;
-  disabled = evaluate false;
+  enabled = evaluate {enable = true;};
+  disabled = evaluate {enable = false;};
+  history = evaluate {
+    enable = true;
+    clipboardHistory.enable = true;
+  };
+  host = flake.homeConfigurations."vince@v".config;
+  url = "switchblade://mode/clipboard";
   binds = cfg: cfg.modules.desktop.window-managers.niri.keybindings;
   service = enabled.systemd.user.services.switchblade;
   package = flake.packages.${system}.switchblade;
@@ -60,20 +65,32 @@
     "100 F to C" = "37.7778";
     "1 week in hours" = "168";
   });
+
+  applySettings = service.Service.ExecStartPre;
 in {
   systems = ["x86_64-linux"];
 
   assertions = {
     independent = independence.ok;
 
-    enabled-on-vince-v = flake.homeConfigurations."vince@v".config.modules.desktop.extensions.switchblade.enable;
+    enabled-on-vince-v = host.modules.desktop.extensions.switchblade.enable;
+    vince-v-niri-key-opens-history =
+      (binds host)."Mod+Shift+C".action.spawn == [(lib.getExe package) url];
+    vince-v-hyprland-key-opens-history =
+      host.modules.desktop.window-managers.hyprland.keybindings."SUPER + SHIFT + C".exec
+      == "${lib.getExe package} ${url}";
+    vince-v-drops-cliphist = !host.services.cliphist.enable;
+    vince-v-encrypts-history = host.modules.desktop.extensions.switchblade.settings."clipboard.encrypt";
 
-    trial-disables-capture-and-network = let
+    history-records-copies = history.modules.desktop.extensions.switchblade.settings."clipboard.enabled";
+    history-binds-key = (binds history)."Mod+Shift+C".action.spawn == [(lib.getExe package) url];
+    history-off-leaves-key = !(binds enabled ? "Mod+Shift+C");
+
+    vince-v-disables-network-and-ai = let
       inherit (flake.homeConfigurations."vince@v".config.modules.desktop.extensions.switchblade) settings;
     in
       lib.all (key: settings.${key} or true == false) [
         "auto_updates"
-        "clipboard.enabled"
         "clipboard.link_previews"
         "opencode.enabled"
         "search.clipboard"
@@ -100,6 +117,9 @@ in {
       service.Install.WantedBy
       == ["graphical-session.target"]
       && service.Unit.PartOf == ["graphical-session.target"];
+    enabled-trial-defaults =
+      enabled.modules.desktop.extensions.switchblade.settings
+      == {"clipboard.enabled" = false;};
     enabled-binds-toggle =
       (binds enabled)."Mod+Alt+Space".action.spawn
       == [(lib.getExe package) "--toggle"];
@@ -108,8 +128,28 @@ in {
       == [(lib.getExe package) "switchblade://command/search_files"];
   };
 
-  # The derivation's versionCheckHook runs the patched binary.
-  checks.package = package;
+  checks = {
+    # The derivation's versionCheckHook runs the patched binary.
+    inherit package;
+
+    settings =
+      pkgs.runCommand "switchblade-settings-test" {
+        nativeBuildInputs = [pkgs.jq package];
+      } ''
+        export HOME=$TMPDIR/home XDG_RUNTIME_DIR=$TMPDIR/run
+        mkdir -p "$HOME" "$XDG_RUNTIME_DIR"
+
+        expect() {
+          actual=$(switchblade config get "$1" --json | jq -r '.data.value')
+          [ "$actual" = "$2" ] || { echo "$1 is $actual, want $2"; exit 1; }
+        }
+
+        switchblade config set clipboard.enabled true
+        ${lib.concatStringsSep "\n" applySettings}
+        expect clipboard.enabled false
+        touch "$out"
+      '';
+  };
 
   checks.quick-answers =
     pkgs.runCommand "switchblade-quick-answers" {nativeBuildInputs = [package pkgs.jq];} ''
