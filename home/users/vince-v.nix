@@ -64,13 +64,22 @@ in {
       };
       extensions.quickshell = {
         bar = {
+          height = 60;
           widgets = {
             ai-usage.enable = true;
             printer = {
               enable = true;
               settings.name = printerName;
             };
+            tray.settings = {
+              iconSize = 22;
+              spacing = 10;
+            };
           };
+        };
+        theme = {
+          fontSize = 17;
+          iconSize = 20;
         };
       };
     };
