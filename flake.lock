@@ -113,6 +113,27 @@
         "type": "github"
       }
     },
+    "darkline": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798787246,
+        "narHash": "sha256-AMt0SZjs7JOgD2yVw6c+6aGJDQcXlhcVYgTQV5CW5/4=",
+        "owner": "anomalyco",
+        "repo": "darkline",
+        "rev": "f9212c409925b961df159d34ce38acd395f8ffb4",
+        "type": "github"
+      },
+      "original": {
+        "owner": "anomalyco",
+        "ref": "v1.10.7",
+        "repo": "darkline",
+        "type": "github"
+      }
+    },
     "fff": {
       "inputs": {
         "crane": "crane",
@@ -1252,6 +1273,7 @@
     "root": {
       "inputs": {
         "blink-cmp": "blink-cmp",
+        "darkline": "darkline",
         "fff": "fff",
         "ghostty": "ghostty",
         "gputaskman": "gputaskman",

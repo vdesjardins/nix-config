@@ -115,6 +115,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    darkline = {
+      url = "github:anomalyco/darkline/v1.10.7";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # languages
     rust-overlay.url = "github:oxalica/rust-overlay";
     rust-overlay.inputs.nixpkgs.follows = "nixpkgs";

@@ -130,7 +130,7 @@ in {
         fi
       }
 
-      check_default "application/pdf=org.pwmt.zathura.desktop"
+      check_default "application/pdf=anomaly.darkline.desktop;org.pwmt.zathura.desktop"
       check_default "image/png=imv-dir.desktop"
       check_default "image/jpeg=imv-dir.desktop"
       check_default "text/csv=nvim-csv.desktop"

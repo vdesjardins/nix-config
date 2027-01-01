@@ -51,6 +51,7 @@ in {
       messaging.vesktop.enable = true;
       terminal.rex-rune.enable = true;
       tools = {
+        darkline.enable = true;
         session-restore.enable = true;
         thunar.enable = true;
       };
