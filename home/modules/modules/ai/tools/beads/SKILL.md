@@ -28,6 +28,13 @@ bd where
 Use the `bd` CLI when shell access is available. It is the most compact and
 direct Beads interface.
 
+## Public repositories
+
+`bd init` can infer a Dolt sync remote from Git `origin`. For a public
+repository, set `dolt.local-only: true` and keep auto-push disabled. After
+initialization, remove `sync.remote` from `.beads/config.yaml` if present
+and verify `bd dolt remote list` is empty. Use private server backups, not Git.
+
 ## Core CLI Workflow
 
 1. Find work:
