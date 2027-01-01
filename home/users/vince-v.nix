@@ -61,7 +61,16 @@ in {
         thunar.enable = true;
       };
       extensions = {
-        switchblade.enable = true;
+        switchblade = {
+          enable = true;
+          settings = {
+            auto_updates = false;
+            "clipboard.enabled" = false;
+            "clipboard.link_previews" = false;
+            "opencode.enabled" = false;
+            "search.clipboard" = false;
+          };
+        };
         waybar = {
           aiUsage.enable = true;
           music.enable = true;

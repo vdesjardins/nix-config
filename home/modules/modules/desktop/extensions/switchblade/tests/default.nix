@@ -35,7 +35,10 @@
             homeDirectory = "/home/test";
             stateVersion = "24.11";
           };
-          modules.desktop.extensions.switchblade.enable = enable;
+          modules.desktop.extensions.switchblade = {
+            inherit enable;
+            settings."clipboard.enabled" = false;
+          };
         }
       ];
     }).config;
@@ -53,12 +56,26 @@ in {
 
     enabled-on-vince-v = flake.homeConfigurations."vince@v".config.modules.desktop.extensions.switchblade.enable;
 
+    trial-disables-capture-and-network = let
+      inherit (flake.homeConfigurations."vince@v".config.modules.desktop.extensions.switchblade) settings;
+    in
+      lib.all (key: settings.${key} or true == false) [
+        "auto_updates"
+        "clipboard.enabled"
+        "clipboard.link_previews"
+        "opencode.enabled"
+        "search.clipboard"
+      ];
+
     disabled-removes-package = !(builtins.elem package disabled.home.packages);
     disabled-removes-service = !(disabled.systemd.user.services ? switchblade);
     disabled-removes-keybinding = !(binds disabled ? "Mod+Alt+Space");
 
     enabled-installs-package = builtins.elem package enabled.home.packages;
     enabled-starts-in-background = lib.hasSuffix "/bin/switchblade --background" (toString service.Service.ExecStart);
+    enabled-applies-settings-before-start =
+      service.Service.ExecStartPre
+      == [(lib.escapeShellArgs [(lib.getExe package) "config" "set" "clipboard.enabled" "false"])];
     enabled-follows-graphical-session =
       service.Install.WantedBy
       == ["graphical-session.target"]
