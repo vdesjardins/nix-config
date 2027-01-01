@@ -32,6 +32,7 @@
         "desktop/tools/fcitx5"
         "desktop/tools/imv"
         "desktop/tools/thunar"
+        "desktop/video/isocast"
         "desktop/window-managers/hyprland"
         "desktop/window-managers/niri"
         "desktop/window-managers/sway"
@@ -88,6 +89,7 @@
       builtins.elem name skillProviderModules
       || lib.hasPrefix "ai/mcp/" name
       || builtins.elem name registryConsumerModules
+      || name == "desktop/video/isocast"
       || lib.any (id: builtins.elem id registryConsumerModules) ids;
   in
     ids ++ lib.optional needsRegistry "ai/registry";

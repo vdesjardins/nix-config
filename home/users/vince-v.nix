@@ -51,6 +51,10 @@ in {
     desktop = {
       messaging.vesktop.enable = true;
       terminal.rex-rune.enable = true;
+      video.isocast = {
+        enable = true;
+        mcp.enable = true;
+      };
       tools = {
         darkline.enable = true;
         session-restore.enable = true;
