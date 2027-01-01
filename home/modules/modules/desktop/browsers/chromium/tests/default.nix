@@ -123,7 +123,7 @@ in {
 
       check_default() {
         local expected="$1"
-        if ! printf '%s\n' "$defaults" | grep -qxF "$expected"; then
+        if ! grep -qxF "$expected" <<<"$defaults"; then
           echo "Expected [Default Applications] line '$expected' not found" >&2
           printf '%s\n' "$defaults" >&2
           exit 1
