@@ -64,6 +64,11 @@ in {
         After = ["graphical-session.target"];
       };
       Service = {
+        # Ensure loopback plugin requests (which carry bearer tokens) never traverse http_proxy/ALL_PROXY.
+        Environment = [
+          "NO_PROXY=127.0.0.1,localhost,::1"
+          "no_proxy=127.0.0.1,localhost,::1"
+        ];
         ExecStartPre = lib.mapAttrsToList setCommand cfg.settings;
         ExecStart = "${lib.getExe cfg.package} --background";
         Restart = "on-failure";

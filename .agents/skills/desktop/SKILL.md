@@ -12,6 +12,7 @@ Follow these ADRs; to change a decision, supersede its ADR:
 - [Leaf writable Rex config copy and manual plan review](../../../docs/adr/0010-leaf-writable-rex-state-and-manual-plan-review.md)
 - [Firefox session-restore daemon process isolation and resigned extensions](../../../docs/adr/0011-firefox-session-restore-daemon-isolation.md)
 - [Unified Niri-only Quickshell desktop shell](../../../docs/adr/0023-unified-quickshell-desktop-shell.md)
+- [Shared loopback picker helper and generic Blood plugin for Switchblade](../../../docs/adr/0024-shared-switchblade-picker-helper.md)
 
 ## Pane keybindings
 
@@ -65,6 +66,7 @@ in daily use: cover it whenever a request says "herdr".
 | Niri workspace moves | Moves keep focus in place (`focus=false`), in binds and in session restore | [README](../../../home/modules/modules/desktop/window-managers/niri/README.md) |
 | Quickshell shell | The Niri bar and notification daemon; Waybar and Dunst only cover Hyprland and Sway (`skipDesktops`) | [README](../../../home/modules/modules/desktop/extensions/quickshell/README.md) |
 | Switchblade | Opt-in launcher; no window commands on Niri | [README](../../../home/modules/modules/desktop/extensions/switchblade/README.md) |
+| Switchblade picker | Shared socket-activated helper and generic Blood WASM plugin; regular-file install and 0600 CBOR secret store | [README](../../../home/modules/modules/desktop/extensions/switchblade-picker/README.md) |
 | Isocast recorder | Software H.264 only on AMD; wrapped helpers must keep their file names | [README](../../../home/modules/modules/desktop/video/isocast/README.md) |
 | Waybar media widget | Use native MPRIS; no polling script | [README](../../../home/modules/modules/desktop/extensions/waybar/README.md) |
 | Atuin `Ctrl+R` picker | Only agents with a plugin API can bind it; work Mac never syncs | [README](../../../home/modules/modules/shell/tools/atuin/README.md) |

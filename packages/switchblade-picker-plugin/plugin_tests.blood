@@ -1,0 +1,163 @@
+/// Unit tests for the generic Switchblade picker plugin.
+namespace picker
+
+test "json_escape escapes control characters, quotes, and backslashes" {
+    assert json_escape("plain-id") == "plain-id"
+    assert json_escape("a\"b\\c") == "a\\\"b\\\\c"
+    assert json_escape("line1\nline2\r\tend") == "line1\\nline2\\r\\tend"
+}
+
+test "parse_response parses valid items, defaults action_title, and skips invalid entries" {
+    let payload = "{\"title\":\"Windows\",\"placeholder\":\"Filter windows\",\"items\":[{\"id\":\"i0\",\"title\":\"Terminal\",\"subtitle\":\"foot\",\"keywords\":[\"term\",\"\"],\"detail\":\"# Term\"},{\"id\":\"i1\",\"title\":\"Browser\",\"action_title\":\"Focus\"},{\"id\":\"\",\"title\":\"Missing ID\"},{\"id\":\"i2\",\"title\":\"\"}]}"
+    let res = parse_response(std.bytes.of_str(payload).view_of())
+    match res {
+        .Ok((title, placeholder, items)) => {
+            assert title == "Windows"
+            assert placeholder == "Filter windows"
+            assert items.len() == 2
+            assert items[0].id == "i0"
+            assert items[0].title == "Terminal"
+            assert items[0].subtitle == "foot"
+            assert items[0].action_title == "Select"
+            assert items[0].keywords.len() == 1
+            assert items[0].keywords[0] == "term"
+            assert items[0].detail == "# Term"
+            assert items[1].id == "i1"
+            assert items[1].action_title == "Focus"
+        }
+        .Err(_) => assert false,
+    }
+}
+
+test "parse_response rejects malformed JSON and missing items array" {
+    assert parse_response(std.bytes.of_str("{not json").view_of()).is_err()
+    assert parse_response(std.bytes.of_str("{\"title\":\"Empty\"}").view_of()).is_err()
+    assert parse_response(std.bytes.of_str("{\"items\":\"wrong\"}").view_of()).is_err()
+}
+
+test "draw renders host-filtered list with view-level refresh only and item run action" {
+    let s = State {
+        picker_name: "windows",
+        section_title: "Windows",
+        placeholder: "Filter windows…",
+        items: [
+            PickerItem {
+                id: "i0",
+                title: "Editor",
+                subtitle: "nvim",
+                icon: "doc.text",
+                tint: "blue",
+                accessory: "ws 1",
+                keywords: ["code"],
+                detail: "Details here",
+                action_title: "Focus",
+            },
+        ],
+        loading_list: false,
+        running_action: false,
+        error: "",
+    }
+    match draw(s) {
+        .List(view) => {
+            assert view.filter == .Host
+            assert view.placeholder == "Filter windows…"
+            assert view.show_detail == true
+            assert view.sections.len() == 1
+            assert view.sections[0].title == "Windows"
+            assert view.sections[0].items.len() == 1
+            assert view.sections[0].items[0].id == "i0"
+            assert view.sections[0].items[0].actions.len() == 1
+            assert view.sections[0].items[0].actions[0].id == "run"
+            assert view.sections[0].items[0].actions[0].title == "Focus"
+            assert view.actions.len() == 1
+            assert view.actions[0].id == "refresh"
+        }
+        _ => assert false,
+    }
+}
+
+test "draw propagates error and loading state for list or running action" {
+    let s = State {
+        picker_name: "windows",
+        loading_list: false,
+        running_action: true,
+        error: "Picker helper returned HTTP 401",
+    }
+    match draw(s) {
+        .List(view) => {
+            assert view.loading == true
+            assert view.error == "Picker helper returned HTTP 401"
+            assert view.show_detail == false
+        }
+        _ => assert false,
+    }
+}
+
+test "apply_list_result ignores stale request IDs and handles success and HTTP errors" {
+    let req1 = plugin.ReqId { raw: 1 }
+    let req2 = plugin.ReqId { raw: 2 }
+    let s = State {
+        picker_name: "windows",
+        list_req: .Some(req2),
+        loading_list: true,
+    }
+
+    // Stale response for req1 must be ignored.
+    apply_list_result(mut s, req1, .Ok(plugin.HttpResponse {
+        status: 500,
+        body: [],
+    }))
+    assert s.loading_list == true
+    assert s.list_req == .Some(req2)
+    assert s.error.is_empty()
+
+    // Matching 200 response populates items and clears loading.
+    let ok_body = std.bytes.of_str("{\"title\":\"Windows\",\"placeholder\":\"Search\",\"items\":[{\"id\":\"i0\",\"title\":\"Foot\"}]}")
+    apply_list_result(mut s, req2, .Ok(plugin.HttpResponse {
+        status: 200,
+        body: ok_body,
+    }))
+    assert s.loading_list == false
+    assert s.list_req == .None
+    assert s.items.len() == 1
+    assert s.items[0].id == "i0"
+    assert s.error.is_empty()
+
+    // Matching 401 response records error.
+    let req3 = plugin.ReqId { raw: 3 }
+    s.list_req = .Some(req3)
+    s.loading_list = true
+    apply_list_result(mut s, req3, .Ok(plugin.HttpResponse {
+        status: 401,
+        body: [],
+    }))
+    assert s.loading_list == false
+    assert s.error == "Picker helper returned HTTP 401"
+}
+
+test "apply_run_result closes only on 2xx for active request" {
+    let req1 = plugin.ReqId { raw: 10 }
+    let req2 = plugin.ReqId { raw: 11 }
+    let s = State {
+        picker_name: "windows",
+        run_req: .Some(req2),
+        running_action: true,
+    }
+
+    // Stale run completion does not close or clear running_action.
+    assert !apply_run_result(mut s, req1, .Ok(plugin.HttpResponse { status: 200, body: [] }))
+    assert s.running_action == true
+
+    // Non-2xx sets error and does not close.
+    assert !apply_run_result(mut s, req2, .Ok(plugin.HttpResponse { status: 403, body: [] }))
+    assert s.running_action == false
+    assert s.error == "Picker action failed (HTTP 403)"
+
+    // 200 clears error and signals close.
+    let req3 = plugin.ReqId { raw: 12 }
+    s.run_req = .Some(req3)
+    s.running_action = true
+    assert apply_run_result(mut s, req3, .Ok(plugin.HttpResponse { status: 200, body: [] }))
+    assert s.running_action == false
+    assert s.error.is_empty()
+}
