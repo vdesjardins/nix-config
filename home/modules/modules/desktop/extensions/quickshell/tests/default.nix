@@ -125,6 +125,7 @@
 
   withProviders = evalHome [
     ../../desktop-toggles/default.nix
+    ../../switchblade-picker/default.nix
     ../../../tools/screen-recorder/default.nix
     ../../waybar/default.nix
     ../../../window-managers/hyprland/default.nix
