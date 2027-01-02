@@ -14,6 +14,15 @@
     if daguEnabled
     then "admin:users"
     else "root:root";
+  homeAssistantVerifyRestore = pkgs.writeShellApplication {
+    name = "home-assistant-verify-restore";
+    runtimeInputs = with pkgs; [
+      coreutils
+      findutils
+      gnutar
+    ];
+    text = builtins.readFile ./home-assistant-verify-restore.sh;
+  };
 in {
   config = lib.mkMerge [
     {
@@ -160,14 +169,7 @@ in {
             envFile = "/var/backups/home-assistant/env";
             validateSchedule = "30 3 * * 0";
             validateLines = [
-              ''mapfile -t archives < <(${pkgs.findutils}/bin/find "$VALIDATE_DIR" -type f -name '*.tar' | sort)''
-              ''if [ "''${#archives[@]}" -eq 0 ]; then''
-              ''echo "No Home Assistant .tar backup archives found in restored snapshot" >&2''
-              ''exit 1''
-              ''fi''
-              ''latest="''${archives[-1]}"''
-              ''echo "Verifying archive: $latest"''
-              ''${pkgs.gnutar}/bin/tar -tf "$latest" >/dev/null''
+              ''${lib.getExe homeAssistantVerifyRestore} "$VALIDATE_DIR"''
             ];
           };
       };
