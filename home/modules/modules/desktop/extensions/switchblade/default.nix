@@ -37,6 +37,15 @@ in {
       Switchblade clipboard history: record copies and take over the Niri and
       Hyprland clipboard keys
     '';
+    restartTriggers = mkOption {
+      type = types.listOf (types.either types.package types.str);
+      default = [];
+      description = ''
+        Paths or strings forwarded to `switchblade.service`'s
+        `Unit.X-Restart-Triggers` so Home Manager restarts the daemon when
+        installed extensions or other out-of-unit inputs change.
+      '';
+    };
   };
 
   config = mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
@@ -62,6 +71,8 @@ in {
         Description = "Switchblade launcher";
         PartOf = ["graphical-session.target"];
         After = ["graphical-session.target"];
+        X-Restart-Triggers =
+          lib.unique (builtins.sort builtins.lessThan (map (trigger: "${trigger}") cfg.restartTriggers));
       };
       Service = {
         # Ensure loopback plugin requests (which carry bearer tokens) never traverse http_proxy/ALL_PROXY.

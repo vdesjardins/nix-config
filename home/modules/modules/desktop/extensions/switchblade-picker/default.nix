@@ -276,8 +276,9 @@ in {
     };
 
     # Switchblade ignores symlinked extension manifests/WASM and reads private
-    # 0600 secret stores under ~/.local/share/switchblade/.
-    home.activation.switchbladePicker = lib.hm.dag.entryAfter ["writeBoundary"] (
+    # 0600 secret stores under ~/.local/share/switchblade/. Run before
+    # reloadSystemd so the restarted daemon reads the updated files.
+    home.activation.switchbladePicker = lib.hm.dag.entryBetween ["reloadSystemd"] ["writeBoundary"] (
       if pickerNames != []
       then ''
         run ${lib.escapeShellArg (lib.getExe cfg.helperPackage)} provision-secrets \
@@ -294,6 +295,14 @@ in {
           --secrets-file "$HOME/.local/share/switchblade/plugin-${cfg.slug}.secrets"
       ''
     );
+
+    # Switchblade v0.1.39 loads extensions only at startup (no extension-reload
+    # command), so restart the daemon whenever the manifest or WASM changes.
+    modules.desktop.extensions.switchblade.restartTriggers =
+      lib.optionals (pickerNames != []) [
+        manifestFile
+        "${pluginPkg}/plugin.wasm"
+      ];
 
     modules.desktop.window-managers.niri.keybindings = niriBindings;
   };
