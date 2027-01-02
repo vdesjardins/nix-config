@@ -10,6 +10,7 @@
   module = ../default.nix;
   waybar = ../../waybar;
   quickshell = ../../quickshell;
+  switchblade = ../../switchblade;
   switchbladePicker = ../../switchblade-picker;
   niri = ../../../window-managers/niri;
   hyprland = ../../../window-managers/hyprland;
@@ -21,7 +22,7 @@
       name = "desktop/extensions/desktop-toggles";
       inherit module;
       optionPath = ["modules" "desktop" "extensions" "desktop-toggles"];
-      explicitDeps = [waybar quickshell switchbladePicker niri hyprland];
+      explicitDeps = [waybar quickshell switchblade switchbladePicker niri hyprland];
     };
 
   evaluate = {
@@ -40,6 +41,7 @@
         module
         waybar
         quickshell
+        switchblade
         switchbladePicker
         niri
         hyprland
