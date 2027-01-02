@@ -9,7 +9,9 @@
 
   module = ../default.nix;
   switchbladePicker = ../../switchblade-picker;
+  switchblade = ../../switchblade;
   niri = ../../../window-managers/niri;
+  hyprland = ../../../window-managers/hyprland;
   switchbladePkg = flake.packages.${system}.switchblade;
 
   independence =
@@ -18,7 +20,7 @@
       name = "desktop/extensions/niri-window-switcher";
       inherit module;
       optionPath = ["modules" "desktop" "extensions" "niri-window-switcher"];
-      explicitDeps = [switchbladePicker niri];
+      explicitDeps = [switchbladePicker switchblade niri hyprland];
     };
 
   evaluate = {
@@ -34,7 +36,9 @@
       modules = [
         module
         switchbladePicker
+        switchblade
         niri
+        hyprland
         {
           home = {
             username = "test";

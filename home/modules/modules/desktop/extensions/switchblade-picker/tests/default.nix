@@ -8,7 +8,9 @@
   inherit (flake.inputs.home-manager.lib) homeManagerConfiguration;
 
   module = ../default.nix;
+  switchbladeModule = ../../switchblade;
   niri = ../../../window-managers/niri;
+  hyprland = ../../../window-managers/hyprland;
   switchblade = flake.packages.${system}.switchblade;
   helperPkg = flake.packages.${system}.switchblade-picker-helper;
   pluginPkg = flake.packages.${system}.switchblade-picker-plugin;
@@ -19,7 +21,7 @@
       name = "desktop/extensions/switchblade-picker";
       inherit module;
       optionPath = ["modules" "desktop" "extensions" "switchblade-picker"];
-      explicitDeps = [niri];
+      explicitDeps = [switchbladeModule niri hyprland];
     };
 
   samplePicker = {
@@ -36,7 +38,10 @@
     };
   };
 
-  evaluate = pickerCfg:
+  evaluateWith = {
+    pickerCfg ? {},
+    switchbladeEnable ? true,
+  }:
     (homeManagerConfiguration {
       inherit pkgs;
       extraSpecialArgs = {
@@ -45,21 +50,56 @@
       };
       modules = [
         module
+        switchbladeModule
         niri
+        hyprland
         {
           home = {
             username = "test";
             homeDirectory = "/home/test";
             stateVersion = "24.11";
           };
-          modules.desktop.extensions.switchblade-picker = pickerCfg;
+          modules.desktop.extensions = {
+            switchblade.enable = switchbladeEnable;
+            switchblade-picker = pickerCfg;
+          };
         }
       ];
     }).config;
 
+  evaluate = pickerCfg: evaluateWith {inherit pickerCfg;};
+
   enabled = evaluate {
     enable = true;
     pickers.sample = samplePicker;
+  };
+  enabledTwoPickers = evaluate {
+    enable = true;
+    pickers = {
+      sample = samplePicker;
+      second =
+        samplePicker
+        // {
+          title = "Second Picker";
+          niriKeybinding = null;
+        };
+    };
+  };
+  enabledRuntimeOnlyChange = evaluate {
+    enable = true;
+    pickers.sample =
+      samplePicker
+      // {
+        placeholder = "Changed placeholder…";
+        listCommand = ["/bin/echo" "[{\"id\":\"1\",\"title\":\"One\"}]"];
+      };
+  };
+  enabledNoSwitchblade = evaluateWith {
+    pickerCfg = {
+      enable = true;
+      pickers.sample = samplePicker;
+    };
+    switchbladeEnable = false;
   };
   enabledEmpty = evaluate {
     enable = true;
@@ -124,6 +164,28 @@ in {
       (binds enabled)."Mod+Alt+P".action.spawn
       == [(lib.getExe switchblade) "run" "ext:picker/sample" "--reveal"];
     enabled-installs-activation = enabled.home.activation ? switchbladePicker;
+    activation-runs-before-reload-systemd =
+      builtins.elem "reloadSystemd" enabled.home.activation.switchbladePicker.before
+      && builtins.elem "writeBoundary" enabled.home.activation.switchbladePicker.after;
+
+    enabled-registers-switchblade-restart-triggers = let
+      triggers = enabled.systemd.user.services.switchblade.Unit.X-Restart-Triggers;
+    in
+      builtins.length triggers == 2
+      && lib.any (lib.hasSuffix "-switchblade.toml") triggers
+      && lib.any (lib.hasSuffix "/plugin.wasm") triggers;
+    adding-picker-changes-restart-triggers =
+      enabledTwoPickers.systemd.user.services.switchblade.Unit.X-Restart-Triggers
+      != enabled.systemd.user.services.switchblade.Unit.X-Restart-Triggers;
+    runtime-only-change-keeps-restart-triggers-stable =
+      enabledRuntimeOnlyChange.systemd.user.services.switchblade.Unit.X-Restart-Triggers
+      == enabled.systemd.user.services.switchblade.Unit.X-Restart-Triggers;
+    empty-pickers-clears-restart-triggers =
+      enabledEmpty.systemd.user.services.switchblade.Unit.X-Restart-Triggers == [];
+    disabled-picker-removes-restart-triggers =
+      disabledWithProvider.systemd.user.services.switchblade.Unit.X-Restart-Triggers == [];
+    disabled-switchblade-emits-no-service =
+      !(enabledNoSwitchblade.systemd.user.services ? switchblade);
   };
 
   checks = {

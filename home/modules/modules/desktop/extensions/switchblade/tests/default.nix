@@ -48,6 +48,10 @@
     enable = true;
     clipboardHistory.enable = true;
   };
+  withTriggers = evaluate {
+    enable = true;
+    restartTriggers = ["trigger-b" "trigger-a" "trigger-b"];
+  };
   host = flake.homeConfigurations."vince@v".config;
   url = "switchblade://mode/clipboard";
   binds = cfg: cfg.modules.desktop.window-managers.niri.keybindings;
@@ -132,6 +136,16 @@ in {
       service.Install.WantedBy
       == ["graphical-session.target"]
       && service.Unit.PartOf == ["graphical-session.target"];
+    enabled-default-has-no-restart-triggers = service.Unit.X-Restart-Triggers == [];
+    restart-triggers-sorted-and-deduplicated =
+      withTriggers.systemd.user.services.switchblade.Unit.X-Restart-Triggers
+      == ["trigger-a" "trigger-b"];
+    vince-v-restarts-on-picker-extension-change = let
+      triggers = host.systemd.user.services.switchblade.Unit.X-Restart-Triggers;
+    in
+      builtins.length triggers == 2
+      && lib.any (lib.hasSuffix "-switchblade.toml") triggers
+      && lib.any (lib.hasSuffix "/plugin.wasm") triggers;
     enabled-trial-defaults =
       enabled.modules.desktop.extensions.switchblade.settings
       == {"clipboard.enabled" = false;};
