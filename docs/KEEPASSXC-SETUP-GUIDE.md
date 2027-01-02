@@ -191,7 +191,7 @@ For `home/users/vince-falcon.nix` (or your user file):
 #### 4.2 Apply Configuration
 
 ```bash
-cd /home/vince/projects/nix-config
+cd ~/projects/nix-config
 
 # Build and check for errors
 home-manager switch

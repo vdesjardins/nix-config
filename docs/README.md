@@ -129,7 +129,7 @@ home/modules/roles/desktop/
 
 ## Project Information
 
-- **Repository**: /home/vince/projects/nix-config
+- **Repository**: ~/projects/nix-config
 - **Language**: Nix
 - **Last Updated**: January 2, 2026
 
