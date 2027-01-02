@@ -137,9 +137,10 @@ in {
 
     disabled-by-default = !(evaluate {}).modules.desktop.extensions.switchblade-picker.enable;
 
-    enabled-on-vince-v-with-niri-windows =
+    enabled-on-vince-v-with-pickers =
       host.modules.desktop.extensions.switchblade-picker.enable
-      && (host.modules.desktop.extensions.switchblade-picker.pickers ? niri-windows);
+      && (host.modules.desktop.extensions.switchblade-picker.pickers ? niri-windows)
+      && (host.modules.desktop.extensions.switchblade-picker.pickers ? desktop-toggles);
 
     disabled-with-provider-removes-socket =
       !(disabledWithProvider.systemd.user.sockets ? switchblade-picker);

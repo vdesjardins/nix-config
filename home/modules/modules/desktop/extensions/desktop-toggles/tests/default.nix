@@ -1,75 +1,171 @@
 {
   flake,
+  system,
   pkgs,
   lib,
   ...
 }: let
-  base = flake.homeConfigurations."vince@v";
+  inherit (flake.inputs.home-manager.lib) homeManagerConfiguration;
 
-  disabled = base.extendModules {
-    modules = [{modules.desktop.extensions.desktop-toggles.enable = lib.mkForce false;}];
+  module = ../default.nix;
+  waybar = ../../waybar;
+  quickshell = ../../quickshell;
+  switchbladePicker = ../../switchblade-picker;
+  niri = ../../../window-managers/niri;
+  hyprland = ../../../window-managers/hyprland;
+  switchbladePkg = flake.packages.${system}.switchblade;
+
+  independence =
+    (import (flake + "/checks/module-independence-eval.nix") {inherit flake system;}).checkModule
+    {
+      name = "desktop/extensions/desktop-toggles";
+      inherit module;
+      optionPath = ["modules" "desktop" "extensions" "desktop-toggles"];
+      explicitDeps = [waybar quickshell switchbladePicker niri hyprland];
+    };
+
+  evaluate = {
+    toggles ? {enable = true;},
+    waybarEnable ? true,
+    quickshellEnable ? true,
+    pickerEnable ? true,
+  }:
+    (homeManagerConfiguration {
+      inherit pkgs;
+      extraSpecialArgs = {
+        inherit (flake) inputs;
+        my-packages = flake.packages.${system};
+      };
+      modules = [
+        module
+        waybar
+        quickshell
+        switchbladePicker
+        niri
+        hyprland
+        {
+          home = {
+            username = "test";
+            homeDirectory = "/home/test";
+            stateVersion = "24.11";
+          };
+          modules.desktop = {
+            extensions = {
+              desktop-toggles = toggles;
+              waybar.enable = waybarEnable;
+              quickshell.enable = quickshellEnable;
+              switchblade-picker.enable = pickerEnable;
+            };
+            window-managers = {
+              niri = {
+                enable = true;
+                wallpapersPath = "/home/test/Pictures/Wallpapers";
+              };
+              hyprland = {
+                enable = true;
+                wallpapersPath = "/home/test/Pictures/Wallpapers";
+              };
+            };
+          };
+        }
+      ];
+    }).config;
+
+  base = flake.homeConfigurations."vince@v".config;
+  enabled = evaluate {};
+  disabled = evaluate {toggles.enable = false;};
+  noWaybar = evaluate {waybarEnable = false;};
+  noPicker = evaluate {pickerEnable = false;};
+  nullPickerKeybinding = evaluate {
+    toggles = {
+      enable = true;
+      pickerKeybinding = null;
+    };
+  };
+  customized = evaluate {
+    toggles = {
+      enable = true;
+      nightLightTemp = 3500;
+      waybarSignal = 12;
+      hyprlandGapsIn = 4;
+      hyprlandGapsOut = 8;
+    };
   };
 
-  noWaybar = base.extendModules {
-    modules = [{modules.desktop.extensions.waybar.enable = lib.mkForce false;}];
-  };
+  bar = cfg: cfg.programs.waybar.settings.mainBar or {};
+  pickers = cfg: cfg.modules.desktop.extensions.switchblade-picker.pickers;
+  niriBinds = cfg: cfg.modules.desktop.window-managers.niri.keybindings;
+  hasPkg = name: cfg: lib.any (pkg: lib.getName pkg == name) cfg.home.packages;
+  desktopTogglePkg = lib.findFirst (pkg: lib.getName pkg == "desktop-toggle") null base.home.packages;
 
-  customized = base.extendModules {
-    modules = [
-      {
-        modules.desktop.extensions.desktop-toggles = {
-          nightLightTemp = 3500;
-          waybarSignal = 12;
-          hyprlandGapsIn = 4;
-          hyprlandGapsOut = 8;
-        };
-      }
-    ];
-  };
-
-  bar = home: home.config.programs.waybar.settings.mainBar or {};
-  hasPkg = name: home: lib.any (pkg: lib.getName pkg == name) home.config.home.packages;
-  desktopTogglePkg = lib.findFirst (pkg: lib.getName pkg == "desktop-toggle") null base.config.home.packages;
-
-  hasHyprBind = home:
+  hasHyprBind = cfg:
     lib.any
     (b: (b._args or []) != [] && builtins.head b._args == "SUPER + CTRL + O")
-    (home.config.wayland.windowManager.hyprland.settings.bind or []);
+    (cfg.wayland.windowManager.hyprland.settings.bind or []);
 
-  hasNiriBind = home:
-    (home.config.wayland.windowManager.niri.settings.binds or {}) ? "Mod+Ctrl+O";
+  hasNiriBind = key: cfg:
+    (cfg.wayland.windowManager.niri.settings.binds or {}) ? ${key};
 in {
   systems = lib.platforms.linux;
 
   assertions = {
-    enabledOnHost = base.config.modules.desktop.extensions.desktop-toggles.enable;
+    independent = independence.ok;
+
+    enabledOnHost = base.modules.desktop.extensions.desktop-toggles.enable;
     installsPackages = hasPkg "desktop-toggle" base && hasPkg "wlsunset" base;
     enablesWaybarWidget =
-      base.config.modules.desktop.extensions.waybar.toggles.enable
+      base.modules.desktop.extensions.waybar.toggles.enable
       && builtins.elem "custom/toggles" (bar base).modules-center
       && !(builtins.elem "idle_inhibitor" (bar base).modules-center)
       && (bar base)."custom/toggles".signal == 8
       && (bar base)."custom/toggles".return-type == "json"
       && (bar base)."custom/toggles".menu == "on-click";
     registersQuickshellWidget =
-      base.config.modules.desktop.extensions.quickshell.bar.widgets ? desktop-toggles
-      && base.config.modules.desktop.extensions.quickshell.bar.widgets.desktop-toggles.enable
-      && base.config.modules.desktop.extensions.quickshell.bar.widgets.desktop-toggles.component == "desktop-toggles";
-    addsCompositorBinds = hasHyprBind base && hasNiriBind base;
+      base.modules.desktop.extensions.quickshell.bar.widgets ? desktop-toggles
+      && base.modules.desktop.extensions.quickshell.bar.widgets.desktop-toggles.enable
+      && base.modules.desktop.extensions.quickshell.bar.widgets.desktop-toggles.component == "desktop-toggles";
+    registersSwitchbladePickerOnHost =
+      base.modules.desktop.extensions.switchblade-picker.enable
+      && (pickers base) ? desktop-toggles
+      && (pickers base).desktop-toggles.listCommand == [(lib.getExe desktopTogglePkg) "picker"]
+      && (pickers base).desktop-toggles.runCommand == [(lib.getExe desktopTogglePkg) "{id}" "toggle"]
+      && base.wayland.windowManager.niri.settings.binds."Mod+Alt+O".spawn
+      == [(lib.getExe switchbladePkg) "run" "ext:picker/desktop-toggles" "--reveal"]
+      && base.wayland.windowManager.niri.settings.binds."Mod+Ctrl+O".spawn
+      == [(lib.getExe desktopTogglePkg) "menu"];
+    addsCompositorBinds = hasHyprBind base && hasNiriBind "Mod+Ctrl+O" base && hasNiriBind "Mod+Alt+O" base;
+
     disablingRemovesEverything =
       !(hasPkg "desktop-toggle" disabled)
       && !(hasPkg "wlsunset" disabled)
-      && !disabled.config.modules.desktop.extensions.waybar.toggles.enable
-      && !(disabled.config.modules.desktop.extensions.quickshell.bar.widgets ? desktop-toggles)
+      && !disabled.modules.desktop.extensions.waybar.toggles.enable
+      && !(disabled.modules.desktop.extensions.quickshell.bar.widgets ? desktop-toggles)
+      && !((pickers disabled) ? desktop-toggles)
       && !((bar disabled) ? "custom/toggles")
       && !(builtins.elem "custom/toggles" (bar disabled).modules-center)
       && !(hasHyprBind disabled)
-      && !(hasNiriBind disabled);
-    waybarRemainsHealthyWhenDisabled = disabled.config.programs.waybar.enable;
+      && !(hasNiriBind "Mod+Ctrl+O" disabled)
+      && !(hasNiriBind "Mod+Alt+O" disabled);
+    waybarRemainsHealthyWhenDisabled = disabled.programs.waybar.enable;
     independentOfWaybar =
-      !noWaybar.config.programs.waybar.enable
+      !noWaybar.programs.waybar.enable
       && !((bar noWaybar) ? "custom/toggles")
       && hasPkg "desktop-toggle" noWaybar;
+    independentOfSwitchbladePicker =
+      (pickers noPicker) ? desktop-toggles
+      && !((niriBinds noPicker) ? "Mod+Alt+O")
+      && !(noPicker.systemd.user.sockets ? switchblade-picker)
+      && !(noPicker.systemd.user.services ? switchblade-picker)
+      && hasNiriBind "Mod+Ctrl+O" noPicker
+      && hasPkg "desktop-toggle" noPicker;
+    nullPickerKeybindingOmitsNiriBind =
+      (pickers nullPickerKeybinding) ? desktop-toggles
+      && !((niriBinds nullPickerKeybinding) ? "Mod+Alt+O")
+      && hasNiriBind "Mod+Ctrl+O" nullPickerKeybinding;
+    enabledRegistersPicker =
+      (pickers enabled) ? desktop-toggles
+      && (niriBinds enabled)."Mod+Alt+O".action.spawn
+      == [(lib.getExe switchbladePkg) "run" "ext:picker/desktop-toggles" "--reveal"];
     customSignalPropagates = (bar customized)."custom/toggles".signal == 12;
   };
 
@@ -153,6 +249,16 @@ in {
       fi
       EOF
 
+      cat > "$MOCK_BIN/systemd-run" <<'EOF'
+      #!${pkgs.runtimeShell}
+      echo "systemd-run $*" >> "$MOCK_LOG"
+      while [[ $# -gt 0 && "$1" != "--" ]]; do
+        shift
+      done
+      [[ "''${1:-}" == "--" ]] && shift
+      exec "$@"
+      EOF
+
       cat > "$MOCK_BIN/hyprctl" <<'EOF'
       #!${pkgs.runtimeShell}
       echo "hyprctl $*" >> "$MOCK_LOG"
@@ -179,6 +285,7 @@ in {
       export DESKTOP_TOGGLES_PKILL="$MOCK_BIN/pkill"
       export DESKTOP_TOGGLES_DUNSTCTL="$MOCK_BIN/dunstctl"
       export DESKTOP_TOGGLES_SYSTEMCTL="$MOCK_BIN/systemctl"
+      export DESKTOP_TOGGLES_SYSTEMD_RUN=""
       export DESKTOP_TOGGLES_HYPRCTL="$MOCK_BIN/hyprctl"
       export DESKTOP_TOGGLES_ROFI="$MOCK_BIN/rofi"
       export DESKTOP_TOGGLES_QS="$MOCK_BIN/qs"
@@ -187,13 +294,24 @@ in {
 
       BIN="${lib.getExe desktopTogglePkg}"
 
-      # 1. Initial status and waybar JSON
+      # 1. Initial status, waybar JSON, and Switchblade picker JSON (all off)
       [[ "$("$BIN" status)" == $'nightlight=off\ndnd=off\nidle=off\nzen=off' ]]
       wb="$("$BIN" waybar)"
       [[ "$(printf '%s' "$wb" | jq -r '.text')" == "󰔡" ]]
       [[ "$(printf '%s' "$wb" | jq -r '.class')" == "inactive" ]]
 
-      # 2. Night Light toggle
+      pk="$("$BIN" picker)"
+      printf '%s' "$pk" | jq -e '
+        length == 4
+        and map(.id) == ["nightlight", "dnd", "idle", "zen"]
+        and .[0].title == "Night Light (4000K)"
+        and .[1].title == "Do Not Disturb"
+        and .[2].title == "Stay Awake"
+        and .[3].title == "Zen Mode"
+        and all(.[]; .accessory == "OFF" and .action_title == "Turn On" and .tint == "")
+      ' >/dev/null
+
+      # 2. Night Light toggle (nohup fallback when systemd-run is disabled)
       "$BIN" nightlight toggle
       sleep 0.1
       [[ "$("$BIN" nightlight status)" == "on" ]]
@@ -202,6 +320,13 @@ in {
       wb="$("$BIN" waybar)"
       [[ "$(printf '%s' "$wb" | jq -r '.class')" == "active" ]]
       [[ "$(printf '%s' "$wb" | jq -r '.tooltip')" == *"Night Light (4000K)"* ]]
+
+      # 2b. Night Light on uses systemd-run to detach from short-lived callers when available
+      "$BIN" nightlight off
+      : > "$LOG"
+      DESKTOP_TOGGLES_SYSTEMD_RUN="$MOCK_BIN/systemd-run" "$BIN" nightlight on
+      [[ "$("$BIN" nightlight status)" == "on" ]]
+      grep -q "systemd-run --user --quiet --collect --no-block -- .*wlsunset -t 4000 -T 4001" "$LOG"
 
       # 3. DND toggle via Rofi menu
       "$BIN" menu
@@ -239,9 +364,26 @@ in {
         exit 1
       fi
 
-      # 8. Structured JSON output for Quickshell
+      # 8. Structured JSON output for Quickshell and live Switchblade picker output (all on)
       js="$(XDG_CURRENT_DESKTOP="niri" "$BIN" json)"
       printf '%s' "$js" | jq -e '.nightlight == true and .nightLightTemp == 4000 and .dnd == true and .idle == true and .zen == true' >/dev/null
+
+      pk_on="$(XDG_CURRENT_DESKTOP="niri" "$BIN" picker)"
+      printf '%s' "$pk_on" | jq -e '
+        length == 4
+        and all(.[]; .accessory == "ON" and .action_title == "Turn Off" and .tint != "")
+        and .[1].icon == "bell.slash"
+        and .[2].icon == "bolt.fill"
+        and .[3].icon == "eye.slash"
+      ' >/dev/null
+
+      # Toggling an item via runCommand argv (`<id> toggle`) updates the next picker query live
+      XDG_CURRENT_DESKTOP="niri" "$BIN" zen toggle
+      pk_after="$(XDG_CURRENT_DESKTOP="niri" "$BIN" picker)"
+      printf '%s' "$pk_after" | jq -e '
+        (map(select(.id == "zen"))[0] | .accessory == "OFF" and .action_title == "Turn On" and .tint == "" and .icon == "eye")
+        and (map(select(.id == "nightlight"))[0] | .accessory == "ON")
+      ' >/dev/null
 
       # Quickshell owns notifications: DND goes over IPC and leaves dunstctl alone.
       cat > "$MOCK_BIN/qs-owner" <<'EOF'

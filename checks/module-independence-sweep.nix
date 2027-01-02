@@ -19,6 +19,7 @@
         "ai/tools/hex"
         "desktop/browsers/chromium"
         "desktop/extensions/dconf"
+        "desktop/extensions/desktop-toggles"
         "desktop/extensions/dunst"
         "desktop/extensions/niri-window-switcher"
         "desktop/extensions/quickshell"
@@ -114,6 +115,7 @@
     ++ lib.optional (builtins.elem name ["ai/tools/hex" "desktop/extensions/quickshell" "desktop/extensions/rofi" "desktop/extensions/shortcut-overlay" "desktop/extensions/desktop-toggles" "desktop/extensions/switchblade" "desktop/tools/screen-recorder" "desktop/tools/ocr" "desktop/tools/satty"]) "desktop/window-managers/niri"
     ++ lib.optional (builtins.elem name ["desktop/extensions/rofi" "desktop/extensions/rofi-rbw" "desktop/extensions/wofi" "desktop/extensions/swayidle" "desktop/extensions/shortcut-overlay" "desktop/extensions/desktop-toggles" "desktop/tools/screen-recorder" "desktop/tools/ocr" "desktop/tools/satty" "desktop/extensions/switchblade"]) "desktop/window-managers/hyprland"
     ++ lib.optionals (builtins.elem name ["desktop/extensions/desktop-toggles" "desktop/tools/screen-recorder"]) ["desktop/extensions/waybar" "desktop/extensions/quickshell"]
+    ++ lib.optional (name == "desktop/extensions/desktop-toggles") "desktop/extensions/switchblade-picker"
     ++ lib.optionals (name == "desktop/terminal/ghostty") ["desktop/editors/nixvim" "@nixvim"]
     ++ lib.optional (name == "shell/tools/granted") "desktop/browsers/firefox"
     ++ lib.optional (builtins.elem name (map (n: "shell/tools/${n}") ["git" "istioctl" "jiratui" "joshuto" "kubectl" "nix" "podman" "terraform" "terragrunt" "timewarrior"] ++ ["ai/agents/opencode" "ai/mcp/mcporter"])) "shell/nushell"

@@ -4,11 +4,15 @@
   pkgs,
   ...
 }: let
-  inherit (lib) getExe getExe' mkDefault mkIf mkOption;
+  inherit (lib) getExe getExe' mkDefault mkIf mkOption types;
   inherit (lib.options) mkEnableOption;
   inherit (lib.types) int;
 
   cfg = config.modules.desktop.extensions.desktop-toggles;
+  rofiPkg =
+    if config.programs.rofi.enable
+    then config.programs.rofi.finalPackage
+    else pkgs.rofi;
 
   desktopToggle = pkgs.writeShellApplication {
     name = "desktop-toggle";
@@ -36,10 +40,11 @@
       WLSUNSET_BIN="''${DESKTOP_TOGGLES_WLSUNSET:-${getExe pkgs.wlsunset}}"
       DUNSTCTL_BIN="''${DESKTOP_TOGGLES_DUNSTCTL:-${getExe' pkgs.dunst "dunstctl"}}"
       SYSTEMCTL_BIN="''${DESKTOP_TOGGLES_SYSTEMCTL:-${getExe' pkgs.systemd "systemctl"}}"
+      SYSTEMD_RUN_BIN="''${DESKTOP_TOGGLES_SYSTEMD_RUN:-${getExe' pkgs.systemd "systemd-run"}}"
       HYPRCTL_BIN="''${DESKTOP_TOGGLES_HYPRCTL:-${getExe' pkgs.hyprland "hyprctl"}}"
       PKILL_BIN="''${DESKTOP_TOGGLES_PKILL:-${getExe' pkgs.procps "pkill"}}"
       PGREP_BIN="''${DESKTOP_TOGGLES_PGREP:-${getExe' pkgs.procps "pgrep"}}"
-      ROFI_BIN="''${DESKTOP_TOGGLES_ROFI:-${getExe config.programs.rofi.finalPackage}}"
+      ROFI_BIN="''${DESKTOP_TOGGLES_ROFI:-${getExe rofiPkg}}"
       QS_BIN="''${DESKTOP_TOGGLES_QS:-$(command -v qs 2>/dev/null || true)}"
 
       qs_call() {
@@ -98,7 +103,12 @@
         case "$1" in
           on)
             if [[ "$(nightlight_status)" != "on" ]]; then
-              nohup "$WLSUNSET_BIN" -t "$NIGHTLIGHT_TEMP" -T "$NIGHTLIGHT_HIGH_TEMP" >/dev/null 2>&1 &
+              # Detach into a transient user unit so wlsunset survives short-lived callers like switchblade-picker.service.
+              if [[ -n "$SYSTEMD_RUN_BIN" ]] && "$SYSTEMD_RUN_BIN" --user --quiet --collect --no-block -- "$WLSUNSET_BIN" -t "$NIGHTLIGHT_TEMP" -T "$NIGHTLIGHT_HIGH_TEMP" >/dev/null 2>&1; then
+                :
+              else
+                nohup "$WLSUNSET_BIN" -t "$NIGHTLIGHT_TEMP" -T "$NIGHTLIGHT_HIGH_TEMP" </dev/null >/dev/null 2>&1 &
+              fi
             fi
             if ! is_hyprland; then
               qs_call osd display "󰖔" "Night Light (''${NIGHTLIGHT_TEMP}K)" -1
@@ -358,6 +368,67 @@
         esac
       }
 
+      print_picker() {
+        local nl dnd idle zen
+        nl="$(nightlight_status)"
+        dnd="$(dnd_status)"
+        idle="$(idle_status)"
+        zen="$(zen_status)"
+        jq -nc \
+          --arg nl "$nl" \
+          --argjson nightLightTemp "$NIGHTLIGHT_TEMP" \
+          --arg dnd "$dnd" \
+          --arg idle "$idle" \
+          --arg zen "$zen" \
+          '
+          def state_badge(s): if s == "on" then "ON" else "OFF" end;
+          def state_action(s): if s == "on" then "Turn Off" else "Turn On" end;
+          def state_tint(s; active_tint): if s == "on" then active_tint else "" end;
+          [
+            {
+              id: "nightlight",
+              title: "Night Light (\($nightLightTemp)K)",
+              subtitle: "Warm display color temperature",
+              icon: "moon.fill",
+              tint: state_tint($nl; "amber"),
+              accessory: state_badge($nl),
+              keywords: ["nightlight", "wlsunset", "warm", "temperature", $nl],
+              action_title: state_action($nl)
+            },
+            {
+              id: "dnd",
+              title: "Do Not Disturb",
+              subtitle: "Pause desktop notifications",
+              icon: (if $dnd == "on" then "bell.slash" else "bell" end),
+              tint: state_tint($dnd; "purple"),
+              accessory: state_badge($dnd),
+              keywords: ["dnd", "notifications", "quiet", "mute", $dnd],
+              action_title: state_action($dnd)
+            },
+            {
+              id: "idle",
+              title: "Stay Awake",
+              subtitle: "Inhibit idle lock and suspend",
+              icon: (if $idle == "on" then "bolt.fill" else "bolt.slash" end),
+              tint: state_tint($idle; "green"),
+              accessory: state_badge($idle),
+              keywords: ["idle", "awake", "caffeine", "inhibit", "swayidle", $idle],
+              action_title: state_action($idle)
+            },
+            {
+              id: "zen",
+              title: "Zen Mode",
+              subtitle: "Hide status bar and distractions",
+              icon: (if $zen == "on" then "eye.slash" else "eye" end),
+              tint: state_tint($zen; "blue"),
+              accessory: state_badge($zen),
+              keywords: ["zen", "focus", "bar", "distractions", $zen],
+              action_title: state_action($zen)
+            }
+          ]
+          '
+      }
+
       cmd="''${1:-menu}"
       action="''${2:-toggle}"
 
@@ -369,9 +440,10 @@
         status) print_status ;;
         json) print_json ;;
         waybar) print_waybar ;;
+        picker) print_picker ;;
         menu) run_menu ;;
         *)
-          echo "Usage: desktop-toggle <nightlight|dnd|idle|zen|menu|status|json|waybar> [on|off|toggle|status]" >&2
+          echo "Usage: desktop-toggle <nightlight|dnd|idle|zen|menu|picker|status|json|waybar> [on|off|toggle|status]" >&2
           exit 2
           ;;
       esac
@@ -404,6 +476,16 @@ in {
       default = 10;
       description = "Default Hyprland general:gaps_out restored when exiting Zen mode";
     };
+
+    pickerKeybinding = mkOption {
+      type = types.nullOr types.str;
+      default = "Mod+Alt+O";
+      description = ''
+        Niri keybinding chord that launches the Switchblade desktop toggles picker.
+        Defaults to `Mod+Alt+O` so `Mod+Ctrl+O` stays on rofi as rollback until
+        owner sign-off; set to `null` to omit the keybinding.
+      '';
+    };
   };
 
   config = mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
@@ -413,20 +495,39 @@ in {
     ];
 
     modules.desktop = {
-      extensions.waybar.toggles = {
-        enable = mkDefault true;
-        command = mkDefault (getExe desktopToggle);
-        signal = mkDefault cfg.waybarSignal;
-      };
+      extensions = {
+        waybar.toggles = {
+          enable = mkDefault true;
+          command = mkDefault (getExe desktopToggle);
+          signal = mkDefault cfg.waybarSignal;
+        };
 
-      extensions.quickshell.bar.widgets.desktop-toggles = {
-        enable = mkDefault true;
-        section = mkDefault "center";
-        order = mkDefault 30;
-        component = mkDefault "desktop-toggles";
-        settings = mkDefault {
-          command = getExe desktopToggle;
-          inherit (cfg) nightLightTemp;
+        quickshell.bar.widgets.desktop-toggles = {
+          enable = mkDefault true;
+          section = mkDefault "center";
+          order = mkDefault 30;
+          component = mkDefault "desktop-toggles";
+          settings = mkDefault {
+            command = getExe desktopToggle;
+            inherit (cfg) nightLightTemp;
+          };
+        };
+
+        switchblade-picker.pickers.desktop-toggles = {
+          title = "Desktop Toggles";
+          placeholder = "Filter desktop toggles…";
+          keywords = ["nightlight" "dnd" "idle" "zen" "wlsunset" "toggles" "awake" "disturb"];
+          listCommand = [(getExe desktopToggle) "picker"];
+          runCommand = [(getExe desktopToggle) "{id}" "toggle"];
+          niriKeybinding =
+            if cfg.pickerKeybinding == null
+            then null
+            else {
+              key = cfg.pickerKeybinding;
+              title = "Desktop Toggles (Switchblade)";
+              category = "Toggles";
+              keywords = ["nightlight" "dnd" "idle" "zen" "wlsunset" "toggles" "switchblade"];
+            };
         };
       };
 
