@@ -78,6 +78,8 @@ in {
             "search.file_ignore_patterns" = builtins.toJSON ["/home/vince/GoogleDrive/**"];
           };
         };
+        switchblade-picker.enable = true;
+        niri-window-switcher.enable = true;
         waybar = {
           aiUsage.enable = true;
           music.enable = true;

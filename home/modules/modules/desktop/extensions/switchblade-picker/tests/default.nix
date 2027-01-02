@@ -95,7 +95,11 @@ in {
     sdk-version-matches-switchblade =
       pluginPkg.passthru.switchbladeVersion == switchblade.version;
 
-    disabled-by-default-on-vince-v = !host.modules.desktop.extensions.switchblade-picker.enable;
+    disabled-by-default = !(evaluate {}).modules.desktop.extensions.switchblade-picker.enable;
+
+    enabled-on-vince-v-with-niri-windows =
+      host.modules.desktop.extensions.switchblade-picker.enable
+      && (host.modules.desktop.extensions.switchblade-picker.pickers ? niri-windows);
 
     disabled-with-provider-removes-socket =
       !(disabledWithProvider.systemd.user.sockets ? switchblade-picker);
