@@ -5,7 +5,8 @@ and file and actor details when available.
 
 ## Sub-features
 
-- `audit-event`: distinct detections produce distinct messages.
+- `audit-event`: detections are grouped per rule and host, with bursts capped
+  to fit Discord's message limit.
 - `audit-actor`: a same-host companion record provides process and account.
 - `audit-expiry`: expiry and late attribution produce no follow-up.
 
@@ -22,9 +23,10 @@ tenants and uses a local mock webhook.
 - Run `module-hosts-modules-linux-shared-grafana-check-audit-alert-probe`
   with the Launch and drive recipe. The probe submits synthetic records to
   VictoriaLogs ingestion and lets Grafana evaluate the provisioned rules.
-- Require `PASS events cleared from Grafana` and the `PASS seven distinct
+- Require `PASS events cleared from Grafana` and the `PASS grouped audit
   events use the security webhook` line. That delivery assertion checks
-  the rendered actor fields, missing attribution, isolated records, and
+  per-rule/host grouping, burst truncation under Discord's 2000-character
+  limit, rendered actor fields, missing attribution, isolated records, and
   absence of a duplicate or recovery message on the security webhook.
 
 ## Gotchas

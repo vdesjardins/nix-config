@@ -17,7 +17,8 @@ python3 "$MOCK" "$work/discord" 19999 &
 cp "$PROV_CONTACT" "$work/prov/alerting/contact.yaml"
 cp "$PROV_TEMPLATES" "$work/prov/alerting/templates.yaml"
 cp "$PROV_MUTE" "$work/prov/alerting/mute.yaml"
-jq '(.policies[0].routes[] | select(.receiver == "falcon-discord")) |= (.group_wait = "1s" | .group_interval = "5s")' \
+jq '(.policies[0].routes[] | select(.receiver == "falcon-discord")) |= (.group_wait = "1s" | .group_interval = "5s")
+  | (.policies[0].routes[] | select(.receiver == "falcon-audit-discord")) |= (.group_wait = "2s")' \
 	"$PROV_POLICY" >"$work/prov/alerting/policy.yaml"
 ln -s "$VL_PLUGIN_DIR" "$work/plugins/victoriametrics-logs-datasource"
 
@@ -96,6 +97,11 @@ ingest 1 <<EOF
 {"_time":"$now","host":"alpha","source":"audit","_msg":"type=PATH msg=audit(1700000000.102:3): item=1 name=\"/etc/systemd/system/backdoor.service\" inode=43 nametype=CREATE"}
 {"_time":"$now","host":"alpha","source":"audit","audit_key":"kernel_module","_msg":"type=SYSCALL msg=audit(1700000000.103:4): arch=c000003e syscall=313 success=yes exit=0 comm=\"modprobe\" key=\"kernel_module\""}
 {"_time":"$now","host":"alpha","source":"audit","_msg":"type=CONFIG_CHANGE msg=audit(1700000000.104:5): auid=0 ses=1 op=remove_rule key=\"ssh\" res=1"}
+{"_time":"$now","host":"alpha","source":"audit","_msg":"type=CONFIG_CHANGE msg=audit(1700000000.104:51): auid=0 ses=1 op=add_rule key=\"ssh\" res=1"}
+{"_time":"$now","host":"alpha","source":"audit","_msg":"type=CONFIG_CHANGE msg=audit(1700000000.104:52): auid=0 ses=1 op=add_rule key=\"ssh\" res=1"}
+{"_time":"$now","host":"alpha","source":"audit","_msg":"type=CONFIG_CHANGE msg=audit(1700000000.104:53): auid=0 ses=1 op=add_rule key=\"ssh\" res=1"}
+{"_time":"$now","host":"alpha","source":"audit","_msg":"type=CONFIG_CHANGE msg=audit(1700000000.104:54): auid=0 ses=1 op=add_rule key=\"ssh\" res=1"}
+{"_time":"$now","host":"alpha","source":"audit","_msg":"type=CONFIG_CHANGE msg=audit(1700000000.104:55): auid=0 ses=1 op=add_rule key=\"ssh\" res=1"}
 {"_time":"$now","host":"alpha","source":"audit","_msg":"type=DAEMON_ERR msg=audit(1700000000.105:6): op=format-raw msg=NULL res=failed"}
 {"_time":"$now","host":"quiet","source":"audit","_msg":"type=PATH msg=audit(1700000000.106:7): item=1 name=\"/home/alice/.ssh/known_hosts\" inode=44 nametype=NORMAL"}
 {"_time":"$now","host":"quiet","source":"audit","_msg":"type=DAEMON_ROTATE msg=audit(1700000000.107:8): op=rotate-logs auid=0 pid=1 res=success"}
@@ -123,7 +129,7 @@ for _ in $(seq 1 40); do
 		[.data.groups[] | select(.name == "audit-security") | .rules[]] as $rs
 		| ($rs | length == 8)
 		and ($rs | all(.health == "ok"))
-		and ([ $rs[].alerts[]? | select(.state == "Alerting") ] | length == 8)
+		and ([ $rs[].alerts[]? | select(.state == "Alerting") ] | length == 13)
 	')
 	if [ "$ready" = "true" ]; then break; fi
 	sleep 2
@@ -149,6 +155,7 @@ for title in \
 	s=$(rule_state "$title")
 	expected=1
 	if [[ $title == "auditd: ssh authorized_keys or sshd config changed" ]]; then expected=2; fi
+	if [[ $title == "auditd: config changed or daemon stopped" ]]; then expected=6; fi
 	echo "$title -> $s"
 	check_jq "$title fires on alpha only" \
 		'.health == "ok"
@@ -174,7 +181,7 @@ if [[ $fail != 0 ]]; then exit "$fail"; fi
 
 # Wait for initial deliveries before recovering the operational gap.
 for _ in $(seq 1 20); do
-	if [[ -f "$work/discord/paths" ]] && [[ $(wc -l <"$work/discord/paths") -ge 8 ]]; then break; fi
+	if [[ -f "$work/discord/paths" ]] && [[ $(wc -l <"$work/discord/paths") -ge 7 ]]; then break; fi
 	sleep 1
 done
 
@@ -208,14 +215,13 @@ check_jq "events cleared from Grafana" \
 	"$(rules_json)"
 # event_time is a jq variable, not a shell expansion.
 # shellcheck disable=SC2016
-check_jq "seven distinct events use the security webhook and never resolve; the gap fires and resolves on ops" '
-	([.[] | select(.path == "/api/webhooks/2/FAKE-AUDIT")] | length) == 7
+check_jq "grouped audit events use the security webhook with bounded burst size and never resolve; the gap fires and resolves on ops" '
+	([.[] | select(.path == "/api/webhooks/2/FAKE-AUDIT")] | length) == 6
 	and ([.[] | select(.path == "/api/webhooks/1/FAKE-OPS")] | length) == 2
-	and ([.[] | select(.path == "/api/webhooks/2/FAKE-AUDIT") | .body | .. | strings | select(contains("[Audit event]"))] | length) == 7
-	and ([.[] | select(.path == "/api/webhooks/2/FAKE-AUDIT") | .body | .. | strings | capture("Audit ID: [0-9.]+:(?<serial>[0-9]+)").serial | tonumber] | sort) == [1,2,3,4,5,6,10]
-	and ([.[] | select(.path == "/api/webhooks/2/FAKE-AUDIT") | .body | .. | strings | select(contains("Path:") and contains("authorized_keys") and contains("Host: alpha") and contains("When: " + $event_time))] | length) == 2
-	and ([.[] | .body.content | select(contains("Audit ID: 1700000000.101:2\n") and contains("Process: `/bin/fixture-writer` (PID 321)") and contains("Login UID: 1001 (`fixture`) | Effective UID: 0 (`root`)") and contains("Operation: renameat2"))] | length) == 1
-	and ([.[] | .body.content | select(contains("Audit ID: 1700000000.101:10\n") and contains("Process: unknown") and contains("Login UID: unknown | Effective UID: unknown"))] | length) == 1
+	and ([.[] | select(.path == "/api/webhooks/2/FAKE-AUDIT") | .body.content | select(length <= 2000)] | length) == 6
+	and ([.[] | select(.path == "/api/webhooks/2/FAKE-AUDIT") | .body | .. | strings | select(contains("[Audit event]"))] | length) == 6
+	and ([.[] | select(.path == "/api/webhooks/2/FAKE-AUDIT") | .body.content | select(contains("Host: alpha") and contains("When: " + $event_time) and contains("Audit ID: 1700000000.101:2\n") and contains("Audit ID: 1700000000.101:10\n") and contains("Process: `/bin/fixture-writer` (PID 321)") and contains("Login UID: 1001 (`fixture`) | Effective UID: 0 (`root`)") and contains("Operation: renameat2") and contains("Process: unknown") and contains("Login UID: unknown | Effective UID: unknown"))] | length) == 1
+	and ([.[] | select(.path == "/api/webhooks/2/FAKE-AUDIT") | .body.content | select(contains("... and 2 more event(s)"))] | length) == 1
 	and ([.[] | .body.content | select(contains("wrong-host") or contains("wrong-record") or contains("late-writer"))] | length) == 0
 	and ([.[] | select(.path == "/api/webhooks/1/FAKE-OPS") | .body | .. | strings | select(contains("silent host") and contains("RESOLVED"))] | length) >= 1
 ' "$(jq -s '.' "$work"/discord/*.json)" --arg event_time "$now"

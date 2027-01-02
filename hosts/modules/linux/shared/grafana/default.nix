@@ -166,81 +166,99 @@
 in {
   imports = fragments;
 
-  services.nginx = {
-    enable = true;
-
-    virtualHosts."grafana.kube-stack.org" = {
-      forceSSL = true;
-      enableACME = true;
-      acmeRoot = null;
-
-      locations."/" = {
-        proxyPass = "http://127.0.0.1:${toString config.services.grafana.settings.server.http_port}";
-        proxyWebsockets = true;
-        recommendedProxySettings = true;
-      };
-    };
-  };
-
-  services.grafana = {
-    enable = true;
-
-    settings = {
-      server = {
-        domain = "grafana.kube-stack.org";
-        http_port = 3000;
-        http_addr = "127.0.0.1";
-      };
-      security = {
-        # TODO: configure secret key
-        secret_key = "";
-      };
-    };
-
-    declarativePlugins = [
-      pkgs.grafanaPlugins.jaeger
-      pkgs.grafanaPlugins.prometheus
-      pkgs.grafanaPlugins.victoriametrics-logs-datasource
-      pkgs.grafanaPlugins.victoriametrics-metrics-datasource
-    ];
-
-    provision = {
+  services = {
+    nginx = {
       enable = true;
 
-      datasources.settings = {
-        datasources = [
+      virtualHosts."grafana.kube-stack.org" = {
+        forceSSL = true;
+        enableACME = true;
+        acmeRoot = null;
+
+        locations."/" = {
+          proxyPass = "http://127.0.0.1:${toString config.services.grafana.settings.server.http_port}";
+          proxyWebsockets = true;
+          recommendedProxySettings = true;
+        };
+      };
+    };
+
+    victoriametrics.prometheusConfig.scrape_configs = [
+      {
+        job_name = "grafana";
+        scrape_interval = "15s";
+        static_configs = [
           {
-            name = "Prometheus";
-            uid = ifaces.datasources.metrics;
-            type = "prometheus";
-            url = "https://metrics.kube-stack.org";
-            isDefault = true;
-          }
-          {
-            name = "VictoriaLogs";
-            uid = ifaces.datasources.logs;
-            type = "victoriametrics-logs-datasource";
-            access = "proxy";
-            url = "http://logs.kube-stack.org";
-          }
-          {
-            name = "VictoriaMetrics";
-            uid = ifaces.datasources.vmMetrics;
-            type = "victoriametrics-metrics-datasource";
-            access = "proxy";
-            url = "http://metrics.kube-stack.org";
-          }
-          {
-            name = "VictoriaTraces";
-            uid = ifaces.datasources.traces;
-            type = "jaeger";
-            access = "proxy";
-            url = "http://127.0.0.1:10428/select/jaeger";
+            targets = ["127.0.0.1:${toString config.services.grafana.settings.server.http_port}"];
+            labels = ifaces.targetLabels {
+              service = "grafana";
+              type = "observability";
+            };
           }
         ];
+      }
+    ];
+
+    grafana = {
+      enable = true;
+
+      settings = {
+        server = {
+          domain = "grafana.kube-stack.org";
+          http_port = 3000;
+          http_addr = "127.0.0.1";
+        };
+        security = {
+          # TODO: configure secret key
+          secret_key = "";
+        };
       };
 
-      dashboards.settings.providers = dashboardProviders;
+      declarativePlugins = [
+        pkgs.grafanaPlugins.jaeger
+        pkgs.grafanaPlugins.prometheus
+        pkgs.grafanaPlugins.victoriametrics-logs-datasource
+        pkgs.grafanaPlugins.victoriametrics-metrics-datasource
+      ];
+
+      provision = {
+        enable = true;
+
+        datasources.settings = {
+          datasources = [
+            {
+              name = "Prometheus";
+              uid = ifaces.datasources.metrics;
+              type = "prometheus";
+              url = "https://metrics.kube-stack.org";
+              isDefault = true;
+            }
+            {
+              name = "VictoriaLogs";
+              uid = ifaces.datasources.logs;
+              type = "victoriametrics-logs-datasource";
+              access = "proxy";
+              url = "http://logs.kube-stack.org";
+            }
+            {
+              name = "VictoriaMetrics";
+              uid = ifaces.datasources.vmMetrics;
+              type = "victoriametrics-metrics-datasource";
+              access = "proxy";
+              url = "http://metrics.kube-stack.org";
+            }
+            {
+              name = "VictoriaTraces";
+              uid = ifaces.datasources.traces;
+              type = "jaeger";
+              access = "proxy";
+              url = "http://127.0.0.1:10428/select/jaeger";
+            }
+          ];
+        };
+
+        dashboards.settings.providers = dashboardProviders;
+      };
     };
   };
 }
