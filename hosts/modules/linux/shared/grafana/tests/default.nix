@@ -116,6 +116,9 @@
   auditFragmentText = builtins.readFile ../fragments/audit.nix;
   withEsphomeAlerts = evalHost [{modules.grafanaEsphomeAlerts.enable = true;}];
   esphomeGroup = builtins.head (builtins.filter (g: g.name == "esphome") withEsphomeAlerts.services.grafana.provision.alerting.rules.settings.groups);
+  withNotifHealth = evalHost [{modules.grafanaNotificationHealthAlerts.enable = true;}];
+  notifHealthGroup = lib.findFirst (g: g.name == "grafana-notification-health") null withNotifHealth.services.grafana.provision.alerting.rules.settings.groups;
+  falconNotifHealthGroup = lib.findFirst (g: g.name == "grafana-notification-health") null flake.nixosConfigurations.falcon.config.services.grafana.provision.alerting.rules.settings.groups;
   alerting = base.services.grafana.provision.alerting;
   policy = builtins.head alerting.policies.settings.policies;
   routeFor = sev: builtins.head (builtins.filter (r: (builtins.head r.object_matchers) == ["severity" "=" sev]) policy.routes);
@@ -125,7 +128,7 @@
   probeRoute = sev: builtins.head (builtins.filter (r: (builtins.head r.object_matchers) == ["severity" "=" sev]) probeRoutes.routes);
 
   vmTargets = flake.nixosConfigurations.falcon.config.services.victoriametrics.prometheusConfig.scrape_configs;
-  localJobs = lib.filter (j: lib.elem j.job_name ["dagu" "victorialogs" "cadvisor"]) vmTargets;
+  localJobs = lib.filter (j: lib.elem j.job_name ["dagu" "victorialogs" "cadvisor" "grafana"]) vmTargets;
 in {
   systems = ["x86_64-linux"];
 
@@ -193,8 +196,27 @@ in {
 
     local-scrape-jobs-label-targets-not-metrics =
       builtins.length localJobs
-      == 3
+      == 4
       && lib.all (j: (builtins.head j.static_configs).labels.instance == "falcon" && !(j ? metric_relabel_configs && lib.any (r: r.target_label or "" == "instance") j.metric_relabel_configs)) localJobs;
+
+    notification-health-alerts-opt-in-and-follow-contract = let
+      rule = builtins.head notifHealthGroup.rules;
+    in
+      !(lib.any (g: g.name == "grafana-notification-health") base.services.grafana.provision.alerting.rules.settings.groups)
+      && notifHealthGroup != null
+      && falconNotifHealthGroup != null
+      && notifHealthGroup.folder == ifaces.folders.pipeline
+      && builtins.length notifHealthGroup.rules == 1
+      && rule.labels
+      == {
+        host = "falcon";
+        service = "grafana";
+        severity = "warning";
+      }
+      && rule.noDataState == "OK"
+      && rule.execErrState == "Error"
+      && rule.annotations.summary != ""
+      && lib.hasInfix "grafana_alerting_notifications_failed_total" (builtins.head rule.data).model.expr;
 
     logs-rule-uses-stats-query-type =
       (builtins.elemAt ruleData 0).model.queryType == "stats" && (builtins.elemAt ruleData 0).datasourceUid == "victorialogs";
@@ -264,6 +286,10 @@ in {
     in
       route.receiver
       == "falcon-audit-discord"
+      && route.group_by == ["alertname" "host"]
+      && route.group_wait == "30s"
+      && route.group_interval == "5m"
+      && route.repeat_interval == "24h"
       && builtins.elem ["audit_notification" "=" ifaces.auditEventRoute] route.object_matchers
       && (builtins.head contact.receivers).disableResolveMessage
       && builtins.length alerting.contactPoints.settings.contactPoints == 1

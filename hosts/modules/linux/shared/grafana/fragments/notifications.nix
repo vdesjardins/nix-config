@@ -200,10 +200,13 @@ in {
                   ["audit_notification" "=" ifaces.auditEventRoute]
                   ["audit_at" "=~" ".+"]
                 ];
-                group_by = ["alertname" "host" "audit_id" "audit_at" "audit_path"];
-                group_wait = "1s";
-                # A late SYSCALL record can enrich the same event while it is still in the lookback.
-                group_interval = "2h";
+                # Group by rule and host so bursts (e.g. rebuilds or rule reloads)
+                # send one Discord request instead of hitting the 5-req/2s webhook limit.
+                group_by = ["alertname" "host"];
+                group_wait = "30s";
+                # Shorter than the 15m audit lookback so later events in the same
+                # window are delivered instead of expiring silently.
+                group_interval = "5m";
                 repeat_interval = "24h";
               }
             ]

@@ -90,6 +90,7 @@ in {
       healthExporter.extraEntityRefs = builtins.fromJSON (builtins.readFile ../shared/lib/climate-units.json);
     };
     grafanaEsphomeAlerts.enable = true;
+    grafanaNotificationHealthAlerts.enable = true;
     grafanaSmartAlerts.enable = true;
     grafanaUnitHealthAlerts = {
       enable = true;

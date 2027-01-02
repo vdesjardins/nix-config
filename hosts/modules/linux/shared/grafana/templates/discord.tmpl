@@ -32,23 +32,34 @@ service: {{ template "falcon.discord.safe" .Labels.service }} | host: {{ templat
 {{- end }}
 
 {{ define "falcon.audit.title" -}}
-[Audit event] {{ template "falcon.discord.safe" .CommonLabels.alertname }}
+[Audit event] {{ if gt (len .Alerts.Firing) 1 }}({{ len .Alerts.Firing }}) {{ end }}{{ template "falcon.discord.safe" .CommonLabels.alertname }}{{ with .CommonLabels.host }} @ {{ template "falcon.discord.safe" . }}{{ end }}
 {{- end }}
 
-{{ define "falcon.audit.message" -}}
-{{ with .Alerts.Firing -}}
-{{ with index . 0 -}}
-Host: {{ template "falcon.discord.safe" .Labels.host }}
+{{ define "falcon.audit.event" -}}
 When: {{ template "falcon.discord.safe" .Labels.audit_at }}
 {{ with .Labels.audit_id }}Audit ID: {{ template "falcon.discord.safe" . }}
 {{ end -}}
-{{ if .Labels.audit_path }}Path: `{{ template "falcon.discord.safe" (reReplaceAll "[\x60\r\n]" " " (printf "%.240s" .Labels.audit_path)) }}`
-{{ with .Labels.audit_exe }}Process: `{{ template "falcon.discord.safe" (reReplaceAll "[\x60\r\n]" " " (printf "%.180s" .)) }}`{{ else }}Process: unknown{{ end }}{{ with .Labels.audit_pid }} (PID {{ template "falcon.discord.safe" . }}){{ end }}
+{{ if .Labels.audit_path }}Path: `{{ template "falcon.discord.safe" (reReplaceAll "[\x60\r\n]" " " (printf "%.120s" .Labels.audit_path)) }}`
+{{ with .Labels.audit_exe }}Process: `{{ template "falcon.discord.safe" (reReplaceAll "[\x60\r\n]" " " (printf "%.80s" .)) }}`{{ else }}Process: unknown{{ end }}{{ with .Labels.audit_pid }} (PID {{ template "falcon.discord.safe" . }}){{ end }}
 Login UID: {{ if or (not .Labels.audit_auid) (eq .Labels.audit_auid "4294967295") }}unknown{{ else }}{{ template "falcon.discord.safe" .Labels.audit_auid }}{{ with .Labels.audit_login_user }} (`{{ template "falcon.discord.safe" . }}`){{ end }}{{ end }} | Effective UID: {{ template "falcon.discord.safe" (or .Labels.audit_euid "unknown") }}{{ with .Labels.audit_effective_user }} (`{{ template "falcon.discord.safe" . }}`){{ end }}
 {{ if .Labels.audit_syscall_name }}Operation: {{ template "falcon.discord.safe" .Labels.audit_syscall_name }}
 {{ else if .Labels.audit_syscall }}Operation: syscall {{ template "falcon.discord.safe" .Labels.audit_syscall }}
 {{ end -}}
 {{ end -}}
+{{ end }}
+
+{{ define "falcon.audit.message" -}}
+{{ with .Alerts.Firing -}}
+{{ with index . 0 -}}
+Host: {{ template "falcon.discord.safe" .Labels.host }}
+{{ end -}}
+{{ if gt (len .) 4 -}}
+{{ range (slice . 0 4) }}{{ template "falcon.audit.event" . }}{{ end -}}
+... and {{ len (slice . 4) }} more event(s) — see Logs
+{{ else -}}
+{{ range . }}{{ template "falcon.audit.event" . }}{{ end -}}
+{{ end -}}
+{{ with index . 0 -}}
 {{ with .Annotations.summary }}{{ template "falcon.discord.safe" . }}
 {{ end -}}
 [Logs]({{ template "falcon.discord.logs_link" . }})
