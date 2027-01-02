@@ -124,11 +124,13 @@ safe quoting, JSON stdout, and fail-closed exit codes:
      claim never blocks dispatch: the JSON has `claimed: false` and
      `claim_reason`
    - Update the target repository (`git pull --ff-only`, unless `--skip-pull`)
-   - Resolve `worktrees.directory` from
-     `${HERDR_APP_HOME:-$HOME/.config/herdr-app}/settings.json` (defaulting to
-     `$HOME/.herdr/worktrees`) and sanitize the branch slug (`/` → `-`)
-   - Create the worktree (`git worktree add -b <name> <worktree_path>`, or
-     attach to an existing local branch without `-b`)
+   - Use `$HOME/.worktrees` for new worktrees (override with
+     `DISPATCH_WORKTREES_ROOT`, which accepts `~/`). For Herdr app only, a
+     nonempty `worktrees.directory` in
+     `${HERDR_APP_HOME:-$HOME/.config/herdr-app}/settings.json` takes precedence.
+   - Reuse the branch's registered linked worktree regardless of its location.
+     Otherwise, sanitize the branch slug (`/` → `-`) and create the worktree
+     with `git worktree add`.
    - Check `<worktree_path>/.envrc` without auto-approving
    - Build safe JSON argv and launch the agent in a new session (`rex new`) or
      in `herdr-app` (`--focus false`) named `<name> (<agent>)`

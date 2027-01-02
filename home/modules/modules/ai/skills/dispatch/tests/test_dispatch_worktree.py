@@ -220,11 +220,18 @@ class TestUnitHelpers(unittest.TestCase):
             herdr_home = Path(td) / "herdr-cfg"
             herdr_home.mkdir(parents=True)
 
-            # Missing settings.json -> default
             env = {"HOME": str(home), "HERDR_APP_HOME": str(herdr_home)}
-            self.assertEqual(
-                dw.resolve_worktrees_root(env), home / ".herdr" / "worktrees"
-            )
+            for multiplexer in ("rex", "herdr-app"):
+                self.assertEqual(
+                    dw.resolve_worktrees_root(multiplexer, env), home / ".worktrees"
+                )
+
+            env["DISPATCH_WORKTREES_ROOT"] = "~/Custom Worktrees"
+            for multiplexer in ("rex", "herdr-app"):
+                self.assertEqual(
+                    dw.resolve_worktrees_root(multiplexer, env),
+                    home / "Custom Worktrees",
+                )
 
             # Tilde expansion with spaces
             settings = herdr_home / "settings.json"
@@ -232,18 +239,27 @@ class TestUnitHelpers(unittest.TestCase):
                 json.dumps({"worktrees": {"directory": "~/My Worktrees"}}),
                 encoding="utf-8",
             )
-            self.assertEqual(dw.resolve_worktrees_root(env), home / "My Worktrees")
+            self.assertEqual(
+                dw.resolve_worktrees_root("herdr-app", env), home / "My Worktrees"
+            )
+            settings.write_text('{"worktrees": {"directory": ""}}', encoding="utf-8")
+            self.assertEqual(
+                dw.resolve_worktrees_root("herdr-app", env), home / "Custom Worktrees"
+            )
 
-            # Malformed JSON
+            # Only Herdr validates its settings.
             settings.write_text("{not valid json", encoding="utf-8")
+            self.assertEqual(
+                dw.resolve_worktrees_root("rex", env), home / "Custom Worktrees"
+            )
             with self.assertRaises(dw.DispatchError) as ctx:
-                dw.resolve_worktrees_root(env)
+                dw.resolve_worktrees_root("herdr-app", env)
             self.assertEqual(ctx.exception.exit_code, dw.EXIT_USAGE)
 
             # Non-object root
             settings.write_text("[]", encoding="utf-8")
             with self.assertRaises(dw.DispatchError) as ctx2:
-                dw.resolve_worktrees_root(env)
+                dw.resolve_worktrees_root("herdr-app", env)
             self.assertEqual(ctx2.exception.exit_code, dw.EXIT_USAGE)
 
             # Non-string directory
@@ -251,7 +267,7 @@ class TestUnitHelpers(unittest.TestCase):
                 json.dumps({"worktrees": {"directory": 123}}), encoding="utf-8"
             )
             with self.assertRaises(dw.DispatchError) as ctx3:
-                dw.resolve_worktrees_root(env)
+                dw.resolve_worktrees_root("herdr-app", env)
             self.assertEqual(ctx3.exception.exit_code, dw.EXIT_USAGE)
 
 
@@ -303,7 +319,9 @@ class TestEndToEndDispatch(unittest.TestCase):
             self.assertTrue(data["ok"])
             self.assertTrue(data["dry_run"])
             self.assertEqual(data["multiplexer"], "rex")
-            expected_wt = (wt_root / "My Cool Repo" / "feat-gh-42").resolve()
+            expected_wt = (
+                base / ".worktrees" / "My Cool Repo" / "feat-gh-42"
+            ).resolve()
             self.assertEqual(data["worktree_path"], str(expected_wt))
             self.assertFalse(expected_wt.exists())
             self.assertEqual(data["display_name"], "feat/gh-42 (pi)")
@@ -340,11 +358,43 @@ class TestEndToEndDispatch(unittest.TestCase):
             )
             self.assertEqual(code2, dw.EXIT_OK)
             self.assertEqual(data2["multiplexer"], "herdr-app")
+            self.assertEqual(
+                data2["worktree_path"], str((wt_root / repo.name / "gh-42").resolve())
+            )
             self.assertEqual(data2["display_name"], "gh-42 (agy)")
             name_idx = data2["command"].index("--name") + 1
             self.assertEqual(data2["command"][name_idx], "gh-42 (agy)")
             argv_idx = data2["command"].index("--argv") + 1
             self.assertEqual(json.loads(data2["command"][argv_idx]), ["agy", "-i"])
+
+    def test_rex_creates_in_neutral_root_and_reuses_registered_legacy_worktree(self):
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td).resolve()
+            repo, _ = _make_git_repo_with_remote(base)
+            legacy = base / "previous-worktrees" / repo.name / "legacy"
+            _git(repo, "worktree", "add", "-b", "legacy", str(legacy))
+            bin_dir = base / "fake-bin"
+            bin_dir.mkdir()
+            _write_fake_bin(bin_dir, "rex", "print('{}')")
+            env = {
+                "HOME": str(base),
+                "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                "REX_BLOCK": "blk-1",
+            }
+            args = ["--repo", str(repo), "--task", "Test migration", "--skip-pull"]
+
+            code, reused = self._run_cli([*args, "--name", "legacy"], env)
+            self.assertEqual(code, dw.EXIT_OK, reused)
+            self.assertFalse(reused["worktree_created"])
+            self.assertEqual(reused["worktree_path"], str(legacy))
+            self.assertTrue((legacy / ".git").is_file())
+
+            neutral = base / ".worktrees" / repo.name / "new"
+            code, created = self._run_cli([*args, "--name", "new"], env)
+            self.assertEqual(code, dw.EXIT_OK, created)
+            self.assertTrue(created["worktree_created"])
+            self.assertEqual(created["worktree_path"], str(neutral))
+            self.assertTrue((neutral / ".git").is_file())
 
     def test_untrusted_envrc_fail_closed_then_allow_envrc(self) -> None:
         with tempfile.TemporaryDirectory() as td:

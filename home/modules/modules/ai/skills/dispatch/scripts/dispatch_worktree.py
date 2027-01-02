@@ -118,11 +118,23 @@ def detect_multiplexer(
     )
 
 
-def resolve_worktrees_root(env: dict[str, str] | None = None) -> Path:
-    """Resolve worktrees root from herdr-app settings.json or default."""
+def expand_home(directory: str, home: Path) -> Path:
+    if directory == "~":
+        return home
+    if directory.startswith("~/"):
+        return home / directory[2:]
+    return Path(directory)
+
+
+def resolve_worktrees_root(multiplexer: str, env: dict[str, str] | None = None) -> Path:
+    """Resolve the neutral root, overridden by an explicit Herdr setting for Herdr."""
     environ = os.environ if env is None else env
     home = Path(environ.get("HOME") or str(Path.home()))
-    default_root = home / ".herdr" / "worktrees"
+    default_root = expand_home(
+        environ.get("DISPATCH_WORKTREES_ROOT") or "~/.worktrees", home
+    )
+    if multiplexer != "herdr-app":
+        return default_root
 
     herdr_home_raw = environ.get("HERDR_APP_HOME")
     herdr_home = (
@@ -166,11 +178,7 @@ def resolve_worktrees_root(env: dict[str, str] | None = None) -> Path:
             EXIT_USAGE,
         )
 
-    if directory == "~":
-        return home
-    if directory.startswith("~/"):
-        return home / directory[2:]
-    return Path(directory)
+    return expand_home(directory, home)
 
 
 def run_cmd(
@@ -216,6 +224,30 @@ def resolve_repo_root(repo: Path, env: dict[str, str] | None = None) -> Path:
             EXIT_USAGE,
         )
     return Path(proc.stdout.strip())
+
+
+def find_linked_worktree(
+    repo_root: Path, branch: str, env: dict[str, str] | None = None
+) -> Path | None:
+    proc = run_cmd(
+        ["git", "-C", str(repo_root), "worktree", "list", "--porcelain", "-z"],
+        env=env,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()
+        raise DispatchError(f"git worktree list failed: {detail}", EXIT_RUNTIME)
+
+    for entry in proc.stdout.split("\0\0")[1:]:  # Skip the primary checkout.
+        path_field, *fields = entry.split("\0")
+        if f"branch refs/heads/{branch}" in fields:
+            path = Path(path_field.removeprefix("worktree "))
+            if not path.is_dir():
+                raise DispatchError(
+                    f"Git registers worktree {path}, but its directory is missing.",
+                    EXIT_RUNTIME,
+                )
+            return path.resolve()
+    return None
 
 
 def branch_exists(
@@ -487,7 +519,7 @@ def dispatch(
     result["repo_root"] = str(repo_root)
     result["repo_name"] = repo_name
 
-    worktrees_root = resolve_worktrees_root(env=env)
+    worktrees_root = resolve_worktrees_root(multiplexer, env=env)
     repo_wt_dir = (worktrees_root / repo_name).resolve()
     worktree_path = (repo_wt_dir / slug).resolve()
     try:
@@ -499,6 +531,7 @@ def dispatch(
             result,
         ) from exc
 
+    worktree_path = find_linked_worktree(repo_root, branch, env=env) or worktree_path
     result["worktree_path"] = str(worktree_path)
 
     if tracker is not None:
