@@ -109,7 +109,13 @@ in {
       };
     };
     services = {
-      pi-roam.enable = true;
+      pi-roam = {
+        enable = true;
+        sandbox = {
+          enable = true;
+          stateDirectoryName = "pi-roam-restored";
+        };
+      };
       sqlite-backups = {
         enable = true;
         passagePrefix = "hosts/v/backups";
