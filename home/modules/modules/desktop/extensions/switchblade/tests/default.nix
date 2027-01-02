@@ -55,6 +55,16 @@
   package = flake.packages.${system}.switchblade;
   entryExec = cfg: name: cfg.xdg.desktopEntries.${name}.exec or null;
 
+  vService = host.systemd.user.services.switchblade.Service;
+  drivePattern = "/home/vince/GoogleDrive/**";
+  driveExclusion = lib.escapeShellArgs [
+    (lib.getExe package)
+    "config"
+    "set"
+    "search.file_ignore_patterns"
+    (builtins.toJSON [drivePattern])
+  ];
+
   # Expressions the calculator entry is expected to answer, as `copy_text`.
   answers = pkgs.writeText "switchblade-answers.json" (builtins.toJSON {
     "(3+4)*5/2" = "17.5";
@@ -96,6 +106,8 @@ in {
         "search.clipboard"
       ];
 
+    v-excludes-google-drive-before-start = builtins.elem driveExclusion vService.ExecStartPre;
+
     disabled-removes-package = !(builtins.elem package disabled.home.packages);
     disabled-removes-service = !(disabled.systemd.user.services ? switchblade);
     disabled-removes-keybinding = !(binds disabled ? "Mod+Alt+Space");
@@ -132,6 +144,15 @@ in {
     # The derivation's versionCheckHook runs the patched binary.
     inherit package;
 
+    file-ignore-config =
+      pkgs.runCommand "switchblade-file-ignore-config" {nativeBuildInputs = [package pkgs.jq];} ''
+        export HOME="$TMPDIR" SWITCHBLADE_HOME="$TMPDIR/switchblade"
+        ${driveExclusion} | jq -e '.ok == true'
+        switchblade config get search.file_ignore_patterns |
+          jq -e --arg pattern ${lib.escapeShellArg drivePattern} '.ok and (.data.value == [$pattern])'
+        touch "$out"
+      '';
+
     settings =
       pkgs.runCommand "switchblade-settings-test" {
         nativeBuildInputs = [pkgs.jq package];
@@ -149,19 +170,18 @@ in {
         expect clipboard.enabled false
         touch "$out"
       '';
+    quick-answers =
+      pkgs.runCommand "switchblade-quick-answers" {nativeBuildInputs = [package pkgs.jq];} ''
+        export HOME="$TMPDIR"
+        jq -r 'keys[]' ${answers} | while IFS= read -r query; do
+          want=$(jq -r --arg q "$query" '.[$q]' ${answers})
+          got=$(switchblade search "$query" | jq -r '.data[0].copy_text')
+          if [ "$got" != "$want" ]; then
+            echo "$query: expected $want, got $got" >&2
+            exit 1
+          fi
+        done
+        touch "$out"
+      '';
   };
-
-  checks.quick-answers =
-    pkgs.runCommand "switchblade-quick-answers" {nativeBuildInputs = [package pkgs.jq];} ''
-      export HOME="$TMPDIR"
-      jq -r 'keys[]' ${answers} | while IFS= read -r query; do
-        want=$(jq -r --arg q "$query" '.[$q]' ${answers})
-        got=$(switchblade search "$query" | jq -r '.data[0].copy_text')
-        if [ "$got" != "$want" ]; then
-          echo "$query: expected $want, got $got" >&2
-          exit 1
-        fi
-      done
-      touch "$out"
-    '';
 }
