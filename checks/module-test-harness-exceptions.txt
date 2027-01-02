@@ -20,7 +20,6 @@ home/modules/modules/ai/skills/wrap-up/tests/default.nix
 home/modules/modules/ai/tools/crit/tests/default.nix
 home/modules/modules/ai/tools/diagnose-crash/tests/default.nix
 home/modules/modules/desktop/editors/nixvim/tests/default.nix
-home/modules/modules/desktop/extensions/desktop-toggles/tests/default.nix
 home/modules/modules/desktop/extensions/rofi/tests/default.nix
 home/modules/modules/desktop/extensions/shortcut-overlay/tests/default.nix
 home/modules/modules/desktop/extensions/waybar/tests/default.nix
