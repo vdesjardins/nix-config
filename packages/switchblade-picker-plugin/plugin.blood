@@ -1,0 +1,302 @@
+/// Generic Switchblade picker plugin backed by the local loopback picker helper.
+namespace picker
+
+priv const TOKEN_KEY: str = "token"
+priv const MAX_JSON_DEPTH: u64 = 16
+priv const HTTP_TIMEOUT_MS: u32 = 15_000
+
+pub struct PickerItem {
+    pub id: str
+    pub title: str
+    pub subtitle: str
+    pub icon: str
+    pub tint: str
+    pub accessory: str
+    pub keywords: Vec<str>
+    pub detail: str
+    pub action_title: str
+}
+
+pub struct State {
+    pub picker_name: str = ""
+    pub section_title: str = ""
+    pub placeholder: str = "Filter items…"
+    pub items: Vec<PickerItem> = []
+    pub list_req: Option<plugin.ReqId> = .None
+    pub run_req: Option<plugin.ReqId> = .None
+    pub loading_list: bool = false
+    pub running_action: bool = false
+    pub error: str = ""
+}
+
+priv fn json_get(value: std.json.Value, key: str) -> Option<std.json.Value> {
+    (try value.get(key)).ok()
+}
+
+priv fn json_str(value: std.json.Value, key: str) -> str {
+    match json_get(value, key) {
+        .Some(std.json.Value.Str { value: text }) => text.clone(),
+        _ => "",
+    }
+}
+
+priv fn json_str_list(value: std.json.Value, key: str) -> Vec<str> {
+    let out: Vec<str> = []
+    if json_get(value, key) is .Some(std.json.Value.List { items }) {
+        for i in 0..items.len() {
+            match items[i] {
+                std.json.Value.Str { value: text } => {
+                    if !text.is_empty() { out.push(text.clone()) }
+                }
+                _ => (),
+            }
+        }
+    }
+    out
+}
+
+priv fn json_escape(text: str) -> str {
+    let out: str = ""
+    for i in 0..text.len() {
+        let b: u8 = text.byte(i)
+        if b == '"' {
+            out.push("\\\"")
+        } else if b == '\\' {
+            out.push("\\\\")
+        } else if b == '\n' {
+            out.push("\\n")
+        } else if b == '\r' {
+            out.push("\\r")
+        } else if b == '\t' {
+            out.push("\\t")
+        } else {
+            out.push(text[i..i + 1])
+        }
+    }
+    out
+}
+
+priv fn parse_response(body: [u8]) -> Result<(str, str, Vec<PickerItem>), str> {
+    let root = match try std.json.decode_value_bytes(body, MAX_JSON_DEPTH) {
+        .Ok(parsed) => parsed,
+        .Err(bad) => return .Err("Invalid JSON response: ${bad.format()}"),
+    }
+    let title = json_str(root, "title")
+    let placeholder = json_str(root, "placeholder")
+    let items_val = json_get(root, "items") ?? return .Err("Missing items array in response")
+    let out: Vec<PickerItem> = []
+    match items_val {
+        std.json.Value.List { items } => {
+            for i in 0..items.len() {
+                let entry = items[i]
+                let id = json_str(entry, "id")
+                let item_title = json_str(entry, "title")
+                if id.is_empty() || item_title.is_empty() { continue }
+                let action_title = json_str(entry, "action_title")
+                out.push(PickerItem {
+                    id,
+                    title: item_title,
+                    subtitle: json_str(entry, "subtitle"),
+                    icon: json_str(entry, "icon"),
+                    tint: json_str(entry, "tint"),
+                    accessory: json_str(entry, "accessory"),
+                    keywords: json_str_list(entry, "keywords"),
+                    detail: json_str(entry, "detail"),
+                    action_title: if action_title.is_empty() { "Select" } else { action_title },
+                })
+            }
+        }
+        _ => return .Err("Expected items to be a JSON array"),
+    }
+    .Ok((title, placeholder, move out))
+}
+
+priv fn apply_list_result(mut s: State, id: plugin.ReqId, result: Result<plugin.HttpResponse, plugin.Error>) {
+    if s.list_req != .Some(id) { return }
+    s.list_req = .None
+    s.loading_list = false
+    match result {
+        .Ok(response) => {
+            if response.status < 200 || response.status >= 300 {
+                s.error = "Picker helper returned HTTP ${response.status}"
+            } else {
+                match parse_response(response.body) {
+                    .Ok((title, placeholder, items)) => {
+                        s.section_title = title
+                        if !placeholder.is_empty() { s.placeholder = placeholder }
+                        s.items = move items
+                        s.error = ""
+                    }
+                    .Err(message) => s.error = message,
+                }
+            }
+        }
+        .Err(err) => s.error = err.message("Picker helper unreachable"),
+    }
+}
+
+/// Apply a run-action HTTP result. Returns true when the launcher panel should close.
+priv fn apply_run_result(mut s: State, id: plugin.ReqId, result: Result<plugin.HttpResponse, plugin.Error>) -> bool {
+    if s.run_req != .Some(id) { return false }
+    s.run_req = .None
+    s.running_action = false
+    match result {
+        .Ok(response) => {
+            if response.status >= 200 && response.status < 300 {
+                s.error = ""
+                true
+            } else {
+                s.error = "Picker action failed (HTTP ${response.status})"
+                false
+            }
+        }
+        .Err(err) => {
+            s.error = err.message("Failed to run picker action")
+            false
+        }
+    }
+}
+
+priv fn fetch_items(mut s: State) needs { plugin.Http } {
+    if s.picker_name.is_empty() {
+        s.loading_list = false
+        s.error = "No picker command specified"
+        return
+    }
+    if s.list_req is .Some(previous) {
+        plugin.Http.cancel(previous)
+        s.list_req = .None
+    }
+    let url = "${HELPER_URL}/pickers/${s.picker_name}/items"
+    match try plugin.Http.get(url,
+        headers: [("Accept", "application/json")],
+        timeout_ms: HTTP_TIMEOUT_MS,
+        secret_header: "Authorization",
+        secret_key: TOKEN_KEY,
+        secret_prefix: "Bearer ") {
+        .Ok(req_id) => {
+            s.list_req = .Some(req_id)
+            s.loading_list = true
+            s.error = ""
+        }
+        .Err(err) => {
+            s.loading_list = false
+            s.error = err.message("Failed to query picker helper")
+        }
+    }
+}
+
+priv fn run_item(mut s: State, item_id: str) needs { plugin.Http } {
+    // Reject overlapping runs so repeated Enter cannot double-execute a non-idempotent action.
+    if s.running_action || s.run_req is .Some(_) { return }
+    if s.picker_name.is_empty() || item_id.is_empty() { return }
+    let url = "${HELPER_URL}/pickers/${s.picker_name}/run"
+    let payload = "{\"id\":\"${json_escape(item_id)}\"}"
+    match try plugin.Http.send(plugin.HttpRequest {
+        method: "POST",
+        url: url,
+        headers: [
+            plugin.Header { name: "Content-Type", value: "application/json" },
+            plugin.Header { name: "Accept", value: "application/json" },
+        ],
+        body: std.bytes.of_str(payload),
+        timeout_ms: HTTP_TIMEOUT_MS,
+        secret_header: "Authorization",
+        secret_key: TOKEN_KEY,
+        secret_prefix: "Bearer ",
+    }) {
+        .Ok(req_id) => {
+            s.run_req = .Some(req_id)
+            s.running_action = true
+            s.error = ""
+        }
+        .Err(err) => {
+            s.running_action = false
+            s.error = err.message("Failed to run picker item")
+        }
+    }
+}
+
+pub fn on(mut s: State, ev: plugin.Event) needs { plugin.Http, plugin.Notify, plugin.Shell } {
+    match ev {
+        .Launch { trigger, .. } => {
+            let name = match trigger {
+                .Command { name, .. } => name.clone(),
+                _ => "",
+            }
+            s.picker_name = name
+            s.items = []
+            s.run_req = .None
+            s.running_action = false
+            fetch_items(mut s)
+        }
+        .HttpDone { id, result } => {
+            if s.list_req == .Some(id) {
+                apply_list_result(mut s, id, result)
+            } else if s.run_req == .Some(id) {
+                if apply_run_result(mut s, id, result) {
+                    plugin.Shell.close()
+                }
+            }
+        }
+        .Action { id, item_id } => {
+            if id == "run" {
+                run_item(mut s, item_id)
+            } else if id == "refresh" {
+                fetch_items(mut s)
+            }
+        }
+        .Refresh { .. } => {
+            fetch_items(mut s)
+        }
+        _ => (),
+    }
+}
+
+pub fn draw(s: State) -> plugin.View {
+    let items: Vec<plugin.ListItem> = Vec.with_capacity<plugin.ListItem>(s.items.len())
+    let has_detail: bool = false
+    for entry in s.items {
+        if !entry.detail.is_empty() { has_detail = true }
+        items.push(plugin.item(entry.id, entry.title,
+            subtitle: entry.subtitle.clone(),
+            icon: entry.icon.clone(),
+            tint: entry.tint.clone(),
+            accessory: entry.accessory.clone(),
+            keywords: entry.keywords.clone(),
+            detail: entry.detail.clone(),
+            actions: [
+                plugin.action("run", entry.action_title.clone()),
+            ]))
+    }
+    let loading = s.loading_list || s.running_action
+    let empty_msg = if loading {
+        "Loading…"
+    } else {
+        "No items returned."
+    }
+    let view_actions: Vec<plugin.Action> = [plugin.action("refresh", "Refresh", icon: "arrow.clockwise", shortcut: "primary+r")]
+    if !s.section_title.is_empty() && !items.is_empty() {
+        plugin.list(
+            placeholder: s.placeholder.clone(),
+            filter: .Host,
+            loading: loading,
+            error: s.error.clone(),
+            sections: [plugin.section(s.section_title.clone(), items)],
+            empty: .Some(plugin.empty("No items", icon: "list.bullet", message: empty_msg)),
+            detail: has_detail,
+            actions: view_actions,
+        )
+    } else {
+        plugin.list(
+            placeholder: s.placeholder.clone(),
+            filter: .Host,
+            loading: loading,
+            error: s.error.clone(),
+            items: items,
+            empty: .Some(plugin.empty("No items", icon: "list.bullet", message: empty_msg)),
+            detail: has_detail,
+            actions: view_actions,
+        )
+    }
+}

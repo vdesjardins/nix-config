@@ -122,6 +122,9 @@ in {
 
     enabled-installs-package = builtins.elem package enabled.home.packages;
     enabled-starts-in-background = lib.hasSuffix "/bin/switchblade --background" (toString service.Service.ExecStart);
+    enabled-bypasses-proxy-for-loopback =
+      builtins.elem "NO_PROXY=127.0.0.1,localhost,::1" service.Service.Environment
+      && builtins.elem "no_proxy=127.0.0.1,localhost,::1" service.Service.Environment;
     enabled-applies-settings-before-start =
       service.Service.ExecStartPre
       == [(lib.escapeShellArgs [(lib.getExe package) "config" "set" "clipboard.enabled" "false"])];

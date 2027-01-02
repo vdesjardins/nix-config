@@ -1,0 +1,6 @@
+/// Generic Switchblade picker plugin backed by the local picker helper.
+Package {
+    name: "picker"
+    caps: []
+    deps: [Dep { name: "plugin" }]
+}
