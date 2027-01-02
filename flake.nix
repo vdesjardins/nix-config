@@ -317,6 +317,9 @@
               beads-config = import ./checks/beads-config.nix {
                 pkgs = pkgs.${system};
               };
+              private-leaks = import ./checks/private-leaks.nix {
+                pkgs = pkgs.${system};
+              };
               project-skills = import ./checks/project-skills.nix {
                 pkgs = pkgs.${system};
               };

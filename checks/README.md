@@ -130,6 +130,8 @@ on `dev-mac` via `make check/darwin` or `make test/all`. Existing package
   skills, shared aliases, unsafe links, and the absence of activation scans.
   Inspect `result/home-path/share/skillspector/report.txt` after a build for
   verdicts and partial-inspection notices; activation does not retry them.
+- Private leaks: synthetic session ID, private key and home path fixtures for
+  the `private-leaks` hook.
 - The discovery runner: entrypoint selection, skipping unsupported suites and
   nested fixtures, registration of script checks, and rejection of failed or
   non-boolean assertions.
