@@ -4,13 +4,14 @@
   my-packages,
   ...
 }: let
-  backend = my-packages.vimPlugins-smart-splits-backend-tmux;
+  tmuxBackend = my-packages.vimPlugins-smart-splits-backend-tmux;
+  rexBackend = my-packages.vimPlugins-smart-splits-backend-rex;
 in {
   # The backend only binds the fine step, so the coarse keys are bound here with
   # the same Neovim passthrough.
   programs.tmux.extraConfig = lib.mkIf config.modules.desktop.editors.nixvim.enable ''
     set-option -g @smart-splits_resize_step_size 1
-    run-shell ${backend}/smart-splits.tmux
+    run-shell ${tmuxBackend}/smart-splits.tmux
     bind-key -n M-H if-shell -F '#{@pane-is-vim}' 'send-keys M-H' 'resize-pane -L 5'
     bind-key -n M-J if-shell -F '#{@pane-is-vim}' 'send-keys M-J' 'resize-pane -D 5'
     bind-key -n M-K if-shell -F '#{@pane-is-vim}' 'send-keys M-K' 'resize-pane -U 5'
@@ -18,14 +19,20 @@ in {
   '';
 
   programs.nixvim = {
-    extraPlugins = [backend];
+    extraPlugins = [
+      tmuxBackend
+      rexBackend
+    ];
 
     plugins.smart-splits = {
       enable = true;
       settings = {
         mux = {
-          backend = "smart-splits-backend-tmux";
-          # Neovim is also used outside tmux (e.g. Rex, Ghostty); silence the
+          backend = [
+            "smart-splits-backend-tmux"
+            "smart-splits-backend-rex"
+          ];
+          # Neovim is also used outside tmux/Rex (e.g. Ghostty); silence the
           # expected "no backend detected" warning while keeping backend errors.
           warn_if_unusable = false;
         };

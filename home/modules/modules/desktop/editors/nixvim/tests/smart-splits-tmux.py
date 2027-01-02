@@ -1,7 +1,7 @@
 """Drive real tmux key bindings against Neovim with smart-splits v3 + backend-tmux.
 
 Keys must come from an attached client: `tmux send-keys` bypasses key tables.
-Usage: smart-splits-tmux.py TMUX NVIM SMART_SPLITS_NVIM BACKEND_TMUX TMUX_CONF SETTINGS_JSON
+Usage: smart-splits-tmux.py TMUX NVIM SMART_SPLITS_NVIM BACKEND_TMUX BACKEND_REX TMUX_CONF SETTINGS_JSON
 """
 
 import os
@@ -11,9 +11,15 @@ import sys
 import tempfile
 import time
 
-tmux_bin, nvim_bin, core_plugin, backend_plugin, tmux_conf, settings_json = sys.argv[
-    1:7
-]
+(
+    tmux_bin,
+    nvim_bin,
+    core_plugin,
+    backend_plugin,
+    rex_backend_plugin,
+    tmux_conf,
+    settings_json,
+) = sys.argv[1:8]
 tmp = tempfile.mkdtemp()
 sock = os.path.join(tmp, "sock")
 notify_log = os.path.join(tmp, "notifies.log")
@@ -26,6 +32,7 @@ env = {
 }
 env.pop("TMUX", None)
 env.pop("TMUX_PANE", None)
+env.pop("REX_BLOCK", None)
 
 with open(os.path.join(tmp, "init.lua"), "w") as f:
     f.write(f"""
@@ -40,6 +47,7 @@ vim.notify = function(msg, level, opts)
 end
 vim.opt.rtp:append("{core_plugin}")
 vim.opt.rtp:append("{backend_plugin}")
+vim.opt.rtp:append("{rex_backend_plugin}")
 local settings = vim.json.decode(table.concat(vim.fn.readfile("{settings_json}"), "\\n"))
 require("smart-splits").setup(settings)
 local ss = require("smart-splits")
