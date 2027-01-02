@@ -44,7 +44,9 @@ in {
       enabled.programs.nixvim.plugins.smart-splits.settings.resize.amount
       == 1
       && lib.hasInfix "@smart-splits_resize_step_size 1" tmuxConf;
-    enabled-backend-selected = enabled.programs.nixvim.plugins.smart-splits.settings.mux.backend == "smart-splits-backend-tmux";
+    enabled-backend-selected =
+      enabled.programs.nixvim.plugins.smart-splits.settings.mux.backend
+      == ["smart-splits-backend-tmux" "smart-splits-backend-rex"];
     enabled-warn-if-unusable-off = enabled.programs.nixvim.plugins.smart-splits.settings.mux.warn_if_unusable == false;
     enabled-clipboard-wl-copy = enabled.programs.nixvim.clipboard.providers.wl-copy.enable;
     enabled-clipboard-osc52-config = lib.hasInfix "vim.ui.clipboard.osc52" enabled.programs.nixvim.extraConfigLuaPre;
@@ -55,7 +57,9 @@ in {
   checks = {
     smart-splits-tmux = pkgs.runCommand "smart-splits-tmux" {nativeBuildInputs = [pkgs.python3];} ''
       python3 -I ${./smart-splits-tmux.py} ${pkgs.tmux}/bin/tmux ${pkgs.neovim}/bin/nvim \
-        ${pkgs.vimPlugins.smart-splits-nvim} ${flake.packages.${system}.vimPlugins-smart-splits-backend-tmux} \
+        ${pkgs.vimPlugins.smart-splits-nvim} \
+        ${flake.packages.${system}.vimPlugins-smart-splits-backend-tmux} \
+        ${flake.packages.${system}.vimPlugins-smart-splits-backend-rex} \
         ${pkgs.writeText "smart-splits-tmux.conf" tmuxConf} \
         ${pkgs.writeText "smart-splits-settings.json" (builtins.toJSON enabled.programs.nixvim.plugins.smart-splits.settings)}
       touch $out
