@@ -74,6 +74,8 @@ in {
             "clipboard.link_previews" = false;
             "opencode.enabled" = false;
             "search.clipboard" = false;
+            # Switchblade indexes synchronously at startup; traversing the rclone mount stalls the launcher.
+            "search.file_ignore_patterns" = builtins.toJSON ["/home/vince/GoogleDrive/**"];
           };
         };
         waybar = {
