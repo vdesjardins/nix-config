@@ -1,73 +1,56 @@
 # Pi Roam on `v`
 
-The `vince@v` Home Manager unit runs the pinned Roam package as the named Pi
-`desktop`. Its HTTP listener is `http://127.0.0.1:8800`; the prototype uses
-8799. There is no Serve, Funnel, firewall opening or callback proxy. Use
-systemd to start, stop or restart it; `pi-roam start`, `restart` and `login`
-can start a separate background process when the service is down.
+The `vince@v` Home Manager unit runs the restored VM instance at
+`http://127.0.0.1:8800`. Use `systemctl --user` to manage it. Do not run
+`pi-roam login --pi desktop` or `pi-roam start` on the host: those commands
+can start a different instance outside the sandbox.
 
-NixOS installs `/etc/pi/pi.json` as a regular root-owned file, not a store
-symlink (which upstream rejects). The unit refuses to start without the
-expected contents. The policy applies to **all Roam instances on `v`** on
-next start, not just `desktop`: it disables `pi.radius`, `pi.ports`, owner
-plugin folders and all owner-provided sources. There are no admin sources.
-This policy is not an OS sandbox and does not prevent an agent from launching
-arbitrary tools or making network connections. Terminal Pi uses
-`~/.pi/agent`, not Roam's device policy or data. The prototype VM has its own
-`/etc` and is unaffected. Before switching the system, check for manually
-managed instances (`pi-roam list --json` for each relevant account if the
-CLI is available, including custom `--dir` deployments) and get approval
-for any interruption or loss of plugins on next start.
+Sandboxing is independent of restoration. Set `sandbox.enable` to use it;
+`sandbox.stateDirectoryName` selects a directory under `~/.local/state`
+(default `pi-roam-sandbox`). For a fresh instance, create that directory
+(0700) with empty `home` and `config` subdirectories before starting the unit.
+On `vince@v`, the selected directory is the existing `pi-roam-restored`.
+The guest's
+`/var/lib/pi-roam` maps to the restored `home` only. This preserves guest
+absolute paths for the restored projects and “This device” files without
+mapping the desktop home. Vault keys, provider authorization and sign-ins
+stay in the writable restored state, outside Git and the Nix store. Treat
+any backup of this state as credential-bearing.
 
-Roam uses `pi/server/desktop` under XDG config and `pi/pis/desktop` under
-XDG data, state and cache. Sign-ins, provider credentials, vault keys and
-user data stay writable under the account, outside Nix. Do not copy terminal
-Pi credentials, enroll the instance in a backup, or restore VM state as
-part of this rollout. Treat any future data backup as credential-bearing.
+NixOS installs `/etc/pi/pi.json` as a regular root-owned file. The unit checks
+its contents before starting. The policy denies Radius, port publication and
+unreviewed plugin sources. The sandbox also keeps the host home, terminal Pi
+state, and desktop Unix sockets out of Roam's mount namespace. Roam tools can
+still access the restored tree and the read-only Nix store, and make outbound
+network connections through slirp. Host loopback access from inside the
+network namespace is disabled. This is not a network destination allowlist.
 
-## Approval and first sign-in
+## Switching from the local trial
 
-Roam tools have Vince's desktop UID and can read or modify anything it can.
-A read-only metadata review on `v` confirmed owner access to terminal Pi
-`auth.json`, SSH/GnuPG/Passage material, AWS and Kubernetes configuration,
-GitHub CLI configuration, Firefox profile and keyring directories, rclone
-configuration, project and Documents trees, and Google Drive paths. It also
-found an accessible SSH agent socket, user D-Bus and rootless Docker socket.
-Group access includes `wheel`, `input` and `dialout`. This review did not read
-secret values or establish whether agents, keyrings, credentials or escalated
-sessions were unlocked. Before activation, review active sockets, user-manager
-environment (names only), cached logins, mounted/synced files, and the scope
-of credentials and reachable services. Confirm this access is acceptable or
-keep the service off and revisit the account boundary. Don't issue invites
-or treat a restricted Roam role as an OS permission boundary.
+Check that `~/.config/systemd/user/pi-roam.service.d/90-restored-isolation.conf`
+is the trial override. During the approved maintenance window, stop Roam,
+move only that drop-in aside, reload the user manager, and switch Home Manager.
+Don't move or copy the restored state. Verify that no trial override or
+transient service is still active and that the managed service listens only on
+`127.0.0.1` for ports 8800 and 1455. Verify the restored session, a “This device”
+file, and one provider request. Terminal Pi should be unchanged.
 
-After explicit approval, apply the system policy before the Home Manager
-switch. Check `systemctl --user is-active pi-roam.service`,
-`pi-roam status --pi desktop` and `ss -ltn 'sport = :8800'`. Confirm no
-non-loopback listener. Only while the service is running, run
-`pi-roam login --pi desktop --link` in a private local terminal. Paste the
-single-use owner URL directly into a local browser, not a shell command,
-recorded terminal, chat or log. Both service output streams are discarded
-because foreground startup prints an owner link; systemd status and Roam's
-read-only `status` and `config` commands are the first diagnostic steps.
-Verify that the browser signs in, no owner link was shipped to the journal
-or Loki, and the existing `pi` still launches with its own settings and auth.
+An existing browser sign-in should survive the switch. If needed, the service
+writes a single-use owner link at `$XDG_RUNTIME_DIR/pi-roam/login.txt` (0600)
+on startup. Open it in a private local browser; never paste it into chat or a
+logged command. Restarting the service creates a fresh link. The unit discards
+both output streams so owner links do not enter the journal.
 
-Provider OAuth is separate from Roam sign-in. Start it in Roam with a browser
-running on `v`: for example, OpenAI Codex redirects to
-`http://localhost:1455/auth/callback` and Roam starts the temporary listener
-on the same host. Check port 1455 before the flow and verify the callback bind
-is loopback-only and disappears after the flow. If the VM proxy or terminal
-Pi/Codex already owns the port, defer sign-in; do not stop the VM or change
-its proxy in this rollout. Use a provider's manual fallback only if Roam
-actually offers it. Verify one provider request in Roam and check that
-terminal Pi's auth was unaffected. No real OAuth flow is part of build tests.
+Provider sign-in is separate. OpenAI's callback uses port 1455, proxied from
+host loopback into the sandbox. If another service holds 1455, resolve that
+conflict before switching. Don't take down the rollback VM or change terminal
+Pi to free the port. No real OAuth flow is part of build tests.
 
 ## Rollback
 
-Stop the user unit first, disable `modules.services.pi-roam.enable` for
-`vince@v` and switch Home Manager back with approval. Leave runtime data
-intact. If rolling back the host policy too, do so only after stopping Roam
-and reviewing other instances: removing the policy can re-admit relay, port
-publication and plugins on their next start. Revoke affected sign-ins and
-provider tokens separately if rolling back because of suspected exposure.
+Stop the managed service and restore the prior Home Manager configuration. To
+return to the trial isolated launcher, also restore the saved trial drop-in
+before starting the service. To return to the **previous desktop state**
+instead, leave that drop-in out and use the previous Home Manager configuration.
+The original VM and old desktop data are separate and remain unchanged. Do not
+remove the host policy while any Roam instance still depends on it.
